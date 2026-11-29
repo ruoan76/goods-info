@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案一 · 商品数据治理方案（v3.2 修订版）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.scope{display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.scope .s{flex:1;min-width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+.scope .s.in{border-left:4px solid var(--teal)}
+.scope .s.out{border-left:4px solid var(--violet)}
+.scope b{display:block;font-size:13px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f0fdfa;color:var(--teal);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:120px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 5px;font-size:16px}
+.layer{display:flex;align-items:stretch;gap:12px;margin-bottom:8px}
+.layer .ln{flex:0 0 170px;border-radius:10px;padding:12px 14px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:center}
+.layer .ln small{font-weight:400;font-size:11px;opacity:.85;margin-top:3px}
+.layer .lt{flex:1;border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:12.5px;background:#fff}
+.layer .lt code{margin-right:6px}
+pre{background:#1e293b;color:#e2e8f0;border-radius:10px;padding:16px 18px;font-size:11.5px;line-height:1.65;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+pre .k{color:#7dd3fc}pre .c{color:#94a3b8}pre .s{color:#86efac}
+.strike{text-decoration:line-through;color:#9ca3af}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}.layer{flex-direction:column}.layer .ln{flex:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>方案一 · 商品数据治理方案</h1>
+  <p>以"有效、够用、不囤数据"为原则，把混乱的门店档案治理成一张可信主档</p>
+  <div class="meta"><span>治理对象：659 万行 / 446 万有效商品</span><span>版本 v3.2（评审修订版）</span><span>2026-11-22</span></div>
+</header>
+
+<div class="scope">
+  <div class="s in"><b>本方案负责（治理）</b>条码准入 → 按码分组 → 逐字段投票 → 众数落定 → 分类归一与回填 → 异物隔离 → 落一张主档。中间态全部流式处理、不落库。</div>
+  <div class="s out"><b>交接给方案二（管理）</b>交付 446 万条主档 + 分类树 + 分类映射 + 别名 + 隔离清单。分类的日常维护、价格校准、下游分发由方案二承接。</div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--red)">56.4%</div><div class="l">同码商品存在字段冲突（治理主战场）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">27.2%</div><div class="l">未分类商品占比（分类治理首要目标）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--blue)">7 张</div><div class="l">治理成果表（含 2 个零存储统计视图）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--violet)">≈ 4–5 GB</div><div class="l">全量数据（实测修正，含索引；原估 1.5 GB 偏低）</div></div>
+</div>
+<div class="note amber"><strong>v3.2 相对 v3.1 的四处修订</strong>（依据《方案一全面评审报告》）：① 容量数字按实测修正（<code>decision_trace</code> 399–504 字节/条，全量 4–5 GB）；② 条码准入改用《商品条码规范》——校验位通过才保留、<code>000</code> 补 0 去除、EAN-8 不升位以原生 8 位为主键；③ 售价明确为<strong>参考价</strong>，门店实际价由方案二管理；④ 路径 C 标注为方案二能力、KPI 补采集口径、来源权重给默认值、中位数改用上批次基准、回滚措辞改准确。</div>
+
+<section>
+<h2><span class="no">1</span>评审：v2.0 过度设计的地方</h2>
+<p class="desc">v2.0 按"完整可追溯"设计，但不符合本次"有效为主"的要求。逐项处置如下。</p>
+<table>
+<tr><th style="width:24%">原设计</th><th style="width:36%">为什么是过度设计</th><th>处置</th></tr>
+<tr><td><code>ods_goods_source</code> 659 万行 JSON</td><td>两份 CSV 原文件本身就在磁盘上（1.4 GB），再入一份 JSON 库（2.5 GB），连已判定的 7.9 万无效行也照存</td><td><span class="tag t-red">删除</span> 原文件即快照</td></tr>
+<tr><td><code>dwd_goods_standard</code> 654 万行</td><td>只是 ODS 加几个判定列，治理是流式 ETL，中间态无需落库</td><td><span class="tag t-red">删除</span> 内存流式处理</td></tr>
+<tr><td><code>dws_field_vote</code> 2900 万行</td><td>为"随时重新计票"存全部候选；当前只有 2 票，票数积累是方案二的事</td><td><span class="tag t-red">删除</span> 主档留精简依据</td></tr>
+<tr><td><code>mdm_price</code> / <code>dq_quality_score</code></td><td>与主档一一对应，为拆而拆</td><td><span class="tag t-amber">合并</span> 进主档列</td></tr>
+<tr><td><code>mdm_goods_attribute</code> 1300 万行 EAV</td><td>规格/产地/等级空值率 98–100%，为几乎全空的字段建大表</td><td><span class="tag t-red">删除</span> 空字段不迁移</td></tr>
+<tr><td><code>dws_conflict_case</code> / <code>dq_quarantine</code></td><td>两张表都管冲突与隔离，职责重叠</td><td><span class="tag t-amber">合并</span> 为一张隔离表</td></tr>
+<tr><td><code>scan_price_event</code> / <code>sys_dispatch_log</code></td><td>扫码校准与下游分发是方案二职责，治理阶段无此数据</td><td><span class="tag t-violet">移出</span> 交方案二</td></tr>
+<tr><td><code>sys_audit_log</code> 3000 万行字段级日志</td><td>只为回滚；一次治理按批次重跑即可回滚，不必逐字段留痕</td><td><span class="tag t-red">删除</span> 批次重跑回滚</td></tr>
+</table>
+<div class="note teal"><strong>精简后</strong>：16 张 → 7 张（含分类映射），三张千万级大表全部消失。保留的是<strong>结果</strong>（主档、分类、分类映射、别名、隔离、批次、权重），去掉的是<strong>过程</strong>（快照、标准化明细、投票、属性、审计）。<strong>容量按实测修正为全量 4–5 GB</strong>（原 1.5 GB 为低估：补全血缘后 <code>decision_trace</code> 实测 399–504 字节/条，仅此一项即 1.8–2.3 GB），仍远小于原 14 GB，单机可承载、无需分区分表的结论不变。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>三条精简原则</h2>
+<div class="grid3">
+<div class="card"><h4>① 无效数据不落地</h4><p>准入判定为无效的行直接丢弃，只记一个累计数。原始 CSV 文件保留在文件系统即可，不重复入库。</p></div>
+<div class="card"><h4>② 过程不落库，只留结果</h4><p>分组、投票、名称相似度判定全部在流式处理中完成。最终只写一张主档，决策依据压缩成主档上的几个字段。</p></div>
+<div class="card"><h4>③ 不建未来才用的表</h4><p>扫码校准、下游分发属于方案二。治理阶段只做把数据治干净这一件事。</p></div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>治理流程：七步流水线</h2>
+<p class="desc">每一步都是流式处理，中间结果不落库；只有最后一步写出成果表。</p>
+<div class="flow">
+<div class="step"><div class="sn">01</div><div class="st">条码准入</div><div class="sd">校验 + 前缀，无效即丢弃</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">02</div><div class="st">按码分组</div><div class="sd">同条码记录聚合</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">03</div><div class="st">异物判别</div><div class="sd">语义无关转隔离</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">04</div><div class="st">逐字段投票</div><div class="sd">流式计票，不存候选</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">05</div><div class="st">分类归一</div><div class="sd">映射 + 未分类回填</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">06</div><div class="st">众数落定</div><div class="sd">平票走破局规则</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">07</div><div class="st">写主档</div><div class="sd">一条码一行黄金记录</div></div>
+</div>
+<div class="note teal"><strong>唯一主键</strong>：规范化后的 <code>barcode</code>。一条码一记录，改名、改价、改分类都不产生新主键——这是杜绝"同码多档"的结构性保证。</div>
+<div class="note"><strong>决策依据怎么留（实用版）</strong>：不建投票表。在 <code>mdm_goods.decision_trace</code> 用一个 JSON 字段记录采纳值、来源、规则；<strong>冲突字段多记票数</strong>，一致字段只记来源。这样"为什么是这个值"能答、也能支撑抽检复核，成本仅是主档上行内几十字节，不新增任何表。票数真正积累后由方案二按同一 trace 结构续记。</div>
+</section>
+
+<section>
+<h2><span class="no">4</span>第一步：条码准入</h2>
+<p class="desc">执行独立标准《商品条码规范 v1.0》（配套文件 <code>商品条码规范.html</code>）。核心：<strong>校验位通过才算正常条码，简单补 0 一律去除，不做升位</strong>。</p>
+<table>
+<tr><th style="width:22%">规则</th><th>判定</th><th>处置</th></tr>
+<tr><td>① 纯数字</td><td>仅 0-9，排除 X 前缀卷烟内部码等非数字</td><td><span class="tag t-red">去除</span></td></tr>
+<tr><td>② 长度合规</td><td>仅 13 位 EAN-13 或 8 位 EAN-8</td><td><span class="tag t-red">去除</span></td></tr>
+<tr><td>③ <strong>校验位通过</strong></td><td>按 GS1 mod-10 算法，末位校验位必须吻合</td><td><span class="tag t-teal">保留</span> / <span class="tag t-red">去除</span></td></tr>
+<tr><td>④ 非补 0 前缀</td><td>不以 <code>000</code> 开头（GS1 保留给店内码）</td><td><span class="tag t-red">去除</span></td></tr>
+</table>
+<div class="note red"><strong>取消 EAN-8 升位（本次修订的关键）</strong>：v3.1 曾把 EAN-8 升位成 <code>00000</code> 开头的 13 位码后保留。全量实测发现，这类 <code>00000</code> 码共 7.4 万条，<strong>仅 5% 对应真实 EAN-8 升位、95% 是店内自编码</strong>——升位既无必要（EAN-8 本身是合法 GS1 条码）又引入误判。<strong>新规范：合法 EAN-8 以原生 8 位直接作为主键，不升位、不补 0。</strong>主键长度允许 8 位或 13 位两种。</div>
+<div class="note amber"><strong>算法正确性已验证</strong>：用 GS1 官方样例 <code>96385074</code>（EAN-8）、<code>6901234567892</code>（EAN-13）自测校验函数，均返回通过。校验函数参考实现见《商品条码规范》第 3 节。非数字 X 前缀码（卷烟）按规范去除，业务若需保留包装层级见规范第 6.3 节。</div>
+<h3>准入结果（新规范实测）</h3>
+<table>
+<tr><th>文件</th><th class="num">总行数</th><th class="num">有效保留</th><th class="num">去除</th><th class="num">保留率</th></tr>
+<tr><td>merged.csv</td><td class="num">4,249,313</td><td class="num good">4,172,501</td><td class="num">76,812</td><td class="num">98.19%</td></tr>
+<tr><td>商品信息.csv</td><td class="num">2,341,932</td><td class="num good">2,330,873</td><td class="num">11,059</td><td class="num">99.53%</td></tr>
+</table>
+<div class="note teal"><strong>合法 EAN-8 保留 3.05 万</strong>：去重后 30,519 条原生 EAN-8 校验位全部通过，按规范保留为 8 位主键（如 <code>90101212 大豆</code>）。去重后唯一合法商品 446.3 万，其中交集 203.99 万、merged 独有 213.26 万、商品信息独有 29.10 万。</div>
+<div class="note">去除的 8.79 万行<strong>不入库、不进隔离区</strong>，只在 <code>sys_gov_batch.excluded_rows</code> 记总数。需要复核时从原始 CSV 按行号回查，不用在库里囤一份。</div>
+</section>
+
+<section>
+<h2><span class="no">5</span>第二步：众数决策</h2>
+<p class="desc">业务决策：取出现概率最多的值作为准确值。价格取概率最大的唯一值，<strong>其业务语义是参考价</strong>——门店实际成交价由方案二独立管理，本主档不声称权威唯一售价。未来用扫码成交价校准参考价（方案二）。</p>
+<div class="note teal"><strong>售价定位（本次明确）</strong>：主档 <code>outprice</code> = 参考价（剔除异常后众数 + 破局），用于比价、参考、统计基线；<strong>不是门店必须执行的权威价</strong>。各店真实售价存方案二门店价格表。这解决了此前"唯一售价 vs 门店自主定价 vs 扫码校准"的语义冲突。</div>
+<h3>5.1 当前约束</h3>
+<p style="font-size:13px">每个商品最多 2 票（两个来源）。2 票一致时众数直接落定；冲突时是 1:1 平票，需确定性破局。</p>
+<table>
+<tr><th>字段</th><th class="num">两票一致（直接落定）</th><th class="num">1:1 平票冲突</th></tr>
+<tr><td>名称</td><td class="num good">1,485,195（72.5%）</td><td class="num bad">563,444（27.5%）</td></tr>
+<tr><td>分类</td><td class="num good">1,703,182（83.1%）</td><td class="num">345,457（16.9%）</td></tr>
+<tr><td>单位</td><td class="num good">1,679,234（82.0%）</td><td class="num">369,405（18.0%）</td></tr>
+<tr><td>进价</td><td class="num good">1,274,368（62.2%）</td><td class="num">655,642（32.0%）</td></tr>
+<tr><td>售价</td><td class="num good">1,300,823（63.5%）</td><td class="num bad">630,533（30.8%）</td></tr>
+</table>
+<h3>5.2 平票破局规则</h3>
+<table>
+<tr><th style="width:12%">字段</th><th style="width:8%">优先级</th><th style="width:34%">规则（落库编码）</th><th>说明</th></tr>
+<tr><td rowspan="3">名称</td><td>1</td><td><code>TIE_C1_CONTAINS</code> 一方包含另一方 → 取更完整者</td><td>覆盖 14.5 万条</td></tr>
+<tr><td>2</td><td><code>TIE_C2_TRUST</code> 票源可信度高者胜</td><td>来源系统权重，默认 <code>goods_csv &gt; merged</code></td></tr>
+<tr><td>3</td><td><code>TIE_C3_SEMANTIC</code> AI 语义：同物取完整者，异物转隔离</td><td>覆盖其余 41.9 万条</td></tr>
+<tr><td rowspan="4">价格</td><td>1</td><td>排除明显异常（0、≥99999、&gt;1 万）</td><td>4,545 条</td></tr>
+<tr><td>2</td><td>排除进价&gt;售价的一方</td><td>31,676 条</td></tr>
+<tr><td>3</td><td><code>TIE_C2_TRUST</code> 票源可信度高者胜</td><td>默认 <code>goods_csv &gt; merged</code></td></tr>
+<tr><td>4</td><td><code>TIE_C4_MEDIAN</code> 取更接近品类中位数者</td><td>用<strong>上批次已冻结品类</strong>的中位数；首轮无上批次则跳过此级</td></tr>
+</table>
+<div class="note amber"><strong>来源权重默认值（本次补齐）</strong>：<code>sys_source_trust</code> 预置 <code>goods_csv = 0.9</code>（字段更全、有分类名与单位）、<code>merged = 0.7</code>，让 <code>TIE_C2_TRUST</code> 能真正运行，不再卡在第 2 优先级。业务可在配置表调整，无需改代码。</div>
+<div class="note"><strong>采纳依据的留法</strong>：每条采纳值在 <code>decision_trace</code> 留下记录——一致字段记采纳值与来源，冲突字段多记票数、规则编码与胜出来源。既回答"为什么"，又不囤候选值。（v3.1 示例里"一致字段不记"的旧口径已同步修正。）</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>第三步：三路分型与同码异物</h2>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-teal">路径 A · 同码同物</span></h4><p>名称语义一致 → 逐字段投票取众数，融合为一条主记录。</p></div>
+<div class="card"><h4><span class="tag t-red">路径 B · 同码异物</span></h4><p>名称语义无关（鞋垫 vs 海参水饺）→ 禁止融合，进隔离区，转溯源与重新赋码。</p></div>
+<div class="card"><h4><span class="tag t-gray">路径 C · 不同码同物</span></h4><p>条码不同但属性高度相似 → 本期<strong>不实现</strong>，属方案二运营期能力（票数积累后识别）。别名表本期仅承载升位除外的 BIG_PACK / OLD_CODE。</p></div>
+</div>
+<div class="note amber"><strong>路径 C 边界澄清（本次修订）</strong>：v3.1 宣称"不同码同物→别名表"，但治理流水线并没有跨条码相似度聚类步骤、别名表也无对应类型，属空头承诺。本期明确<strong>不做</strong>：主档只保证"一条码一记录"，跨码归并待方案二积累票数与交易数据后识别。别名表 <code>alias_type</code> 删除 <code>EAN8_UPGRADE</code>（不再升位），仅保留 <code>BIG_PACK</code> / <code>OLD_CODE</code>。</div>
+<div class="note red"><strong>硬约束</strong>：同码异物是两个真实商品共用一个码，AI 再准也只能"留一删一"。必须走<strong>溯源 → 重新赋码 → 别名解绑 → 申诉</strong>闭环。隔离区设 SLA（<code>dq_quarantine.sla_deadline</code>），禁止以隔离代替修复。</div>
+<div class="note amber"><strong>隔离区不囤数据</strong>：只存需要处理的同码异物与 D 级记录（约 10 万），且只存条码、冲突字段、两个候选值与处理状态。原始多版本记录从 CSV 回查，不再在库里存一份 JSON 报文。</div>
+</section>
+
+<section>
+<h2><span class="no">7</span>分类专项：统计分析与维护治理的基石</h2>
+<p class="desc">分类是后续一切统计分析、品类管理、陈列运营的分组维度，必须单独治理。以下设计全部基于分类字段的全量核验。</p>
+
+<h3>7.1 全量核验发现</h3>
+<table>
+<tr><th style="width:22%">发现</th><th style="width:40%">数据证据</th><th>对设计的含义</th></tr>
+<tr><td>分类字典干净</td><td>goods 中 SORT_ID↔SORT_NAME 一一对应（0 冲突），一个 ID 只有一个父（0 冲突）；10 大类（<code>02xxxxxx</code>）+ 144 末级（<code>03xxxxxx</code>）</td><td><span class="tag t-teal">可直接做基线</span>，不必重建分类体系</td></tr>
+<tr><td>未分类占比最高</td><td><code>01999999 未分类</code>（父=-1）：merged 84.5 万（19.9%）、goods 63.8 万（27.2%），是单项最大分类</td><td>未分类回填是分类治理<strong>首要目标</strong></td></tr>
+<tr><td>两文件体系不一致</td><td>merged 197 个末级码（无名称）、goods 152 个码 / 144 个名称，交集仅 142；merged 独有 55 个全是卷烟细分（寿百年、小熊猫…）</td><td>需<strong>分类映射</strong>归一，粒度差异保留</td></tr>
+<tr><td>跨文件分类冲突</td><td>同条码两文件 SORT_ID 不同约 34.5 万条</td><td>纳入逐字段投票 + 来源权重裁决</td></tr>
+</table>
+<div class="note teal"><strong>编码规律</strong>：<code>02xxxxxx</code>=大类、<code>03xxxxxx</code>=末级、<code>01999999</code>=未分类占位。这套编码本身规范，作为分类的外部编码沿用，内部再生成稳定的 <code>category_id</code> 作为统计锚点（改编码不影响历史统计）。</div>
+
+<h3>7.2 三个目标的落地设计</h3>
+<div class="grid3">
+<div class="card"><h4>① 统计分析</h4><p>主档冗余 <code>category_path</code> 物化路径 + <code>category_id</code>，任意层级按路径前缀一次聚合，无需层层 JOIN。提供 <code>v_goods_category_stat</code> 视图直接出扁平宽表。</p></div>
+<div class="card"><h4>② 维护管理</h4><p><code>mdm_category</code> 存 N 级树、排序、启停、版本、属性模板挂载点、旧编码映射。分类调整生成新版本，历史可追溯。</p></div>
+<div class="card"><h4>③ 质量治理</h4><p><code>mdm_category_map</code> 把各来源码归一；未分类走 AI 回填；低置信进隔离区。<code>v_category_quality</code> 看板持续监控覆盖率与未分类率。</p></div>
+</div>
+
+<h3>7.3 分类来源映射（分类治理核心）</h3>
+<p style="font-size:13px"><code>mdm_category_map</code> 只有几百行，只存映射规则不囤商品数据。每个来源分类码都有唯一出口：</p>
+<table>
+<tr><th style="width:26%">来源码</th><th style="width:22%">映射类型</th><th>处置</th></tr>
+<tr><td><code>03000001 休闲零食</code></td><td><span class="tag t-teal">DIRECT</span> 直映射</td><td>编码一致，直接落到对应末级分类</td></tr>
+<tr><td><code>03000642 寿百年</code></td><td><span class="tag t-blue">ROLLUP</span> 上卷</td><td>merged 独有的 55 个卷烟细分码上卷到"卷烟"末级，<strong>原细分码保留在 source_code</strong> 不丢粒度</td></tr>
+<tr><td><code>01999999 未分类</code></td><td><span class="tag t-amber">UNMAPPED</span> 待回填</td><td>AI 从商品名预测末级分类，高置信改 FILLBACK，低置信进隔离区</td></tr>
+<tr><td>跨文件分类冲突</td><td><span class="tag t-violet">投票</span></td><td>按来源权重裁决，结果写主档 <code>decision_trace</code></td></tr>
+</table>
+
+<h3>7.4 未分类回填规则</h3>
+<ul>
+<li><strong>自动回填</strong>：AI 用商品名 + 规格 + 品牌预测末级分类，置信度 ≥ 0.9 自动落定，<code>category_source=AI_FILLBACK</code>。</li>
+<li><strong>规则优先</strong>：品牌词/品类词词典命中（如"白酒""挂面""牙膏"）先走规则，不调模型，省成本。</li>
+<li><strong>低置信隔离</strong>：0.5–0.9 或规则冲突的进 <code>dq_quarantine</code>（<code>issue_type=CATEGORY_LOW_CONF</code>），不阻塞主流程。</li>
+<li><strong>兜底</strong>：确实无法归类的保留"未分类"但 <code>category_source=UNCLASSIFIED</code>，在看板单列，避免 hides in plain sight。</li>
+</ul>
+<div class="note amber"><strong>治理是持续过程</strong>：首轮治理把未分类率从 27.2% 降到目标 &lt; 5%；剩余疑难由方案二在日常运营中结合新品上报、人工抽检持续收敛。治理阶段建好映射与回填通道，不追求一次性归零。</div>
+</section>
+
+<section>
+<h2><span class="no">8</span>数据架构：源在文件，成果在库</h2>
+<p class="desc">精简后不再有五层落库架构。治理是流经式加工，只有最终结果进库。</p>
+<div class="layer"><div class="ln" style="background:#64748b">源数据 · 文件系统<small>不入库</small></div><div class="lt">两份 CSV 原文件保留在磁盘，作为原始快照与回查依据。<strong>不再建 ODS 表复制一份。</strong></div></div>
+<div class="layer"><div class="ln" style="background:#2563eb">治理加工 · 流式<small>不落库</small></div><div class="lt">准入 → 分组 → 异物判别 → 投票 → 众数落定，全部在内存中流式完成。<strong>不建 DWD、DWS 中间表。</strong></div></div>
+<div class="layer"><div class="ln" style="background:#0d9488">成果库 · 7 张表<small>唯一落库</small></div><div class="lt"><code>mdm_goods</code> 黄金记录 + <code>mdm_category</code> 分类树 + <code>mdm_category_map</code> 分类映射 + <code>mdm_barcode_alias</code> 别名 + <code>dq_quarantine</code> 隔离 + <code>sys_gov_batch</code> 批次 + <code>sys_source_trust</code> 权重。另有 2 个零存储统计视图。</div></div>
+<div class="note teal"><strong>纠错怎么做（准确说法：重算覆盖，非逐字段回滚）</strong>：不存字段审计日志。<code>sys_gov_batch.rule_version</code> 记录<strong>规则 + 模型 + 提示词 + 分类映射快照</strong>的版本组合；出错时用旧组合对原始 CSV <strong>重跑一个批次覆盖</strong>。这里必须说清：这是"用正确规则重算覆盖"，<strong>不是逐字段回滚</strong>——旧值被覆盖后不保留、无法对比"改了什么"，也不支持只回滚单个字段。若确需保留差异对比，成本最低的做法是回滚时临时生成一份旧主档快照表（非常驻）。下游若已消费旧数据，由方案二变更通知触发刷新（不建订正表，复用变更订阅）。</div>
+</section>
+
+<section>
+<h2><span class="no">9</span>表结构：7 张表 + 2 视图</h2>
+<p class="desc">完整 DDL 见配套文件 <code>商品主数据治理_表结构.sql</code>（MySQL 8.0，可直接执行）。</p>
+<table>
+<tr><th style="width:22%">表名</th><th style="width:12%">量级</th><th>用途与关键设计</th></tr>
+<tr><td><code>mdm_goods</code></td><td class="num">446 万</td><td><strong>黄金记录</strong>：条码主键，采纳值 + 分类（id/path/source/confidence）+ 价格 + 质量 + 精简决策依据 + 版本。</td></tr>
+<tr><td><code>mdm_category</code></td><td class="num">≈ 200</td><td><strong>分类树</strong>：N 级 parent_id + category_path 物化路径 + 排序 + 启停 + 版本 + 属性模板挂载 + 旧编码 + 分类质量级。</td></tr>
+<tr><td><code>mdm_category_map</code></td><td class="num">≈ 400</td><td><strong>分类映射</strong>：来源码 → 统一分类。DIRECT/ROLLUP/FILLBACK/ALIAS/UNMAPPED 五类，解决 55 个卷烟细分码与未分类回填。</td></tr>
+<tr><td><code>mdm_barcode_alias</code></td><td class="num">≈ 10 万</td><td>一物多码：EAN-8 升位/大包装/X 码 → 主码，主档仍唯一。</td></tr>
+<tr><td><code>dq_quarantine</code></td><td class="num">≈ 10 万</td><td>隔离区：同码异物、D 级、分类低置信，冲突字段 + 两候选值 + SLA + 处理闭环。</td></tr>
+<tr><td><code>sys_gov_batch</code></td><td class="num">小</td><td>批次：规则版本 + 输入输出统计（含分类回填数）+ 状态，支撑重跑回滚。</td></tr>
+<tr><td><code>sys_source_trust</code></td><td class="num">小</td><td>来源权重：平票破局 <code>TIE_C2_TRUST</code> 与分类冲突裁决的依据。</td></tr>
+<tr><td colspan="3" style="background:#f0fdfa"><code>v_goods_category_stat</code> / <code>v_category_quality</code> — 统计宽表视图 / 分类质量看板，<strong>零存储</strong>，直接 GROUP BY 出分析结果。</td></tr>
+</table>
+<div class="note amber"><strong>容量（实测修正）</strong>：补全血缘后 <code>decision_trace</code> 实测 399–504 字节/条，446 万条仅 trace 即 1.8–2.3 GB；加上名称、分类路径、价格等列与索引，<strong>主档约 3–4 GB，全量含索引约 4–5 GB</strong>（原估 1.5 GB 偏低约 2 倍）。仍远小于原 14 GB，单机 MySQL 可承载，无需分区、分库分表、冷热分离。分类映射表仅几百行，统计视图零存储。</div>
+</section>
+
+<section>
+<h2><span class="no">10</span>核心表 DDL 精要</h2>
+<p class="desc">主档承载成果，分类树提供统计锚点，映射表归一来源码，视图零存储出统计。</p>
+<h3>10.1 商品主档（含分类字段）</h3>
+<pre><span class="k">CREATE TABLE</span> mdm_goods (
+  barcode         VARCHAR(32)  <span class="k">NOT NULL</span>,        <span class="c">-- 规范化条码 = 主键</span>
+  goods_name      VARCHAR(256) <span class="k">NOT NULL</span>,        <span class="c">-- 众数名称</span>
+  category_id     VARCHAR(16),                       <span class="c">-- 统一末级分类（统计锚点）</span>
+  category_path   VARCHAR(256),                      <span class="c">-- 冗余物化路径 /C01/C0101/</span>
+  category_source VARCHAR(16),                       <span class="c">-- ADOPT/MAPPING/AI_FILLBACK/UNCLASSIFIED</span>
+  category_confidence DECIMAL(5,4),                  <span class="c">-- 分类置信度</span>
+  inprice         DECIMAL(18,6),                     <span class="c">-- 众数进价</span>
+  outprice        DECIMAL(18,6),                     <span class="c">-- 众数参考价（非门店成交价，实际价由方案二管理）</span>
+  quality_grade   CHAR(1)      <span class="k">NOT NULL</span>,        <span class="c">-- A/B/C/D</span>
+  decision_trace  JSON         <span class="k">DEFAULT NULL</span>,   <span class="c">-- 血缘：一致字段记来源，冲突字段多记票数/规则</span>
+  governance_batch VARCHAR(32) <span class="k">NOT NULL</span>,
+  version         INT          <span class="k">NOT NULL DEFAULT</span> 1,
+  status          VARCHAR(16)  <span class="k">NOT NULL DEFAULT</span> <span class="s">'ACTIVE'</span>,
+  <span class="k">PRIMARY KEY</span> (barcode),
+  <span class="k">KEY</span> idx_category (category_id),
+  <span class="k">KEY</span> idx_catpath (category_path(64))
+) <span class="k">ENGINE</span>=InnoDB <span class="k">DEFAULT CHARSET</span>=utf8mb4;</pre>
+
+<h3>10.2 分类树与来源映射</h3>
+<pre><span class="k">CREATE TABLE</span> mdm_category (
+  category_id     VARCHAR(16)  <span class="k">NOT NULL</span>,        <span class="c">-- 稳定统计锚点</span>
+  parent_id       VARCHAR(16),                       <span class="c">-- 父分类，N 级</span>
+  category_path   VARCHAR(256) <span class="k">NOT NULL</span>,        <span class="c">-- 物化路径，前缀查子孙</span>
+  category_name   VARCHAR(64)  <span class="k">NOT NULL</span>,
+  external_code   VARCHAR(16),                       <span class="c">-- 旧编码 02/03 开头</span>
+  is_leaf         TINYINT      <span class="k">NOT NULL DEFAULT</span> 1,
+  sort_order      INT          <span class="k">NOT NULL DEFAULT</span> 0, <span class="c">-- 维护管理用</span>
+  version         INT          <span class="k">NOT NULL DEFAULT</span> 1,
+  <span class="k">PRIMARY KEY</span> (category_id), <span class="k">KEY</span> idx_path (category_path)
+);
+
+<span class="k">CREATE TABLE</span> mdm_category_map (        <span class="c">-- 仅几百行，不囤数据</span>
+  source_system   VARCHAR(32)  <span class="k">NOT NULL</span>,
+  source_code     VARCHAR(16)  <span class="k">NOT NULL</span>,        <span class="c">-- 如 03000642 寿百年</span>
+  target_category_id VARCHAR(16) <span class="k">NOT NULL</span>,      <span class="c">-- 统一分类</span>
+  map_type        VARCHAR(16)  <span class="k">NOT NULL</span>,        <span class="c">-- DIRECT/ROLLUP/FILLBACK/ALIAS/UNMAPPED</span>
+  confidence      DECIMAL(5,4),
+  row_count       BIGINT       <span class="k">NOT NULL DEFAULT</span> 0,
+  <span class="k">UNIQUE KEY</span> uk_src (source_system, source_code)
+);</pre>
+
+<h3>10.3 零存储统计视图</h3>
+<pre><span class="c">-- 分类统计宽表，任意层级直接 GROUP BY，无需层层 JOIN</span>
+<span class="k">CREATE VIEW</span> v_goods_category_stat <span class="k">AS</span>
+<span class="k">SELECT</span> g.barcode, g.category_path, c2.category_name <span class="k">AS</span> leaf_name,
+       c1.category_name <span class="k">AS</span> parent_name, g.outprice, g.quality_grade
+<span class="k">FROM</span> mdm_goods g
+<span class="k">LEFT JOIN</span> mdm_category c2 <span class="k">ON</span> g.category_id = c2.category_id
+<span class="k">LEFT JOIN</span> mdm_category c1 <span class="k">ON</span> c2.parent_id = c1.category_id;
+<span class="c">-- 统计示例：SELECT parent_name, COUNT(*), AVG(outprice) FROM v_goods_category_stat GROUP BY parent_name;</span></pre>
+<div class="note"><strong>decision_trace 示例</strong>：<code>{"GOODS_NAME":{"v":"大豆","src":"goods_csv","rule":"MODE"},"OUTPRICE":{"v":3.5,"votes":"1:1","rule":"TIE_C4_MEDIAN","win":"goods_csv"},"SORT_ID":{"v":"03000001","votes":"1:1","rule":"TIE_C2_TRUST","win":"goods_csv"}}</code>——<strong>一致字段记采纳值与来源</strong>（<code>src</code>），<strong>冲突字段多记票数与规则</strong>（<code>votes</code>/<code>rule</code>/<code>win</code>）。分类冲突裁决依据也在此，可追溯。此口径与建表 SQL 注释一致。</div>
+</section>
+
+<section>
+<h2><span class="no">11</span>质量分级与验收</h2>
+<table>
+<tr><th style="width:12%">等级</th><th style="width:34%">定义</th><th>处置</th></tr>
+<tr><td><span class="tag t-teal">A 级 · 可信</span></td><td>条码合规、众数明确、票数充足</td><td>交付方案二，进入主数据管理</td></tr>
+<tr><td><span class="tag t-blue">B 级 · 可用</span></td><td>个别属性缺失但不影响使用</td><td>交付，标记待补全</td></tr>
+<tr><td><span class="tag t-amber">C 级 · 受限</span></td><td>平票破局后仍存疑、价格离散度高</td><td>仅供查询，不参与价格计算</td></tr>
+<tr><td><span class="tag t-red">D 级 · 隔离</span></td><td>同码异物、极端异常</td><td>禁止进入下游，转隔离区溯源</td></tr>
+</table>
+<h3>验收指标</h3>
+<table>
+<tr><th>指标</th><th>目标</th></tr>
+<tr><td>条码唯一率</td><td class="good">100%（主键天然保证，抽查确认）</td></tr>
+<tr><td>校验位通过率</td><td class="good">100%（保留条码全部通过 GS1 校验；<code>sys_gov_batch</code> 记录准入数，核对计数）</td></tr>
+<tr><td>补 0 码去除率</td><td class="good">100%（<code>000</code> 前缀全部去除；核对 <code>excluded_rows</code> 明细）</td></tr>
+<tr><td>自动判定覆盖率</td><td class="good">≥ 95%（<strong>采集口径</strong>：<code>sys_gov_batch.auto_decided / (auto_decided+ai_decided)</strong>，规则命中算自动、AI 语义不算；批次表已加两个计数字段）</td></tr>
+<tr><td><strong>分类覆盖率</strong></td><td class="good"><strong>≥ 95%（未分类率从 27.2% 降到 &lt; 5%）</strong></td></tr>
+<tr><td><strong>来源分类码映射率</strong></td><td class="good"><strong>100%（每个来源码都有目标分类或明确标 UNMAPPED）</strong></td></tr>
+<tr><td>A/B 级商品占比</td><td class="good">≥ 99%</td></tr>
+<tr><td>隔离闭环率</td><td class="good">100%（有 SLA、有溯源结果）</td></tr>
+<tr><td>治理可回滚</td><td class="good">100%（批次 + 规则版本可重跑复现）</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">12</span>上线前必须完成的 P0 项</h2>
+<table>
+<tr><th style="width:24%">P0 项</th><th>要求</th></tr>
+<tr><td><span class="tag t-teal">条码规范已定</span></td><td>执行《商品条码规范 v1.0》：校验位通过才保留、<code>000</code> 补 0 去除、EAN-8 不升位以原生 8 位为主键；算法已用 GS1 官方样例自测通过，全量核算已完成。上线前把校验函数接入流水线即可。</td></tr>
+<tr><td><span class="tag t-red">分类映射冻结</span></td><td>发布统一的 <code>mdm_category</code> 基线（10 大类/144 末级），确认 55 个卷烟细分码的上卷规则与未分类回填策略。</td></tr>
+<tr><td><span class="tag t-amber">重算覆盖验证</span></td><td>用旧批次规则版本重跑覆盖，验证结果可完整复现；需明确这是"重算覆盖"而非逐字段回滚（见第 8 节）。</td></tr>
+<tr><td><span class="tag t-red">数据合规定论</span></td><td>送模前确定境内/私有化模型、脱敏、DPA 禁训练留存、出境评估。</td></tr>
+<tr><td><span class="tag t-red">同码异物流程</span></td><td>隔离区与 SLA 已建表，需配套溯源与重新赋码的执行机制。</td></tr>
+</table>
+<div class="note red"><strong>为什么这几项优先</strong>：条码准入错了会误杀合法商品；分类基线不冻结，统计口径会随来源摇摆；没有可验证的重算覆盖，错误一旦下发无法撤回；合规没定论，模型不能送数；异物没流程，融合只会让真实商品消失。</div>
+<div class="note"><strong>本版明确"不做"（避免过度设计，评审后收敛）</strong>：不建标注真值集（改用 <code>decision_trace</code> + 批量抽检复核）；不建字段级审计日志（批次重跑已覆盖）；不建质量规则引擎与阈值告警（看板 + 人工周检足够）；不建独立投票表（trace 已承载血缘）。这些能力若运营中确实需要，再按实际数据增量建设，治理阶段不预先铺开。</div>
+</section>
+
+<section>
+<h2><span class="no">13</span>治理交付物清单（交接给方案二）</h2>
+<ul>
+<li><strong>商品主档 <code>mdm_goods</code></strong>：446 万条唯一商品，含众数结果、分类（id/path/source/置信度）、<strong>参考价</strong>、质量等级、决策血缘、版本。</li>
+<li><strong>商品条码规范 <code>商品条码规范.html</code></strong>：GS1 准入标准与校验位参考实现，作为录入端与批处理的统一判定依据。</li>
+<li><strong>分类树 <code>mdm_category</code></strong>：10 大类 / 144 末级的 N 级分类，含物化路径、旧编码、排序、版本，供统计与分类管理直接使用。</li>
+<li><strong>分类映射 <code>mdm_category_map</code></strong>：各来源分类码到统一分类的归一规则，含 55 个卷烟细分码上卷与未分类回填策略。</li>
+<li><strong>条码别名 <code>mdm_barcode_alias</code></strong>：仅 BIG_PACK / OLD_CODE 两类（已删 EAN8_UPGRADE）；不同码同物归并属方案二。</li>
+<li><strong>隔离清单 <code>dq_quarantine</code></strong>：同码异物、D 级与分类低置信记录，含 SLA 与责任人。</li>
+<li><strong>统计视图 <code>v_goods_category_stat</code> / <code>v_category_quality</code></strong>：开箱即用的分类统计与质量看板，零存储。</li>
+<li><strong>治理批次 <code>sys_gov_batch</code></strong>：规则版本与统计，支撑重跑回滚。</li>
+<li><strong>治理规则</strong>：准入规则、破局规则、分类回填规则、相似度模型、质量评分卡，可由方案二持续调优。</li>
+<li><strong>建库脚本 <code>商品主数据治理_表结构.sql</code></strong>：7 张表 + 2 视图完整 DDL，可直接执行。</li>
+</ul>
+<div class="note"><strong>方案二需要承接的</strong>：分类的日常维护（新增/调整/停用）、票数积累后的重新决策、扫码价格校准、下游分发与订正（原 <code>scan_price_event</code> / <code>sys_dispatch_log</code>）。治理阶段建好分类基线与通道，不提前囤数据。</div>
+</section>
+
+<section>
+<h2><span class="no">14</span>过程管理与目录管理（配套专项）</h2>
+<p class="desc">本节为索引，完整设计见《方案一_过程管理与目录管理专项方案.html》。本方案 1–13 章的加工设计不变。</p>
+<div class="grid2">
+<div class="card"><h4><span class="tag t-blue">过程管理</span></h4><p>在批次 <code>sys_gov_batch</code> 之上补步骤台账 <code>sys_gov_step</code>（批次内七步状态、行数对账、失败重试、责任人）；设 G0 准入 / G1 分组 / G2 治理 / G3 出库四道关卡，判定结果记在步骤台账；过程看板 <code>v_gov_process</code> 零存储。不引入工作流引擎，不落加工明细。</p></div>
+<div class="card"><h4><span class="tag t-violet">目录管理</span></h4><p>新增 <code>sys_data_catalog</code>（资产登记）与 <code>sys_field_dict</code>（字段字典 + 字段级血缘），配合主档已有的 <code>decision_trace</code> 值级血缘，形成"字段级 + 值级"两级追溯。把外部字段说明文档资产化入库，下游可自助查口径，不建元数据平台。</p></div>
+</div>
+<div class="note teal"><strong>规模与边界</strong>：扩展 3 张管理表合计 &lt; 200 行（不到 1 MB）+ 2 个零存储视图，方案总量仍 4–5 GB。成果表仍是第 9 节那 7 张，管理表单独标注、不与成果清单混列；不做标注集、字段审计日志、质量规则引擎、元数据平台等重型机制。</div>
+</section>
+
+<footer>方案一 v3.2（评审修订版）+ 过程目录扩展 v1.0 · 商品数据治理方案 · 与《商品条码规范 v1.0》《方案一 · 过程管理与目录管理专项方案》《方案二 · 商品数据管理方案》配套阅读</footer>
+
+</div>
+</body>
+</html>

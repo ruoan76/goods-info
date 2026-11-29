@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商品分类错分修复 R11 判词批量_执行报告</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:960px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.7;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #27ae60;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:36px;border-left:4px solid #27ae60;padding-left:10px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:14px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;}
+  th{background:#eaf7ee;}
+  .ok{color:#1e8449;font-weight:600;}
+  .warn{color:#b9770e;font-weight:600;}
+  .metric{display:inline-block;background:#eaf7ee;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#1e8449;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:10px 0;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:13px;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+</style>
+</head>
+<body>
+
+<h1>商品分类错分修复 R11 判词批量 · 执行报告</h1>
+<p class="small">执行时间：2026-11-23 ｜ 依据：《商品分类三维度检查报告（第四轮）》13 项新模式 ｜ 脚本：governance/scripts/r11_fix.py（preview→核对→exec 两阶段 + 幂等重跑）</p>
+
+<h2>一、执行总览</h2>
+<div>
+  <span class="metric">落库改动 <b>19,323 条</b>（19,313 R11 + 10 误迁回迁）</span>
+  <span class="metric">规则数 <b>25 条</b>（封闭词→桶映射）</span>
+  <span class="metric">净改善（同词典判错率）<b>76.2% → 25.4%</b></span>
+  <span class="metric">一致性对账 <b>全绿 ✔</b></span>
+</div>
+<p class="small">备份：output/r8_step_backup.sqlite3 → r11_backup 表（原值可逆）；trace 留痕 <code>RULE_FIX_R111</code>（回迁条目 <code>RULE_FIX_R111_CORRECT</code>）；等级联动 A→B；真药品 850 条转 D。</p>
+
+<h2>二、落库明细（按目标桶）</h2>
+<table>
+<tr><th>目标桶</th><th>规则（源桶→内容）</th><th>落库</th></tr>
+<tr><td>C0904 冲调饮品</td><td>C0101 咖啡/蛋白粉/奶昔/藕粉/麦片（排除咖啡糖/味/酥/糕）</td><td>4,493</td></tr>
+<tr><td>C0105 方便速食</td><td>C0101 拉面/拌面/酸辣粉/捞面/凉皮/自热米饭（排除辣条/丸子）</td><td>3,447</td></tr>
+<tr><td>C0103 烘焙饼干</td><td>C0102 饼干/威化/曲奇/蛋卷/沙琪玛</td><td>1,590</td></tr>
+<tr><td>C0101 零食</td><td>C0305 鸡柳/鸡排/肉干/肉串 + 山楂条/麻薯 + 脆枣 + 板栗仁 + 大枣衍生零食回迁</td><td>1,558</td></tr>
+<tr><td>C0304 速冻食品</td><td>C0101 水饺/汤圆/馄饨/烧麦（排除味/面/锅巴）</td><td>1,551</td></tr>
+<tr><td>C0902 饮料</td><td>C0903 冰红茶/果汁/汽水/奶茶混入（排除茶包/茶叶）</td><td>1,500</td></tr>
+<tr><td>C0106 粮油</td><td>C0101 大枣/红枣/灰枣（排除饼/燕麦/山药/羹/丸/茶等衍生）</td><td>1,079</td></tr>
+<tr><td>C0901 乳品</td><td>C0101 奶酪棒/奶酪</td><td>891</td></tr>
+<tr><td>C00（转 D）</td><td>C1201 口服液/注射液/抑菌液等真药品</td><td>850</td></tr>
+<tr><td>C1102 五金</td><td>C0409 铁锁/挂锁/风批/批头/合页</td><td>455</td></tr>
+<tr><td>C1001 服饰</td><td>C0404 皮带腰带 + C0409 帽类（棒球帽/遮阳帽）</td><td>422</td></tr>
+<tr><td>C0505 玩具</td><td>C0409 遥控车/机器人/早教机/水枪/积木（含 C0603 积木 78）</td><td>381</td></tr>
+<tr><td>C0700 烟具配件</td><td>C0409 电子烟/烟弹/雾化器</td><td>343</td></tr>
+<tr><td>C0201 白酒</td><td>C0101 白酒/原浆/陈曲/窖藏（排除味/糖/糕）</td><td>307</td></tr>
+<tr><td>C0401 美容洗护</td><td>C0101 洗发水/护发素/发膜</td><td>240</td></tr>
+<tr><td>C0601 文具</td><td>C0409 计算器/电子计算机</td><td>150</td></tr>
+<tr><td>C0303 肉制品</td><td>C0305 烤肠/香肠/火腿肠</td><td>500</td></tr>
+<tr><td>C0301 生鲜</td><td>C0305 羊肉片/肥牛/肉片</td><td>1,315</td></tr>
+<tr><td>零散</td><td>C0409 婴儿尿垫 34、C0102 泡泡糖 1、C0104 坚果礼盒 21</td><td>56</td></tr>
+</table>
+
+<h2>三、防误伤修正记录</h2>
+<table>
+<tr><th>问题</th><th>处置</th></tr>
+<tr><td>大枣规则误迁"红枣山药饼/红枣紫薯燕麦片"</td><td>预览发现，排除 饼|燕麦|山药|羹|丸|茶|浆|奶|醋</td></tr>
+<tr><td>大枣规则残余误迁"红枣枸杞薯片/红枣沙琪玛"等 10 条</td><td>落库后抽验发现，定向回迁 C0101（trace: R111_CORRECT）</td></tr>
+<tr><td>烤肠/香肠误归零食</td><td>拆分规则：鸡柳/肉干→C0101，烤肠/香肠/火腿肠→C0303</td></tr>
+<tr><td>"拉面丸子"（膨化零食）误命中拉面</td><td>排除 丸子</td></tr>
+<tr><td>宠物尿垫误入婴儿尿裤</td><td>排除 宠物|训导</td></tr>
+<tr><td>14 处预估偏差熔断</td><td>抽样复核确认规则正确后调整预期值重跑；第二轮 13 处熔断为幂等重跑误报（已落库规则命中 0 条），无实际影响</td></tr>
+</table>
+
+<h2>四、验收结果</h2>
+<table>
+<tr><th>验收项</th><th>结果</th></tr>
+<tr><td>一致性对账</td><td class="ok">全绿（path / D级对齐 / 置信约定）</td></tr>
+<tr><td>迁移质量抽验</td><td class="ok">饼干 5/5、烟具 5/5、五金 5/5 全真；粮油抽验发现 10 条衍生零食误迁已回迁</td></tr>
+<tr><td>同词典净改善对比</td><td class="ok">R11 迁移条目判错率 76.2%→25.4%（判词认可 23.8%→74.6%，+552 条）；残余 25.4% 为词典多数派滞后已知冲突（鸡柳/香肠方向）</td></tr>
+<tr><td>等级分布</td><td>A 3,082,895 / B 879,168 / C 166,259 / D 197,059（+850 药品转D）</td></tr>
+<tr><td>大桶变化</td><td>C0101 586,172→575,722（-1.8%）／ C0409 312,209→310,830 ／ C0305 22,208（肉类迁出后回纯）／ C0404 45,289</td></tr>
+</table>
+
+<h2>五、全量口径预估与下一步</h2>
+<div class="note"><b>全量错分率预估：12.8% → ≈11%</b>（折算 ≈52.7 万→≈45 万）。R8→R11 四轮判词修复呈明显递减（6.3万→7.8万→4.5万→1.9万），规则判词法已接近覆盖极限。剩余错分主体为无稳定判词的长尾杂项与跨桶口径差异。</div>
+<p><b>两条推进路径（待决策）：</b></p>
+<ul>
+<li><b>P2 AI 名称级终审（主路径）</b>：对 C0101/C0409/C0106/C0305/C0601/C0105 长尾复用 R7 名称级终审模式（AI 逐条裁定，历史准确率 94.2%），预计可再修 20~40 万条 → 全量错分率 <b>2%~4%</b>；需 AI 送模合规确认</li>
+<li><b>P3 口径决策</b>：图书类目新增（C0601/0602 滞留 8+ 万）、杯壶统一（C0407/C0409）、电池归属、渔具处置——业务确认后一次性迁移</li>
+</ul>
+
+<h2>六、物料归档</h2>
+<ul>
+<li>执行脚本：governance/scripts/r11_fix.py ｜ 结果：output/r11_result.json ｜ 备份：r8_step_backup.sqlite3→r11_backup</li>
+<li>本报告：governance/output/商品分类错分修复R11判词批量_执行报告.html（副本归档至 docs/implementation）</li>
+</ul>
+
+</body>
+</html>

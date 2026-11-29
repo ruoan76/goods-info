@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据治理方案 · 专家综合评审意见</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#0f172a,#334155);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.verdict{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid var(--red);border-radius:12px;padding:18px 22px;margin-bottom:20px}
+.verdict .vt{font-size:17px;font-weight:700;color:var(--red);margin-bottom:6px}
+.verdict p{margin:0;font-size:13px;color:#7f1d1d}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 16px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#eef2ff;color:var(--violet);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-8px 0 18px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.expert{border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:16px}
+.expert .eh{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.expert .en{font-size:15px;font-weight:700}
+.expert .ev{font-size:12px;padding:3px 10px;border-radius:20px;background:#fef2f2;color:var(--red);font-weight:600}
+.expert .eq{font-size:12px;color:var(--mut);font-style:italic;margin-bottom:12px}
+.expert h4{font-size:13px;margin:14px 0 6px;color:#374151}
+.expert ul{margin:0;padding-left:18px;font-size:12.5px}
+.expert li{margin-bottom:6px}
+.consensus{border-left:4px solid var(--red);background:#fef2f2;border-radius:0 10px 10px 0;padding:14px 18px;margin-bottom:12px}
+.consensus .ct{font-size:14px;font-weight:600;color:#991b1b}
+.consensus .cd{font-size:12.5px;color:#7f1d1d;margin-top:4px}
+.diverge{border-left:4px solid var(--amber);background:#fffbeb;border-radius:0 10px 10px 0;padding:14px 18px;margin-bottom:12px}
+.diverge .dt{font-size:14px;font-weight:600;color:#92400e}
+.diverge .dd{font-size:12.5px;color:#78350f;margin-top:4px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.verify{background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:16px 20px;margin-top:12px}
+.verify .vt{font-size:14px;font-weight:600;color:#0f766e}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+.pri{font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px}
+.p0{background:#fef2f2;color:var(--red)}.p1{background:#fffbeb;color:var(--amber)}.p2{background:#eff6ff;color:var(--blue)}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>商品主数据治理方案 · 专家综合评审意见</h1>
+  <p>五位跨领域专家独立评审 v4 自动化治理方案，汇总共识、分歧与优先级改进项</p>
+  <div class="meta"><span>评审日期 2026-11-22</span><span>评审对象：v4 自动化治理版</span><span>专家：数据治理 / AI算法 / 零售业务 / 系统架构 / 条码合规</span></div>
+</header>
+
+<div class="verdict">
+  <div class="vt">综合结论：五专家一致认为不宜按 v4 直接定稿上线</div>
+  <p>五位专家从各自领域独立评审，态度高度一致——方向正确（自动化替代不可能的人工核实），但存在若干阻断级缺陷：同码异物被当作分类问题、条码主键前提存疑、验证机制自相矛盾、回滚机制空白、合规与责任主体缺位。建议按本报告的 P0/P1 改进项修订后再评审。</p>
+</div>
+
+<section>
+<h2><span class="no">1</span>五位专家态度一览</h2>
+<table>
+<tr><th style="width:18%">专家</th><th style="width:24%">总体评价</th><th>最尖锐的批评</th></tr>
+<tr><td><strong>数据治理专家</strong></td><td>"可运行却不可治理，不宜定稿"</td><td>同码异物被误当分类问题；治理组织删除导致责任真空；质量分偷换为 AI 置信度</td></tr>
+<tr><td><strong>AI 算法专家</strong></td><td>"系统性污染黄金记录"</td><td>Jaccard 无语义且区分度不足；未校准置信度；"零人工"与 99% 准确率自相矛盾</td></tr>
+<tr><td><strong>零售业务专家</strong></td><td>"建议退回，重做主键模型与价格语义"</td><td>条码主键前提崩塌；31 万条价格差异被误读为自主定价，实为录入错误</td></tr>
+<tr><td><strong>系统架构专家</strong></td><td>"按现状落地大概率失败"</td><td>"数小时/分钟级"无工程量级支撑；错误融合下发后的回滚与下游订正完全空白</td></tr>
+<tr><td><strong>条码合规专家</strong></td><td>"会系统性误杀合法条码、切断专卖溯源"</td><td>000 前缀规则误杀 EAN-8 升位码；X 码排除切断"一烟一码"；送模合规仅"待确认"不足</td></tr>
+</table>
+<div class="note">评审方式：五位专家各自独立读取 v4 方案及支撑数据，无交叉影响。以下第 2 节为专家意见原文摘要，第 3–4 节为综合提炼。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>专家意见原文摘要</h2>
+
+<div class="expert">
+<div class="eh"><span class="en">【数据治理专家】</span><span class="ev">不宜定稿</span></div>
+<div class="eq">"v4 的自动化论据扎实，但把治理窄化为分类算法工程。"</div>
+<h4>关键问题</h4>
+<ul>
+<li><span class="tag t-red">严重</span> <strong>同码异物被误当分类问题</strong>：数据已证 <code>6973038022051</code> 是"鞋垫3元/海参水饺148元"、<code>6933611080533</code> 是"42度酒/二锅头52°"——两个真实商品共用一个码。AI 再准也只能留一删一，真实商品凭空消失。本质是主键与源头质量缺陷，须重新赋码+溯源，而非降级隔离。</li>
+<li><span class="tag t-red">严重</span> <strong>治理组织删除、责任真空</strong>：Owner/Steward 消失，45.6 万疑难判定无人裁决签字、无人对质量指标负责，违反 DAMA 首要治理要素。</li>
+<li><span class="tag t-red">严重</span> <strong>融合规则与定价业务自相矛盾</strong>：一边说价格差异正常，一边用"价格合理"作判据；同名"肥汁米线"0.8/15元，阈值未定义。</li>
+<li><span class="tag t-amber">中等</span> 评分偷换为 AI 置信度、分级语义漂移；D 级"何时看由业务节奏决定"使问题永久搁置。</li>
+<li><span class="tag t-amber">中等</span> "多来源一致=可信"存系统性偏差：<code>hive-市公司</code> 115 万条同源，多数人共同的错仍是错。</li>
+</ul>
+<h4>改进建议</h4>
+<ul>
+<li>制度化恢复 Owner（对质量指标负责、裁决同码异物签字）与 Steward 编制。</li>
+<li>设"同码异物"专门流程：强制源头追溯与重新赋码/别名解绑，隔离区设 SLA 与申诉闭环。</li>
+<li>重写融合规则：去除价格判据，改"规格+品牌+条码归属"多特征；众数按来源去重、同源只计一票。</li>
+<li>补齐六维评分卡（公式/权重/A-D 阈值），质量分与 AI 置信度解耦。</li>
+</ul>
+</div>
+
+<div class="expert">
+<div class="eh"><span class="en">【AI 算法专家】</span><span class="ev">系统性污染</span></div>
+<div class="eq">"把字符相似度、未校准置信度与 LLM 自报置信度混为一谈，并以'零人工'承诺 99%。"</div>
+<h4>关键问题</h4>
+<ul>
+<li><span class="tag t-red">严重</span> <strong>Jaccard 无语义、无区分度加权</strong>：通用词与关键区分词等权，"52度/42度"字面近而异物；简称、上下位、同音错别字（"喷水拖/喷水托布"）sim=0 却同物。0–0.2 段 31.5 万误判根源在此。</li>
+<li><span class="tag t-red">严重</span> <strong>置信度语义混乱且未校准</strong>：规则/ML/LLM 三层分布含义各异，统一套阈值无依据；LLM 自报是"语言自信度"而非校准概率，直接用必过度自信。</li>
+<li><span class="tag t-red">严重</span> LLM 非确定性+幻觉不可复现、不可审计，1% 幻觉即数千条错误融合且不可逆；成本非瓶颈，但"数小时完成"存疑。</li>
+<li><span class="tag t-amber">中等</span> "零人工"与主动学习自相矛盾：无种子标注无法冷启动；identical_name 正样本已被污染；0.1% 抽检在 99% 水平下置信区间过宽，统计上验证不了 99%。</li>
+</ul>
+<h4>改进建议</h4>
+<ul>
+<li>相似度改多特征融合：IDF 加权 n-gram＋编辑距离＋拼音＋领域 embedding，规格/型号/度数抽取后刚性比对（差异即否决），加传递闭包一致性校验。</li>
+<li>NER 走"词典+正则+弱监督模型"混合；规格/单位用正则解析比 NER 准。</li>
+<li>必做校准：标注集画 reliability diagram、算 ECE，Temperature/Isotonic 映射为真概率，阈值按"错误率×分级代价"反推，加 OOD 拒识。</li>
+</ul>
+</div>
+
+<div class="expert">
+<div class="eh"><span class="en">【零售业务专家】</span><span class="ev">建议退回</span></div>
+<div class="eq">"v4 解决了'人不够'，却放大了'业务不可信'。"</div>
+<h4>关键问题</h4>
+<ul>
+<li><span class="tag t-red">严重</span> <strong>条码主键前提崩塌</strong>：散装称重用 PLU 店内码（不同重量不同价）、自制食品无国标码、各店店内码可重复，跨店按码归并必然张冠李戴。</li>
+<li><span class="tag t-red">严重</span> <strong>31 万条价格差异被误读</strong>：样例中肥汁米线 1元对14元、丁晴手套 75元对1.5元、中性笔 36元对3元，均为小数点/单位录入错误。售价均值 530 元而中位数仅 10 元，取中位数等于把错误合法化；方案把"价格冲突"当条码冒用信号，判断方向反了。</li>
+<li><span class="tag t-red">严重</span> <strong>中位数参考价无业务归属</strong>：采购看进价、财务看流水、POS 取门店售价、营运按商圈定价，四环节都用不上；最多当"录入防错基线"。</li>
+<li><span class="tag t-amber">中等</span> 品类颗粒度不足：便利店需"末类+品牌+规格+包装+温控+毛利组+陈列位"，仅凭名称判断不出酸奶冷藏还是常温。</li>
+</ul>
+<h4>改进建议</h4>
+<ul>
+<li>主键分层：GTIN 做全局键，店内码/PLU 用"门店ID+码"复合键，散装加计量单位，无码先赋店内码。</li>
+<li>价格先纠错：识别单位/小数点错误；参考价降为防错提示，不下发主数据。</li>
+<li>每条黄金记录指定品类经理为 Owner，D 级与新品推其限时确认，保留门店申诉通道。</li>
+</ul>
+</div>
+
+<div class="expert">
+<div class="eh"><span class="en">【系统架构专家】</span><span class="ev">落地大概率失败</span></div>
+<div class="eq">"几乎不含算力、并发、存储与一致性设计，三项承诺缺乏工程量级支撑。"</div>
+<h4>关键问题</h4>
+<ul>
+<li><span class="tag t-red">严重</span> <strong>"数小时全量治理"无瓶颈测算</strong>：45.6 万条 NER/嵌入用 CPU（约100ms/条）需约 12.7 小时，须 GPU 批推理；5–10 万条 LLM 受 RPM 限流；446 万主档×多子表写入放大至千万行。</li>
+<li><span class="tag t-red">严重</span> <strong>分钟级增量不成立</strong>：新增查重需与 446 万存量做语义近邻检索，无 ANN/向量索引（约14GB向量常驻）不可行；须"规则同步准入+AI 异步回填"。</li>
+<li><span class="tag t-red">严重</span> <strong>LLM 工程未闭环</strong>：门店可控商品名存在提示词注入劫持判定；temperature 随机致不可复现；缓存以"名称组合"为 key 粒度过粗。</li>
+<li><span class="tag t-amber">中等</span> "人工仅抽检"自相矛盾：D级约4.5万+抽检约4.5万，按200条/天约450人天，并非"每周数小时"。</li>
+</ul>
+<h4>改进建议</h4>
+<ul>
+<li>先做端到端基准压测，实测 LLM P99 延迟/RPM 配额/GPU 吞吐，再对外承诺 SLA。</li>
+<li>拆双链路：离线全量批处理 + 在线增量（Kafka + 向量库近邻查重、版本号幂等）。</li>
+<li>LLM 治理：temperature=0、输入哈希+模型/提示版本作幂等键、Schema 校验、提示注入过滤。</li>
+</ul>
+</div>
+
+<div class="expert">
+<div class="eh"><span class="en">【条码标准与合规专家】</span><span class="ev">系统性误杀</span></div>
+<div class="eq">"条码准入与合规逻辑存在根本缺陷，按现状上线会误杀合法条码、切断专卖溯源。"</div>
+<h4>关键问题</h4>
+<ul>
+<li><span class="tag t-red">严重</span> <strong>000 前缀规则与 GS1 冲突</strong>：GTIN-8 升 13 位标准做法是前补 5 个 0 再重算校验位，升位码必以 000 开头，将被第 1 层闸门全部误杀；000–019 是 GS1 保留段含合法用途。</li>
+<li><span class="tag t-red">严重</span> <strong>X 码整体排除不当</strong>：X 码与标准 EAN-13 同记录并存（如 <code>X6901028242455</code> ↔ <code>6901028242462</code>），实为"支/条"包装层级行业码并挂接专卖打码链。排除即切断"一烟一码"溯源。</li>
+<li><span class="tag t-red">严重</span> <strong>AI 语义裁决违背 GTIN 唯一性</strong>：一码对应两个真实商品即冒用、盗码、仿品、录入错或层级混用；语义相似不等于条码归属，按相似度融合会把仿冒品并入正品主档。</li>
+<li><span class="tag t-red">严重</span> <strong>送模合规仅"待确认"不足</strong>：659 万行含门店来源、进销价、卷烟品牌，属商业秘密；无分类分级、脱敏、处理协议、出境评估。</li>
+<li><span class="tag t-amber">中等</span> 校验位算法表述错误：v3 称"EAN-13 偶数位×3、EAN-8 奇数位×3"，GS1 统一定义为自校验位左侧起奇数位×3。</li>
+</ul>
+<h4>改进建议</h4>
+<ul>
+<li>依 GS1/GB 12904 重写准入：EAN-8 按"补 00000 + 重算校验位"单独升位，不套 000 排除。</li>
+<li>卷烟/X 码按专卖口径单独建模：X 码作别名映射标准码，保留卷烟 ID 与打码数据。</li>
+<li>同码异物先核归属（编码中心/GEPIR、品牌授权）再语义判定；疑似冒用/仿品隔离告警、禁止融合。</li>
+<li>送模前分类分级去标识，优先境内模型并签 DPA 禁训练留存。</li>
+</ul>
+</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>专家组共识（强共识）</h2>
+<p class="desc">以下五点由多位专家独立提出，属于高强度共识，应作为修订的硬约束。</p>
+<div class="consensus"><div class="ct">共识 1 · 同码异物不是分类问题，不能用 AI 融合掩盖（4 位专家）</div><div class="dd">数据治理、AI 算法、零售业务、条码合规均指出：同一条码对应两个真实商品（"鞋垫/海参水饺"、"42度/52度酒"）是主键缺陷与源头质量问题。AI 相似度再高也只是"留一删一"，会让真实商品消失。必须建立溯源 + 重新赋码 + 别名解绑的专门流程，禁止单纯隔离了事。</div></div>
+<div class="consensus"><div class="ct">共识 2 · "零人工 + 99% 准确率"逻辑上不成立（3 位专家）</div><div class="dd">AI 算法、系统架构、数据治理均指出：没有人工标注真值集就无法冷启动，也无法统计验证 99% 准确率；0.1% 抽检在 99% 水平下置信区间过宽。必须先建 1–2 万条标注真值集，人工角色应从"核实者"改为"抽检者+规则训练师+裁决者"，不是为零而零。</div></div>
+<div class="consensus"><div class="ct">共识 3 · 责任主体缺位，治理无法长期运转（2 位专家）</div><div class="dd">数据治理与零售业务均指出：Owner/Steward 被删除后，无人对质量指标负责、无人裁决疑难、无人处理门店申诉。DAMA 首要治理要素缺失。需按品类指定 Owner，并保留门店申诉通道。</div></div>
+<div class="consensus"><div class="ct">共识 4 · 大模型送数合规风险未被认真对待（3 位专家）</div><div class="dd">条码合规、AI 算法、系统架构均指出：659 万行含商业秘密、进销价、卷烟品牌的数据送外部大模型，涉及《数据安全法》《个人信息保护法》与数据出境评估。仅列"待确认"远远不够，须在上线前确定境内模型/私有化部署、脱敏与 DPA。</div></div>
+<div class="consensus"><div class="ct">共识 5 · v4 不宜直接定稿上线（5 位专家一致）</div><div class="dd">五位专家均给出否定或"退回/不宜定稿/大概率失败"的总体判断。建议按本报告 P0/P1 项修订后重新评审。</div></div>
+</section>
+
+<section>
+<h2><span class="no">4</span>关键分歧（需业务方决策）</h2>
+<p class="desc">这些问题上，专家之间或专家与前序版本之间存在分歧，不能由技术单方面决定。</p>
+<div class="diverge"><div class="dt">分歧 1 · X 前缀卷烟码：排除还是保留？</div><div class="dd">v3 方案决定整体排除；但条码合规专家与零售业务专家均反对——X 码是"支/条"包装层级行业码，与标准 EAN 并存并挂接"一烟一码"专卖打码链，排除会切断溯源。需业务方确认烟草专卖数据保留要求，若要保留则必须按专卖口径单独建模。</div></div>
+<div class="diverge"><div class="dt">分歧 2 · 31 万条价格差异：门店自主定价还是录入错误？</div><div class="dd">v2/v3 判断为"各店独立定价的合理差异"；零售业务专家认为样例（1元对14元、75元对1.5元、36元对3元）多为小数点/单位录入错误，"取中位数等于把错误合法化"。这是对数据性质的根本判断分歧，需用业务样本核实，再决定价格治理策略。</div></div>
+<div class="diverge"><div class="dt">分歧 3 · 000 前缀规则是否会误杀合法码？</div><div class="dd">条码合规专家指出 EAN-8 升位后必以 000 开头，会被 v3 排除规则误杀。<strong>经实测验证该质疑成立</strong>（见下节）。需区分"原始 13 位 000 开头店内码"与"EAN-8 升位产生的 00000 码"，分别处理。</div></div>
+</section>
+
+<section>
+<h2><span class="no">5</span>关键验证：EAN-8 升位误杀问题属实</h2>
+<p class="desc">针对条码合规专家的技术质疑，用实际数据做了验证。</p>
+<div class="verify">
+<div class="vt">验证结果：EAN-8 按 GS1 标准升位后确实以 00000 开头</div>
+<ul>
+<li>GS1 官方示例 EAN-8 <code>96385074</code> → 升位 <code>0000096385074</code></li>
+<li>数据中实际 EAN-8 <code>11000594</code> → 升位 <code>0000011000594</code></li>
+<li>数据中实际 EAN-8 <code>29001408</code> → 升位 <code>0000029001408</code></li>
+</ul>
+<div class="note red" style="margin-top:12px"><strong>结论</strong>：v3 方案"EAN-8 升位作主键"与"000 前缀整体排除"两条规则相互冲突——升位后的合法 EAN-8 商品会被排除规则误杀。必须在实现上区分两类 000：原始 13 位 000 开头店内码（排除）与 EAN-8 升位产生的 00000 码（保留）。</div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>优先级改进清单</h2>
+<p class="desc">P0 阻断上线，P1 影响质量，P2 优化完善。</p>
+<table>
+<tr><th style="width:8%">级别</th><th style="width:30%">改进项</th><th>具体要求</th><th style="width:16%">提出专家</th></tr>
+<tr><td><span class="pri p0">P0</span></td><td>同码异物专门流程</td><td>建立溯源+重新赋码+别名解绑机制，隔离区设 SLA 与申诉闭环，禁止以隔离代替修复；疑似冒用/仿品禁止融合</td><td>数据治理、条码、零售</td></tr>
+<tr><td><span class="pri p0">P0</span></td><td>条码准入规则重写</td><td>按 GS1/GB 12904：EAN-8 单独升位不套 000 排除；区分两类 000；14 位先识别合法 GTIN-14；校验算法表述统一</td><td>条码标准</td></tr>
+<tr><td><span class="pri p0">P0</span></td><td>回滚与下游订正机制</td><td>黄金记录版本化、可回滚；设计错误融合下发后的下游数据订正流程（当前完全空白）</td><td>系统架构、AI</td></tr>
+<tr><td><span class="pri p0">P0</span></td><td>数据出境合规定论</td><td>上线前确定境内/私有化模型、数据分类分级、脱敏、DPA 禁训练留存、出境评估</td><td>条码、AI、架构</td></tr>
+<tr><td><span class="pri p1">P1</span></td><td>标注真值集与准确率验证</td><td>先建 1–2 万条人工标注真值集；用 reliability diagram/ECE 校准置信度；明确抽检样本量与错误容忍上限</td><td>AI、架构、数据治理</td></tr>
+<tr><td><span class="pri p1">P1</span></td><td>恢复责任主体</td><td>按品类指定 Owner 对质量指标负责，恢复 Steward 编制，门店申诉通道制度化</td><td>数据治理、零售</td></tr>
+<tr><td><span class="pri p1">P1</span></td><td>主键分层与包装层级建模</td><td>GTIN 全局键 + "门店ID+码"复合键；散装加计量单位；卷烟 X 码作别名映射标准码</td><td>零售、条码</td></tr>
+<tr><td><span class="pri p1">P1</span></td><td>价格语义重定义</td><td>先识别小数点/单位错误；参考价降为"录入防错基线"不下发主数据；明确业务样本验证</td><td>零售、数据治理</td></tr>
+<tr><td><span class="pri p1">P1</span></td><td>六维评分卡补全</td><td>给出公式/权重/A-D 阈值；质量分与 AI 置信度解耦；建"发现-整改-验证-考核"闭环</td><td>数据治理</td></tr>
+<tr><td><span class="pri p1">P1</span></td><td>相似度算法升级</td><td>IDF 加权 n-gram + 编辑距离 + 拼音 + 领域 embedding；规格/度数刚性比对；传递闭包一致性校验</td><td>AI</td></tr>
+<tr><td><span class="pri p2">P2</span></td><td>批流双链路与压测</td><td>离线批处理 + 在线增量（Kafka+向量库）；先压测实测 SLA 再对外承诺</td><td>系统架构</td></tr>
+<tr><td><span class="pri p2">P2</span></td><td>可观测性与治理</td><td>监控告警看板、死信队列、灰度发布、LLM 幂等与提示注入过滤、成本预算</td><td>系统架构</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">7</span>下一步建议</h2>
+<ul>
+<li><strong>先解决 P0 再谈自动化</strong>：同码异物流程、条码准入、回滚机制、合规定论这四项不解决，自动化程度越高，错误扩散越快、越难撤回。</li>
+<li><strong>用样本核实两个根本判断</strong>：X 码的业务地位（专卖溯源）与价格差异的性质（自主定价 vs 录入错误），这两点决定主键模型与价格策略，必须由业务方拍板。</li>
+<li><strong>建真值集后再谈 99%</strong>：先人工标注 1–2 万条作为验证基准，自动化率与准确率才可被度量，"零人工"应改为"人工只做抽检、裁决与规则训练"。</li>
+<li><strong>建议出 v5 版本</strong>：按 P0/P1 清单逐项修订，重点重写条码准入、同码异物处理、主键分层、价格语义和责任机制，然后提请二次评审。</li>
+</ul>
+<div class="note teal"><strong>一句话总结</strong>：五位专家认可"必须自动化"这个大方向，但一致认为 v4 把问题想简单了——真正的难点不是"如何自动判定"，而是"条码本身是否可信、同码异物如何溯源、错误如何回滚、责任由谁承担、数据能否合规送模"。这些不解决，自动化只会更快地制造出一份看起来干净、实际不可信的主数据。</div>
+</section>
+
+<footer>本综合评审意见由五位专家独立评审汇总而成 · 与 v1–v4 方案配套阅读 · 建议按 P0/P1 修订后二次评审</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案一配套 · 过程管理与目录管理专项方案（v1.0）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#1e40af,#2563eb);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.scope{display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.scope .s{flex:1;min-width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+.scope .s.in{border-left:4px solid var(--blue)}
+.scope .s.out{border-left:4px solid var(--violet)}
+.scope b{display:block;font-size:13px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#eff6ff;color:var(--blue);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:110px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 5px;font-size:16px}
+pre{background:#1e293b;color:#e2e8f0;border-radius:10px;padding:16px 18px;font-size:11.5px;line-height:1.65;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+pre .k{color:#7dd3fc}pre .c{color:#94a3b8}pre .s{color:#86efac}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>过程管理与目录管理 · 专项方案</h1>
+  <p>把方案一 v3.2 的"加工流水线"补上可控过程与可查目录——三张小表、四道关卡、两级血缘</p>
+  <div class="meta"><span>定位：方案一 v3.2 配套专项（不改变已有加工设计）</span><span>版本 v1.0</span><span>2026-11-22</span></div>
+</header>
+
+<div class="scope">
+  <div class="s in"><b>本专项解决</b>治理"怎么被管"——批次/步骤状态、质量关卡、失败重试、异常闭环、过程看板；以及数据"怎么被找到和理解"——资产目录、字段字典、字段级+值级血缘。</div>
+  <div class="s out"><b>本专项不改</b>七步加工流水线、条码规范、众数决策、分类治理、7 张成果表结构。目录管理以"登记成果"为主，不复制数据、不新建元数据平台。</div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--blue)">3 张</div><div class="l">新增管理表（过程 1 + 目录 2）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--teal)">&lt; 200 行</div><div class="l">三表合计数据行（不到 1 MB）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">4 道</div><div class="l">质量关卡 Gate（准入/分组/治理/出库）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--violet)">2 级</div><div class="l">血缘：字段级 + 值级</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>评审结论：两块管理的现状与缺口</h2>
+<p class="desc">先厘清定义——避免和"项目实施 WBS""商品分类目录"混淆，这是两块不同的东西。</p>
+
+<h3>1.1 定义与边界</h3>
+<table>
+<tr><th style="width:18%">管理域</th><th style="width:38%">管什么</th><th>不是什么（易混淆）</th></tr>
+<tr><td><span class="tag t-blue">过程管理</span></td><td>治理任务从发起、执行、关卡检查到成功/失败/回滚的<strong>全生命周期管控</strong>：谁在跑、跑到哪步、每步输入输出多少、失败在哪、重试几次、卡关是否放行、异常是否闭环。</td><td>不是详细实施方案里"5 阶段 / 23 工作日"的项目排期；也不是把每一步都落库的审计日志。</td></tr>
+<tr><td><span class="tag t-violet">目录管理</span></td><td>数据资产的<strong>登记、描述、发现与血缘</strong>：有哪些表/视图、每个字段什么意思、取值域是什么、从哪个源字段来、谁负责、多久更新、敏感级别。</td><td>不是 <code>mdm_category</code> 商品分类树（那是业务分类，已存在）；不是 Apache Atlas/DataHub 那种重型元数据平台。</td></tr>
+</table>
+
+<h3>1.2 覆盖度评审（基于现有文档全量检索）</h3>
+<table>
+<tr><th style="width:16%">管理域</th><th style="width:30%">已有基础</th><th style="width:32%">发现的缺口</th><th>评审判断</th></tr>
+<tr><td rowspan="3"><span class="tag t-blue">过程管理</span></td><td><code>sys_gov_batch</code>：批次号、规则版本、7 类计数、整体状态</td><td>状态只有 RUNNING/SUCCESS/FAILED/ROLLED_BACK，<strong>无步骤级状态</strong>——批次失败时无法定位卡在第几步、哪个规则版本</td><td class="bad">不完整</td></tr>
+<tr><td><code>dq_quarantine</code>：隔离原因、两候选值、责任人、SLA、处理状态</td><td>只覆盖"数据异常"，<strong>不覆盖"过程异常"</strong>（步骤崩溃、超时、重试、卡关）——两类异常混在一起无法管理</td><td class="bad">覆盖偏窄</td></tr>
+<tr><td>详细实施方案：七步流水线、5 阶段 WBS</td><td>是"怎么加工"和"项目排期"，<strong>没有运行时的过程台账</strong>；无 Gate 判定记录、无失败重试机制、无过程监控视图</td><td class="bad">缺运行层</td></tr>
+<tr><td rowspan="3"><span class="tag t-violet">目录管理</span></td><td><code>mdm_category</code>：N 级分类树 + 物化路径 + 旧编码映射</td><td>这是<strong>商品分类目录</strong>（业务侧），不是<strong>数据资产目录</strong>（技术侧）——两套目录不能互相替代</td><td class="bad">概念错位</td></tr>
+<tr><td><code>decision_trace</code>：行内记录每字段采纳值与来源</td><td>是<strong>值级血缘</strong>（这个条码这个名字为什么取这个值）；缺<strong>字段级血缘</strong>（这个字段整体从哪来、怎么算）</td><td class="bad">只有一半</td></tr>
+<tr><td>外部文件 <code>商品信息_字段结构.md</code></td><td>字段说明躺在文件里，<strong>不入库、不可查、无责任人、无更新频率</strong>；下游只能靠口头或翻文档理解字段</td><td class="bad">未资产化</td></tr>
+</table>
+<div class="note amber"><strong>与既有"不做清单"的关系</strong>：架构评审曾把"标注集、规则引擎、元数据体系"列为不做——那个约束仍然有效，针对的是<strong>重型机制与千万级表</strong>。本次补的是两张登记小表 + 一张步骤台账（合计 &lt; 200 行）与几张零存储视图，是"把已有信息登记清楚"，不是"上一套元数据平台"。两者不矛盾。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>总体设计：最小补集</h2>
+<p class="desc">三条硬约束——不改加工逻辑、不囤过程数据、不引入新引擎。</p>
+<div class="grid2">
+<div class="card"><h4><span class="tag t-blue">约束一 · 不改加工</h4><p>七步流水线、条码规范、众数规则、分类归一全部保持原样。过程管理只是在每步<strong>外面</strong>加台账与关卡，不插手步骤内部逻辑。</p></div>
+<div class="card"><h4><span class="tag t-teal">约束二 · 不囤过程</h4><p>步骤台账只记"哪批第几步、状态、行数、耗时、错误码"，<strong>不记每条商品的加工明细</strong>。失败重跑从原始 CSV + 批次规则版本复现，这是已经验证过的回滚机制。</p></div>
+<div class="card"><h4><span class="tag t-violet">约束三 · 不上平台</h4><p>不引入 Airflow/DolphinScheduler 等工作流引擎，不引入 Atlas/DataHub 等元数据平台。446 万行单机规模用 Python 脚本 + MySQL 表 + SQL 视图即可完成，跟现有技术栈一致。</p></div>
+<div class="card"><h4><span class="tag t-amber">约束四 · 登记而非复制</h4><p>目录管理登记的是"表中已有什么"，<strong>不复制业务数据</strong>。资产目录 9 行（7 表 + 2 视图），字段字典约 120 行，一行一个字段，全部是描述性元数据。</p></div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>过程管理 · 批次与步骤状态机</h2>
+<p class="desc">核心是给现有批次表补一层"步骤级可见性"——一次治理拆成 7 个可观测节点。</p>
+
+<h3>3.1 两级状态</h3>
+<table>
+<tr><th style="width:16%">层级</th><th style="width:30%">状态枚举</th><th style="width:28%">谁写</th><th>用途</th></tr>
+<tr><td>批次 <code>sys_gov_batch.status</code></td><td><code>DRAFT → RUNNING → GATE_CHECK → SUCCESS</code><br>失败分支：<code>FAILED / ROLLED_BACK</code></td><td>调度脚本（批次开始/结束时）</td><td>对外回答"这批治理成没成"</td></tr>
+<tr><td>步骤 <code>sys_gov_step.status</code>（新增）</td><td><code>PENDING → RUNNING → SUCCESS</code><br>失败分支：<code>FAILED → RETRIED → SUCCESS/FAILED</code>；不适用：<code>SKIPPED</code></td><td>每步加工函数（进入/退出时各写一次）</td><td>对内回答"卡在第几步、重试了几次"</td></tr>
+</table>
+<div class="note"><strong>为什么批次要加 <code>GATE_CHECK</code> 状态</strong>：原来 <code>RUNNING</code> 直接跳 <code>SUCCESS/FAILED</code>，中间的四道关卡没有落点。加这个状态后，"关卡未过但未失败"这种状态才能被表达——它正是治理过程最需要被看见的时刻。</div>
+
+<h3>3.2 步骤台账字段（新增 <code>sys_gov_step</code>）</h3>
+<table>
+<tr><th style="width:24%">字段</th><th>说明</th></tr>
+<tr><td><code>batch_id + step_no</code></td><td>联合唯一键。step_no 1–7 对应准入/分组/异物判别/投票/分类归一/众数落定/写主档</td></tr>
+<tr><td><code>step_code / step_name</code></td><td>步骤编码（ADMIT/GROUP/DETECT/VOTE/CLASSIFY/MODE/WRITE）与中文名</td></tr>
+<tr><td><code>status</code></td><td>上表步骤状态枚举</td></tr>
+<tr><td><code>input_rows / output_rows</code></td><td>该步输入输出行数——<strong>过程对账的核心</strong>，例如准入 659 万 → 446 万，分组 446 万 → 446 万唯一码</td></tr>
+<tr><td><code>error_code / error_msg</code></td><td>失败时的机器码与简述（如 <code>DB_TIMEOUT</code>、<code>BARCODE_ALL_REJECTED</code>）</td></tr>
+<tr><td><code>retry_count</code></td><td>重试次数，超过上限转人工</td></tr>
+<tr><td><code>gate_code / gate_result</code></td><td>该步关联的质量关卡与判定结果（PASS/FAIL/NA），<strong>不另建 Gate 表</strong></td></tr>
+<tr><td><code>started_at / finished_at / duration_sec</code></td><td>起止时间与耗时，用于发现性能反常（某步突然慢 10 倍）</td></tr>
+<tr><td><code>operator</code></td><td>执行人/责任步骤 Owner，回答"这一步谁负责"</td></tr>
+</table>
+<div class="note teal"><strong>量级</strong>：7 步 × 批次数。首轮全量 7 行，后续每次重跑/分类回填再 7 行——一年也才几百行。这就是为什么它不算"过程表回归"：之前砍掉的是 2900 万行投票表、3000 万行字段审计日志。</div>
+
+<h3>3.3 失败重试与过程异常</h3>
+<table>
+<tr><th style="width:26%">错误类型</th><th style="width:30%">例子</th><th>处理</th></tr>
+<tr><td><span class="tag t-amber">瞬时错误 · 可重试</span></td><td>DB 连接中断、AI 接口超时、临时 IO 错误</td><td>自动重试，<code>retry_count+1</code>，最多 3 次；指数退避（10s/30s/90s）。仍失败则该步 FAILED、批次 FAILED，通知 Owner</td></tr>
+<tr><td><span class="tag t-red">确定性错误 · 不重试</span></td><td>条码全被拒、输入文件缺列、校验位算法异常</td><td>立即 FAILED，保留 <code>error_code</code> 与输入行数，<strong>不做无意义重试</strong>，直接人工排查规则/源文件</td></tr>
+<tr><td><span class="tag t-blue">数据异常 · 走隔离</span></td><td>同码异物、分类低置信、极端价格</td><td>这类<strong>不是过程失败</strong>，流水线继续，异常行写入 <code>dq_quarantine</code> 走 SLA 闭环——与过程异常彻底分开</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">4</span>过程管理 · 四道质量关卡（Gate）</h2>
+<p class="desc">关卡是"批次能不能往下走"的硬检查点。判定结果写在步骤台账的 <code>gate_code/gate_result</code>，不建新表。</p>
+<div class="flow">
+<div class="step"><div class="sn">G0</div><div class="st">准入关</div><div class="sd">步骤 1 后</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">G1</div><div class="st">分组关</div><div class="sd">步骤 2 后</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">G2</div><div class="st">治理关</div><div class="sd">步骤 6 后</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">G3</div><div class="st">出库关</div><div class="sd">步骤 7 后</div></div>
+</div>
+<table>
+<tr><th style="width:10%">关卡</th><th style="width:34%">检查项与阈值</th><th style="width:28%">数据从哪来（零额外采集）</th><th>不通过怎么办</th></tr>
+<tr><td><span class="tag t-blue">G0 准入</span></td><td>保留条码 100% 通过 GS1 校验；丢弃行数与基线 87,871 偏差 ≤ 5%；无空条码进入分组</td><td><code>sys_gov_batch.valid_rows/excluded_rows</code></td><td class="bad">停止批次——准入规则或源文件有问题，重跑无意义</td></tr>
+<tr><td><span class="tag t-blue">G1 分组</span></td><td>分组后唯一码数在 446 万 ±1%；无空码分组；每码至少 1 条来源记录</td><td><code>sys_gov_step</code> 步骤 2 的 input/output</td><td class="bad">停止批次——分组逻辑异常</td></tr>
+<tr><td><span class="tag t-amber">G2 治理</span></td><td>自动判定覆盖率 ≥95%；分类覆盖率 ≥95%；A/B 级占比 ≥99%；<code>decision_trace</code> 非空率 100%</td><td><code>sys_gov_batch.auto_decided/ai_decided</code> + 主档抽查 SQL</td><td class="bad">批次标记 <code>GATE_CHECK</code> 不进 SUCCESS；人工复核后决定是否放行或重跑</td></tr>
+<tr><td><span class="tag t-teal">G3 出库</span></td><td>主档行数 = 分组唯一码数；隔离行数对账；主档 <code>governance_batch</code> 全部指向本批</td><td><code>sys_gov_batch.output_rows/quarantined_rows</code></td><td class="bad">回滚重跑——出库对账不平说明写库出错</td></tr>
+</table>
+<div class="note amber"><strong>关卡阈值可配置、不写死</strong>：阈值放在一个配置表或脚本常量里（如 <code>gate_threshold</code> JSON），改阈值不需要改加工代码。首轮试跑时先用宽松阈值观察，稳定后再收紧——避免一开始就被关卡卡住导致项目停摆。</div>
+</section>
+
+<section>
+<h2><span class="no">5</span>过程管理 · 看板与责任</h2>
+<p class="desc">过程要能"被看见"和"有人管"，否则台账只是躺着的数据。</p>
+<h3>5.1 过程看板（零存储视图 <code>v_gov_process</code>）</h3>
+<pre><span class="k">CREATE VIEW</span> v_gov_process <span class="k">AS</span>
+<span class="k">SELECT</span> b.batch_id, b.batch_type, b.status <span class="k">AS</span> batch_status,
+       b.rule_version, b.input_rows, b.output_rows,
+       s.step_no, s.step_name, s.status <span class="k">AS</span> step_status,
+       s.input_rows <span class="k">AS</span> step_in, s.output_rows <span class="k">AS</span> step_out,
+       s.retry_count, s.gate_code, s.gate_result, s.error_code,
+       s.operator, s.duration_sec
+<span class="k">FROM</span> sys_gov_batch b
+<span class="k">LEFT JOIN</span> sys_gov_step s <span class="k">ON</span> s.batch_id = b.batch_id
+<span class="k">ORDER BY</span> b.started_at <span class="k">DESC</span>, s.step_no;</pre>
+<div class="note"><strong>一个视图回答三个问题</strong>：当前批次跑到第几步（看 step_status）、哪步行数对不上（看 step_in/step_out）、谁负责（看 operator）。不需要 BI 工具，<code>SELECT * FROM v_gov_process WHERE batch_status IN ('RUNNING','GATE_CHECK','FAILED')</code> 就是运维日常巡检。</div>
+
+<h3>5.2 最小责任矩阵</h3>
+<table>
+<tr><th style="width:22%">角色</th><th style="width:34%">管什么</th><th>落到哪个字段</th></tr>
+<tr><td><span class="tag t-blue">批次 Owner</span></td><td>批次启停、G2/G3 卡关放行、重跑决策、送模合规把关</td><td><code>sys_gov_batch.remark</code> 记决策；实施方案阶段 0 已列六项拍板</td></tr>
+<tr><td><span class="tag t-teal">步骤责任人</span></td><td>7 个步骤各一人，处理该步失败、确认输入输出对账</td><td><code>sys_gov_step.operator</code></td></tr>
+<tr><td><span class="tag t-red">隔离处理人</span></td><td>同码异物溯源、重新赋码、SLA 内闭环</td><td><code>dq_quarantine.owner / sla_deadline</code>（已有，不改）</td></tr>
+</table>
+<div class="note red"><strong>关键区分</strong>：这里不新建"治理委员会""数据管家体系"等组织设计——那是架构评审里被砍掉的重型治理骨架。本专项只把<strong>责任落到具体字段</strong>：每步谁执行、每批谁放行、每条异常谁处理。够用、可追责、不加机制。</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>目录管理 · 数据资产目录</h2>
+<p class="desc">回答"有哪些数据、在哪、谁负责、多久更新"——一张 9 行的小表就够了。</p>
+<h3>6.1 资产登记范围</h3>
+<table>
+<tr><th style="width:20%">资产类型</th><th style="width:36%">登记对象</th><th>登记行数</th></tr>
+<tr><td>实体表</td><td>7 张：<code>mdm_goods</code>、<code>mdm_category</code>、<code>mdm_category_map</code>、<code>mdm_barcode_alias</code>、<code>dq_quarantine</code>、<code>sys_gov_batch</code>、<code>sys_source_trust</code>；再加本次 3 张管理表</td><td class="num">10</td></tr>
+<tr><td>统计视图</td><td>2 个：<code>v_goods_category_stat</code>、<code>v_category_quality</code>；再加本次 <code>v_gov_process</code>、<code>v_catalog_lineage</code></td><td class="num">4</td></tr>
+<tr><td>源文件（不入库）</td><td>两份 CSV 的文件名、行数、哈希、作为源头登记，但<strong>不复制内容</strong></td><td class="num">2</td></tr>
+</table>
+<div class="note"><strong>不登记</strong>：临时 SQLite 分组表（用完即删）、原始 CSV 全字段（在字段字典的 source 里引用即可）、方案二未来才启用的扫码表。目录只登记"当前稳定存在、下游可消费"的资产。</div>
+
+<h3>6.2 资产目录字段（新增 <code>sys_data_catalog</code>）</h3>
+<table>
+<tr><th style="width:24%">字段</th><th>说明</th></tr>
+<tr><td><code>asset_id / asset_name</code></td><td>表名（主键）与中文名</td></tr>
+<tr><td><code>asset_type / layer</code></td><td>TABLE/VIEW；贴源文件/成果库/统计视图/管理台账</td></tr>
+<tr><td><code>grain / primary_key</code></td><td>数据粒度（如"一条码一条黄金记录"）与主键</td></tr>
+<tr><td><code>purpose</code></td><td>用途一句话——下游看这个就知道该不该用这张表</td></tr>
+<tr><td><code>source_system / update_freq</code></td><td>来源系统；更新频率（FULL_BATCH 全量批次 / ON_DEMAND 按需）</td></tr>
+<tr><td><code>owner / sensitivity / retention</code></td><td>责任人；敏感级别（价格类标"内部"）；保留策略</td></tr>
+<tr><td><code>version / updated_at</code></td><td>目录自身版本与更新时间——字段含义变了能看出来</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">7</span>目录管理 · 字段字典与两级血缘</h2>
+<p class="desc">这是目录管理最有价值的部分：让"这个字段什么意思、从哪来"可查，而不靠翻文档或问人。</p>
+
+<h3>7.1 字段字典（新增 <code>sys_field_dict</code>）</h3>
+<table>
+<tr><th style="width:24%">字段</th><th>说明</th></tr>
+<tr><td><code>table_name + column_name</code></td><td>联合唯一键——一行一个字段，约 120 行</td></tr>
+<tr><td><code>cn_name / description</code></td><td>中文名 + 口径说明（如 <code>outprice</code> = 参考价，不是门店权威售价）</td></tr>
+<tr><td><code>data_type / nullable / is_pk</code></td><td>类型、是否可空、是否主键——直接对应 DDL</td></tr>
+<tr><td><code>value_domain</code></td><td>取值域/枚举（如 <code>quality_grade</code> = A/B/C/D；<code>status</code> = ACTIVE/DISABLED）</td></tr>
+<tr><td><code>source_expr</code></td><td><strong>字段级血缘</strong>：来源字段或计算表达式（详见 7.2）</td></tr>
+<tr><td><code>sensitivity / owner / version / updated_at</code></td><td>敏感级别、字段责任人、版本——口径变更可追溯</td></tr>
+</table>
+
+<h3>7.2 两级血缘：字段级 + 值级</h3>
+<div class="grid2">
+<div class="card"><h4><span class="tag t-violet">字段级血缘 · <code>source_expr</code></h4><p>描述"这个字段整体从哪来、怎么算"，写在字段字典里。回答的是<strong>口径问题</strong>。</p></div>
+<div class="card"><h4><span class="tag t-teal">值级血缘 · <code>decision_trace</code></h4><p>描述"这个条码的这个值为什么被采纳"，写主档行内。回答的是<strong>决策问题</strong>（已有，不改）。</p></div>
+</div>
+<pre><span class="c">-- 字段级血缘示例（写入 sys_field_dict.source_expr）</span>
+mdm_goods.goods_name  ← MODE(GODS_NAME: goods_csv + merged_csv; 平票走 TIE_C1/C2/C3)
+mdm_goods.outprice    ← MODE(OUTPRICE 剔除异常与倒挂; 平票走 TIE_C2/C4_MEDIAN)  <span class="c">-- 参考价</span>
+mdm_goods.category_id ← mdm_category_map.target_category_id (DIRECT/ROLLUP/FILLBACK)
+mdm_goods.quality_grade ← QUALITY_SCORE(完整度/一致性/唯一性/及时性/有效性/可信度)
+mdm_goods.decision_trace ← 每字段采纳值+来源，冲突字段附票数/规则/胜出来源  <span class="c">-- 值级血缘指针</span></pre>
+<div class="note teal"><strong>两级如何配合</strong>：下游发现某商品价格可疑 → 先查字段字典知道 <code>outprice</code> 是"剔除异常后的众数参考价"（口径）→ 再查该条码的 <code>decision_trace</code> 看到两个候选价、票数与采用的破局规则（决策）→ 必要时回原始 CSV 按行号核对。三层追溯链完整，且不囤一张多余的过程表。</div>
+
+<h3>7.3 血缘查询视图（零存储 <code>v_catalog_lineage</code>）</h3>
+<pre><span class="k">CREATE VIEW</span> v_catalog_lineage <span class="k">AS</span>
+<span class="k">SELECT</span> d.table_name, d.column_name, d.cn_name,
+       d.source_expr <span class="k">AS</span> field_lineage,      <span class="c">-- 字段级</span>
+       c.source_system, c.update_freq, c.owner, c.sensitivity
+<span class="k">FROM</span> sys_field_dict d
+<span class="k">JOIN</span> sys_data_catalog c <span class="k">ON</span> c.asset_id = d.table_name
+<span class="k">WHERE</span> d.source_expr <span class="k">IS NOT NULL</span>
+<span class="k">ORDER BY</span> d.table_name, d.column_name;</pre>
+<div class="note"><strong>分类目录的归属</strong>：<code>mdm_category</code>（商品分类树）与 <code>mdm_category_map</code>（来源码映射）在资产目录里正常登记，字段字典里正常登记字段。它们是"业务分类目录"，与"数据资产目录"是互补关系——前者管"商品怎么分类"，后者管"数据怎么理解"，各归各位。</div>
+</section>
+
+<section>
+<h2><span class="no">8</span>最小表集 DDL</h2>
+<p class="desc">三张表 + 两个视图，MySQL 8.0 可直接执行。已同步追加到 <code>商品主数据治理_表结构.sql</code>。</p>
+<pre><span class="k">CREATE TABLE</span> sys_gov_step (
+  step_id       BIGINT       <span class="k">NOT NULL AUTO_INCREMENT</span>,
+  batch_id      VARCHAR(32)  <span class="k">NOT NULL</span>,               <span class="c">-- 关联 sys_gov_batch</span>
+  step_no       TINYINT      <span class="k">NOT NULL</span>,               <span class="c">-- 1..7 对应七步流水线</span>
+  step_code     VARCHAR(32)  <span class="k">NOT NULL</span>,               <span class="c">-- ADMIT/GROUP/DETECT/VOTE/CLASSIFY/MODE/WRITE</span>
+  step_name     VARCHAR(64)  <span class="k">NOT NULL</span>,
+  status        VARCHAR(16)  <span class="k">NOT NULL DEFAULT</span> <span class="s">'PENDING'</span>, <span class="c">-- PENDING/RUNNING/SUCCESS/FAILED/RETRIED/SKIPPED</span>
+  input_rows    BIGINT       <span class="k">NOT NULL DEFAULT</span> 0,
+  output_rows   BIGINT       <span class="k">NOT NULL DEFAULT</span> 0,
+  error_code    VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  error_msg     VARCHAR(512) <span class="k">DEFAULT NULL</span>,
+  retry_count   INT          <span class="k">NOT NULL DEFAULT</span> 0,
+  gate_code     VARCHAR(16)  <span class="k">DEFAULT NULL</span>,         <span class="c">-- G0/G1/G2/G3</span>
+  gate_result   VARCHAR(16)  <span class="k">DEFAULT NULL</span>,         <span class="c">-- PASS/FAIL/NA</span>
+  started_at    DATETIME     <span class="k">DEFAULT NULL</span>,
+  finished_at   DATETIME     <span class="k">DEFAULT NULL</span>,
+  duration_sec  INT          <span class="k">DEFAULT NULL</span>,
+  operator      VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  <span class="k">PRIMARY KEY</span> (step_id),
+  <span class="k">UNIQUE KEY</span> uk_batch_step (batch_id, step_no),
+  <span class="k">KEY</span> idx_status (status, step_no)
+) <span class="k">ENGINE</span>=InnoDB <span class="k">DEFAULT CHARSET</span>=utf8mb4 <span class="k">COMMENT</span>=<span class="s">'治理步骤台账：批次内七步状态与对账'</span>;
+
+<span class="k">CREATE TABLE</span> sys_data_catalog (
+  asset_id      VARCHAR(64)  <span class="k">NOT NULL</span>,               <span class="c">-- 表名或视图名 = 主键</span>
+  asset_name    VARCHAR(128) <span class="k">NOT NULL</span>,
+  asset_type    VARCHAR(16)  <span class="k">NOT NULL</span>,               <span class="c">-- TABLE/VIEW/FILE</span>
+  layer         VARCHAR(32)  <span class="k">NOT NULL</span>,               <span class="c">-- SOURCE/RESULT/STAT/MANAGEMENT</span>
+  grain         VARCHAR(128) <span class="k">DEFAULT NULL</span>,
+  primary_key   VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  purpose       VARCHAR(256) <span class="k">DEFAULT NULL</span>,
+  source_system VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  update_freq   VARCHAR(32)  <span class="k">DEFAULT NULL</span>,
+  owner         VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  sensitivity   VARCHAR(16)  <span class="k">DEFAULT NULL</span>,         <span class="c">-- 公开/内部/敏感</span>
+  retention     VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  version       INT          <span class="k">NOT NULL DEFAULT</span> 1,
+  updated_at    DATETIME     <span class="k">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>,
+  <span class="k">PRIMARY KEY</span> (asset_id)
+) <span class="k">ENGINE</span>=InnoDB <span class="k">DEFAULT CHARSET</span>=utf8mb4 <span class="k">COMMENT</span>=<span class="s">'数据资产目录：有哪些数据、谁负责、多久更新'</span>;
+
+<span class="k">CREATE TABLE</span> sys_field_dict (
+  dict_id       BIGINT       <span class="k">NOT NULL AUTO_INCREMENT</span>,
+  table_name    VARCHAR(64)  <span class="k">NOT NULL</span>,
+  column_name   VARCHAR(64)  <span class="k">NOT NULL</span>,
+  cn_name       VARCHAR(128) <span class="k">DEFAULT NULL</span>,
+  description   VARCHAR(512) <span class="k">DEFAULT NULL</span>,         <span class="c">-- 口径说明</span>
+  data_type     VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  nullable      TINYINT      <span class="k">DEFAULT NULL</span>,
+  is_pk         TINYINT      <span class="k">NOT NULL DEFAULT</span> 0,
+  value_domain  VARCHAR(256) <span class="k">DEFAULT NULL</span>,         <span class="c">-- 枚举/取值范围</span>
+  source_expr   VARCHAR(512) <span class="k">DEFAULT NULL</span>,         <span class="c">-- 字段级血缘</span>
+  sensitivity   VARCHAR(16)  <span class="k">DEFAULT NULL</span>,
+  owner         VARCHAR(64)  <span class="k">DEFAULT NULL</span>,
+  version       INT          <span class="k">NOT NULL DEFAULT</span> 1,
+  updated_at    DATETIME     <span class="k">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>,
+  <span class="k">PRIMARY KEY</span> (dict_id),
+  <span class="k">UNIQUE KEY</span> uk_table_col (table_name, column_name),
+  <span class="k">KEY</span> idx_source (source_expr(64))
+) <span class="k">ENGINE</span>=InnoDB <span class="k">DEFAULT CHARSET</span>=utf8mb4 <span class="k">COMMENT</span>=<span class="s">'字段数据字典：字段含义/取值域/字段级血缘'</span>;</pre>
+<div class="note amber"><strong>容量影响</strong>：三表合计 &lt; 200 行、不到 1 MB。加上两个零存储视图，方案一总量仍约 4–5 GB（与实测修正后的容量一致），不改变"单机 MySQL 可承载"的结论。</div>
+</section>
+
+<section>
+<h2><span class="no">9</span>与现有方案的衔接</h2>
+<p class="desc">本专项是"加装"，不是"重写"——清楚说明哪些动、哪些不动。</p>
+<table>
+<tr><th style="width:24%">现有文档</th><th style="width:34%">改动</th><th>不改的部分</th></tr>
+<tr><td><code>商品主数据治理_表结构.sql</code></td><td>追加 3 张管理表 + 2 个视图 DDL；表数从 7 → 10，视图 2 → 4。追加段落明确标注"过程管理与目录管理扩展"，不混进成果表清单</td><td>7 张成果表、2 个原统计视图、容量估算、参考价注释全部不动</td></tr>
+<tr><td><code>方案一_商品数据治理方案.html</code></td><td>新增第 14 节"过程管理与目录管理"引用本专项；表结构清单注明扩展表</td><td>13 个既有章节、七步流程、KPI、P0、条码规范引用全部不动</td></tr>
+<tr><td><code>方案一_详细实施方案.html</code></td><td>阶段 2 每步增加"写 sys_gov_step 一行"；阶段 3 增加 Gate 判定与过程看板巡检；阶段 4 增加目录登记交付物</td><td>5 阶段划分、23 工作日工期、技术选型、验收方法不变</td></tr>
+<tr><td><code>方案二_商品数据管理方案.html</code></td><td>收到扩展的资产目录与字段字典作为交接物（下游查字段口径用）</td><td>管理方案主体、价格校准、分类维护、组织职责不变</td></tr>
+</table>
+<div class="note red"><strong>范围纪律</strong>：本次<strong>不</strong>重开以下已关闭议题——标注真值集、字段级审计日志、质量规则引擎、五层架构、元数据平台、工作流引擎、路径 C 跨码归并、扫码校准建表（仍以注释形式保留，方案二启用时再建）。</div>
+</section>
+
+<section>
+<h2><span class="no">10</span>落地步骤与验收</h2>
+<h3>10.1 落地顺序（嵌入现有实施计划，不新增阶段）</h3>
+<table>
+<tr><th style="width:16%">时点</th><th style="width:34%">动作</th><th>产出</th></tr>
+<tr><td>阶段 1 · 建库</td><td>执行扩展 DDL（3 表 2 视图）；导入资产目录 10 行、字段字典约 120 行</td><td>目录可查：<code>SELECT * FROM v_catalog_lineage</code></td></tr>
+<tr><td>阶段 2 · 流水线</td><td>每步函数进入/退出写 <code>sys_gov_step</code> 一行；瞬时错误加 3 次重试</td><td>步骤台账随流水线自动生成</td></tr>
+<tr><td>阶段 3 · 试跑</td><td>配置 G0–G3 阈值（先宽松后收紧）；每批跑完看 <code>v_gov_process</code></td><td>四道关卡判定记录；过程看板可用</td></tr>
+<tr><td>阶段 4 · 验收交接</td><td>把资产目录、字段字典、过程看板列入 11 项交付物一并移交</td><td>下游能自助查字段口径与血缘</td></tr>
+</table>
+
+<h3>10.2 验收标准（全部可从现有表采集）</h3>
+<table>
+<tr><th style="width:34%">验收项</th><th style="width:24%">标准</th><th>采集方式</th></tr>
+<tr><td>步骤台账完整率</td><td class="good">每批 7 步全部有记录</td><td><code>SELECT batch_id, COUNT(*) FROM sys_gov_step GROUP BY batch_id</code> 应 = 7</td></tr>
+<tr><td>步骤行数对账</td><td class="good">相邻步骤 output/input 衔接一致（除准入、隔离有合理损耗）</td><td><code>v_gov_process</code> 逐批核对</td></tr>
+<tr><td>关卡执行率</td><td class="good">G0–G3 每批都有判定结果</td><td><code>SELECT COUNT(*) FROM sys_gov_step WHERE gate_code IS NOT NULL AND gate_result IS NULL</code> 应为 0</td></tr>
+<tr><td>资产登记覆盖率</td><td class="good">成果库 7 表 + 2 视图 + 扩展 3 表 + 2 视图 100% 登记</td><td>目录行数与 <code>information_schema.tables</code> 比对</td></tr>
+<tr><td>字段字典覆盖率</td><td class="good">登记字段数 = DDL 字段数（允许视图字段单列）</td><td><code>sys_field_dict</code> 按表分组计数逐表核对</td></tr>
+<tr><td>字段级血缘覆盖</td><td class="good">关键字段（名称/价格/分类/质量/血缘）100% 有 source_expr</td><td><code>SELECT COUNT(*) FROM sys_field_dict WHERE source_expr IS NULL</code> 核对白名单外为 0</td></tr>
+</table>
+<div class="note teal"><strong>不新增验收负担</strong>：这六项都是 SQL 查询，从已建的表直接采集，不需要标注集、不需要人工逐条核对、不需要新建质量规则引擎——与方案一"实用为主"的验收原则一致。</div>
+</section>
+
+<section>
+<h2><span class="no">11</span>评审结论与待确认</h2>
+<div class="note teal"><strong>结论</strong>：过程管理与目录管理此前确有缺口——一个"只有批次没有步骤、只有数据异常没有过程异常"，一个"只有分类目录和值级血缘、没有资产目录和字段字典"。本专项用 3 张小表（&lt; 200 行）+ 2 个零存储视图 + 4 道关卡补齐，不改变方案一 v3.2 的任何加工设计，不回到千万级过程表，不引入重型平台。两块管理从"口头提及"变成"有表、有字段、有责任人、有验收"。</div>
+<h3>需你确认的三件事</h3>
+<table>
+<tr><th style="width:24%">事项</th><th style="width:40%">本专项默认</th><th>如果不同</th></tr>
+<tr><td><span class="tag t-blue">Gate 阈值</span></td><td>先用宽松阈值试跑 1 轮，稳定后收紧到 G0–G3 标注值</td><td>若你有明确的业务红线（如"分类覆盖率必须 98%"），直接给数，我写进阈值配置</td></tr>
+<tr><td><span class="tag t-teal">责任人</span></td><td>批次 Owner 1 人 + 7 步各 1 人 + 隔离处理人，字段先用占位符</td><td>提供真实姓名/角色后，导入 <code>sys_gov_step.operator</code> 与目录 owner</td></tr>
+<tr><td><span class="tag t-violet">目录范围</span></td><td>登记成果库 10 表 + 4 视图 + 2 源文件，共 16 项</td><td>若方案二的门店价格表、扫码表也要提前登记，告诉我，我扩目录范围但不建那些表</td></tr>
+</table>
+</section>
+
+<footer>过程管理与目录管理专项方案 v1.0 · 方案一 v3.2 配套 · 与《方案一 · 商品数据治理方案》《方案一 · 详细实施方案》《商品主数据治理_表结构.sql》配套阅读</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品分类三维度检查报告（准确性·合理性·一致性）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--blue:#1f6feb;--green:#00a854;--orange:#ff8800;--red:#e5484d;--chip:#f2f3f5;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;padding:32px 16px;}
+.wrap{max-width:1080px;margin:0 auto;}
+h1{font-size:26px;margin-bottom:6px;}
+.meta{color:var(--sub);font-size:13px;margin-bottom:24px;}
+h2{font-size:19px;margin:36px 0 14px;padding-left:10px;border-left:4px solid var(--blue);}
+h3{font-size:15px;margin:20px 0 10px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin-bottom:16px;}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:8px;}
+.kpi .k{background:var(--chip);border-radius:8px;padding:14px 16px;}
+.kpi .k b{display:block;font-size:22px;}
+.kpi .k span{font-size:12px;color:var(--sub);}
+.pass{color:var(--green);} .warn{color:var(--orange);} .fail{color:var(--red);}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0;}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
+th{background:var(--chip);font-weight:600;white-space:nowrap;}
+.num{text-align:right;font-variant-numeric:tabular-nums;}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;background:var(--chip);}
+.tag.g{background:#e6f7ef;color:var(--green);} .tag.o{background:#fff3e0;color:var(--orange);} .tag.r{background:#fdecec;color:var(--red);}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--chip);padding:2px 6px;border-radius:4px;}
+.note{font-size:13px;color:var(--sub);}
+.verdict{border-left:4px solid var(--blue);background:var(--chip);border-radius:8px;padding:14px 18px;margin-top:10px;font-size:14px;}
+ol,ul{padding-left:22px;}
+li{margin:5px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>商品分类三维度检查报告</h1>
+<div class="meta">检查时间：2026-11-23 08:05 · 检查对象：goods_mdm.sqlite3 主档 4,325,381 条（已分类 4,138,354 条 + 未分类 187,027 条） · 检查性质：只读审计，未修改任何数据</div>
+
+<div class="card">
+<h2 style="margin-top:0">一、结论总览</h2>
+<div class="kpi">
+<div class="k"><b>2.939%</b><span>准确性 · 保守回检错分率（可校验口径 368,908 条）<span class="pass">✔ 达标 ≤3%</span></span></div>
+<div class="k"><b>≈6.7%</b><span>准确性 · 全量加权抽样判读错分率（点估计，区间 3%~8%）<span class="fail">⚠ 新发现</span></span></div>
+<div class="k"><b>8 项</b><span>合理性 · 系统性错分模式（可量化波及约 1.7 万+ 条）<span class="warn">△ 待修复</span></span></div>
+<div class="k"><b>全绿</b><span>一致性 · 4 项结构对账全部通过<span class="pass">✔</span></span></div>
+</div>
+<div class="verdict">
+<b>总体判断：</b>分类体系结构一致性完好（路径、等级、置信、僵尸类全部干净）；卷烟区与大桶（休闲零食、文具、日用、家居）准确性高；但<b>全量口径下仍存在约 5%~8% 的系统性错分</b>，集中在 8 个可修复模式，其中 <b>C1003 箱包（垃圾袋混入 52%）、C0801 认购权噪声桶（100% 错位）、C0404 衣物清洁（袜子混入 15%）</b>三个桶问题最重。此前"错分率 2.94%"为可校验口径的下限值，本次抽样判读首次给出全量口径估计，建议按第五节清单做一轮定向修复。
+</div>
+</div>
+
+<h2>二、准确性检查</h2>
+<div class="card">
+<h3>2.1 保守回检（重跑）</h3>
+<table>
+<tr><th>指标</th><th class="num">本轮重跑</th><th class="num">治理终态</th><th>结论</th></tr>
+<tr><td>强判词库（纯度≥0.93、频次≥12）</td><td class="num">13,270 词</td><td class="num">—</td><td>词典稳定</td></tr>
+<tr><td>可校验条目</td><td class="num">368,908</td><td class="num">—</td><td>—</td></tr>
+<tr><td>疑似错分</td><td class="num">10,843</td><td class="num">10,843</td><td>零漂移，<span class="pass">达标</span></td></tr>
+<tr><td>错分率（可校验口径）</td><td class="num">2.939%</td><td class="num">2.94%</td><td><span class="pass">✔ 与终态完全一致</span></td></tr>
+</table>
+<h3>2.2 全量抽样判读（本次新增）</h3>
+<p>分层抽样：47 个活跃末级桶各随机抽 2 条语义名商品（共 94 条非卷烟区 + 卷烟品牌区 196 条）。卷烟区全部正确；非烟区 76 条判读发现明显错分 13 条、边缘可辩 6 条、中性 6 条。</p>
+<table>
+<tr><th>口径</th><th class="num">数值</th><th>说明</th></tr>
+<tr><td>等比例分层加权错分率（明显）</td><td class="num"><b>6.66%</b></td><td>每桶仅 2 样本，单桶波动大，真实区间约 3%~8%</td></tr>
+<tr><td>等比例分层加权错分率（含边缘）</td><td class="num">7.98%</td><td>边缘项为品类归属可辩者（如芝麻归蔬菜、八宝粥归冲调）</td></tr>
+<tr><td>折算疑似错分条数</td><td class="num">≈27.6 万条</td><td>明显错分上限估计（含小桶放大效应）</td></tr>
+</table>
+<div class="note"><b>口径差异解释：</b>保守回检仅覆盖"名称命中强判词且判词指向他类"的可校验条目（占全量 8.9%）；名称无判词的错分（如"日朵油污净""圣元钙忒锌营养米粉"）无法被其捕获。因此 2.94% 是<b>可校验子集的下限</b>，6.7% 是<b>全量口径的点估计</b>，两者不矛盾，但全量口径此前从未被测过——这是本次检查的核心发现。</div>
+<h3>2.3 判读典型错分样例（13 条明显错分）</h3>
+<table>
+<tr><th>商品名</th><th>当前分类</th><th>应为</th><th>成因</th></tr>
+<tr><td>酒精消毒液</td><td>C0205 洋酒</td><td class="fail">C0405 家庭清洁</td><td>"酒精"词面误拉</td></tr>
+<tr><td>139克腐竹</td><td>C0304 冷藏冰品</td><td class="fail">C0106 粮油干货</td><td>生鲜桶污染</td></tr>
+<tr><td>宜能舒成人尿裤</td><td>C0402 纸品湿巾</td><td class="fail">C0503 尿裤湿巾</td><td>纸品近邻互串</td></tr>
+<tr><td>男士名袜</td><td>C0404 衣物清洁</td><td class="fail">C1001 服饰鞋帽</td><td>"袜"未建服饰判词</td></tr>
+<tr><td>朗力福宝宝洗发沐浴二合一</td><td>C0404 衣物清洁</td><td class="fail">C0401 美容洗护</td><td>衣物清洁桶污染</td></tr>
+<tr><td>欧米乐妈咪爱洗衣液</td><td>C0406 清洁用具</td><td class="fail">C0404 衣物清洁</td><td>近邻桶互串</td></tr>
+<tr><td>金国威10000毫安SP02</td><td>C0603 办公用品</td><td class="fail">C1101 数码配件</td><td>办公桶杂项混入</td></tr>
+<tr><td>圣元钙忒锌营养米粉</td><td>C0901 牛奶乳品</td><td class="fail">C0502 孕婴食品</td><td>品牌词误拉</td></tr>
+<tr><td>垃圾袋 15 / 50*60（150只）×2</td><td>C1003 箱包袋类</td><td class="fail">C0409 生活日用品</td><td>"袋"词误拉（见 3.2）</td></tr>
+<tr><td>山姆什锦蔬菜</td><td>C0105 方便速食</td><td class="fail">C0305 速冻食品</td><td>边缘判读</td></tr>
+</table>
+</div>
+
+<h2>三、合理性检查</h2>
+<div class="card">
+<h3>3.1 分类体系与占比</h3>
+<p>12 个大类 / 47 个活跃末级桶全部有数据，无空桶、无僵尸类（C0001~C0009 已清零）。等级分布 A 75.2% / B 16.6% / C 3.9% / D 4.3%，来源构成 MAPPING 75.6% / AI_FILLBACK 14.5% / SEMANTIC_FIX 5.6% / UNCLASSIFIED 4.3%，与治理终态一致。</p>
+<h3>3.2 系统性错分模式量化（8 项发现）</h3>
+<table>
+<tr><th>#</th><th>发现</th><th class="num">波及条数</th><th>严重度</th><th>建议去向</th></tr>
+<tr><td>1</td><td><b>C0801 认购权噪声桶</b>：源店把杂项塞进"虚拟物品→认购权"，内容为玩具、杯子、鞋、蚊香、唇膏、积分、纯条码名等实体/垃圾条目，100% 错位</td><td class="num">6,276</td><td><span class="tag r">高</span></td><td>整桶重分类或并入未分类/D 级</td></tr>
+<tr><td>2</td><td><b>C1003 箱包被垃圾袋占据</b>：桶内 6,351 条为垃圾袋，占桶 52%，"袋"字判词污染；真箱包（旅行袋、手提包）被淹没</td><td class="num">6,351</td><td><span class="tag r">高</span></td><td>垃圾袋→C0409；重建 C1003 判词</td></tr>
+<tr><td>3</td><td><b>袜子落在 C0404 衣物清洁</b>：服饰判词库缺"袜"，7,476 条滞留清洁桶（占桶 15%）</td><td class="num">7,476</td><td><span class="tag r">高</span></td><td>→C1001 服饰鞋帽</td></tr>
+<tr><td>4</td><td><b>尿裤落在 C04</b>（纸品湿巾 2,262 条）："尿裤/纸尿"未强制指向 C0503</td><td class="num">2,262</td><td><span class="tag o">中</span></td><td>→C0503</td></tr>
+<tr><td>5</td><td><b>洗衣液落在 C0406 清洁用具</b>：近邻桶互串 362 条（同时 C0404 亦有沐浴/洗护混入）</td><td class="num">362</td><td><span class="tag o">中</span></td><td>→C0404 / C0401</td></tr>
+<tr><td>6</td><td><b>干货落在 C03 生鲜</b>：腐竹/木耳/银耳等 250 条</td><td class="num">250</td><td><span class="tag o">中</span></td><td>→C0106</td></tr>
+<tr><td>7</td><td><b>消毒液落在 C02 酒类</b>：57 条</td><td class="num">57</td><td><span class="tag o">中</span></td><td>→C0405</td></tr>
+<tr><td>8</td><td><b>婴幼儿米粉落在 C0901 乳品</b>：65 条</td><td class="num">65</td><td><span class="tag g">低</span></td><td>→C0502</td></tr>
+</table>
+<div class="note">以上量化合计约 1.68 万条（模式间基本无重叠），属"已知模式下限"；结合抽样判读，全量疑似错分总量估计在 3 万~28 万条之间。</div>
+<h3>3.3 历史误判模式回归测试</h3>
+<table>
+<tr><th>模式</th><th>现状</th><th>结论</th></tr>
+<tr><td>黄桃圣代→坚果蜜饯</td><td>仅剩 1 条，0 错分</td><td><span class="pass">✔ 已修复</span></td></tr>
+<tr><td>益生菌面包→保健食品</td><td>16 条中 0 条在 C1201</td><td><span class="pass">✔ 成分修饰词保护有效</span></td></tr>
+<tr><td>红酒杯→葡萄酒</td><td>84 条中仅 2 条残留 C0202</td><td><span class="warn">基本修复，残留 2 条</span></td></tr>
+<tr><td>清香剂(柠檬)→休闲零食</td><td>3 条中 1 条残留 C0101</td><td><span class="warn">残留 1 条</span></td></tr>
+<tr><td>男拖→生活日用品</td><td>2,835 条中 1,837 条已入 C1001，998 条仍在 C0409/C0404 等</td><td><span class="warn">部分修复，"拖鞋"判词仅覆盖部分写法</span></td></tr>
+<tr><td>粉饼→学生文具</td><td>682 条中 584 条在 C0401，26 条残留 C0601</td><td><span class="warn">部分修复，残留 26 条</span></td></tr>
+</table>
+<h3>3.4 抽样正确性亮点</h3>
+<p>卷烟区 98 个品牌桶抽样 196 条全部正确；休闲零食/糖果/饼干/粮油/调味/白酒/啤酒/洗护/文具主体/数码配件/五金工具/保健食品等 25 个桶抽样 2 条全部正确——大桶与规则成熟桶质量可靠，错分集中在桶间近邻与判词缺词场景。</p>
+</div>
+
+<h2>四、一致性检查</h2>
+<div class="card">
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>结论</th></tr>
+<tr><td>① category_id 合法性（均在 mdm_category 中）</td><td class="num">0 异常</td><td><span class="pass">✔ 通过</span></td></tr>
+<tr><td>② category_path 结构 = /父类ID/自身ID/</td><td class="num">0 异常（4,325,381 全对）</td><td><span class="pass">✔ 通过</span></td></tr>
+<tr><td>③ D 级 ↔ C00 ↔ UNCLASSIFIED 三方对账</td><td class="num">双向偏差均为 0（187,027 精确对齐）</td><td><span class="pass">✔ 通过</span></td></tr>
+<tr><td>④ 置信度字段：UNCLASSIFIED 必为空 / 已分类必非空</td><td class="num">0 异常</td><td><span class="pass">✔ 通过</span></td></tr>
+<tr><td>⑤ 同名商品跨末级分类</td><td class="num">106,800 名称 / 1,452,944 条（33.6%）</td><td><span class="tag o">需正确解读</span></td></tr>
+</table>
+<h3>4.1 同名跨类的分层解读</h3>
+<table>
+<tr><th>名称类型</th><th class="num">名称数</th><th class="num">涉及条数</th><th>性质</th></tr>
+<tr><td>纯数字/符号名（"1""123"）</td><td class="num">3,080</td><td class="num">91,068</td><td>垃圾名，属源数据质量问题而非分类错误</td></tr>
+<tr><td>非中文（拼音"jiu""ku"）</td><td class="num">9,509</td><td class="num">156,664</td><td>同上</td></tr>
+<tr><td>≤2字泛词（"笔""酒""面包"）</td><td class="num">11,547</td><td class="num">418,194</td><td>泛词天然多义，跨类部分合理</td></tr>
+<tr><td>3~4字短名</td><td class="num">42,442</td><td class="num">582,302</td><td>混合：部分为同名异品，部分为跨店映射差异</td></tr>
+<tr><td>≥5字具体名（"医用外科口罩"）</td><td class="num">40,222</td><td class="num">204,716</td><td><b>真实一致性风险面</b></td></tr>
+</table>
+<p class="note">具体名跨类呈明显"多数簇"特征：如医用外科口罩 710 条中 602 条在 C0409（85%）、晨光中性笔 390 条中 364 条在 C0601（93%）。成因是不同便利店对同一商品的源分类映射不同，治理按"保留多数 + 忠实映射"策略处理，属<b>跨店口径差异</b>而非规则错误。若业务需要可对 Top 名称做"多数簇归一"二次对齐，预计可收敛 15 万~18 万条。</p>
+</div>
+
+<h2>五、修复建议（按收益排序）</h2>
+<div class="card">
+<table>
+<tr><th>优先级</th><th>动作</th><th class="num">预计修复</th><th>实现方式</th></tr>
+<tr><td><span class="tag r">P1</span></td><td>垃圾袋/保鲜袋/密封袋 正则 → C0409，并重建 C1003 判词（行李袋、手提包、背包）</td><td class="num">≈6,000</td><td>定向正则 + 同名同品策略</td></tr>
+<tr><td><span class="tag r">P1</span></td><td>"袜/棉袜/丝袜"（排除袜套霜类）→ C1001</td><td class="num">≈7,400</td><td>服饰判词补词</td></tr>
+<tr><td><span class="tag r">P1</span></td><td>C0801 认购权整桶处置：名称可判者重分类，不可判者转 D 级不可用</td><td class="num">6,276</td><td>逐条判词 + 弃权转 D</td></tr>
+<tr><td><span class="tag o">P2</span></td><td>"尿裤/纸尿/拉拉裤"（排除尿裤垫）→ C0503</td><td class="num">≈2,200</td><td>母婴判词补词</td></tr>
+<tr><td><span class="tag o">P2</span></td><td>"洗衣液/柔顺剂"→C0404、"洗发/沐浴/面膜"→C0401 强制纠偏</td><td class="num">≈1,500</td><td>近邻桶正则</td></tr>
+<tr><td><span class="tag o">P2</span></td><td>"腐竹/木耳/银耳/粉丝"干货词 → C0106；"消毒液/酒精棉" → C0405</td><td class="num">≈300</td><td>判词补词</td></tr>
+<tr><td><span class="tag g">P3</span></td><td>残留清理：男拖 998、粉饼 26、红酒杯 2、清香剂 1</td><td class="num">≈1,000</td><td>名称级终审同款规则</td></tr>
+<tr><td><span class="tag g">P3</span></td><td>Top 同名商品"多数簇归一"（可选，跨店口径收敛）</td><td class="num">15万+</td><td>需业务确认口径后实施</td></tr>
+</table>
+<div class="verdict"><b>预期收益：</b>P1+P2 完成后，已知模式错分清零，全量口径错分率预计从 ≈6.7% 降至 <b>3%~4%</b>；若再加 P3 同名归一，抽样一致性（同名同类率）可从当前约 60% 提升至 80%+。</div>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">六、检查方法与可复现性</h2>
+<ul>
+<li>保守回检：复用 <span class="code">scripts/analyze_category_conservative.py</span>（只读），输出 <span class="code">output/category_accuracy_conservative.json</span></li>
+<li>一致性对账：SQL 直查 <span class="code">goods_mdm.sqlite3</span>（六项对账 + path 结构校验）</li>
+<li>合理性量化：8 项错分模式正则全量统计 + 历史误判回归测试</li>
+<li>抽样判读：分层抽样脚本固定随机种子 20261123，判读明细存 <span class="code">output/tri_sample_judge.json</span>、审计原始结果存 <span class="code">output/tri_audit_result.json</span></li>
+<li>本检查全程只读，未对主档做任何写操作</li>
+</ul>
+</div>
+</div>
+</body>
+</html>

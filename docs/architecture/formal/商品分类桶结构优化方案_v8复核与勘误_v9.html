@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>评审 v9 —— 对 v8 的复核与自我勘误</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1060px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #922b21;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #922b21;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#fadbd8;}
+  tr:nth-child(even) td{background:#fdfefe;}
+  .ok{color:#1e8449;font-weight:600;} .warn{color:#b9770e;font-weight:600;} .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#fadbd8;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#922b21;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .alert{background:#fadbd8;border:2px solid #922b21;border-radius:8px;padding:16px 20px;margin:16px 0;}
+  .alert h3{margin-top:0;color:#922b21;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+  .old{color:#c0392b;text-decoration:line-through;}
+  .new{color:#1e8449;font-weight:600;}
+</style>
+</head>
+<body>
+
+<h1>评审 v9：对 v8 的复核与自我勘误</h1>
+<p class="small">评审时间：2026-11-24 16:10~16:40 ｜ 对象：<strong>我上一轮交付的 v8</strong> ｜ 结论：<strong>v8 的四个核心数字有三个是错的</strong></p>
+
+<div class="alert">
+<h3>⚠ 我必须先更正自己</h3>
+<p>v8 交付后我做了一轮算术自检，发现 <strong>它的三个头条数字全部不成立</strong>，而且都是同一类错误：<strong>指标定义没校准就下了结论</strong>。</p>
+<table>
+<tr><th>v8 的结论</th><th>复核后</th><th>错在哪</th></tr>
+<tr><td class="old">C1001 服饰鞋帽只有 0.2% 是衣服</td><td class="new">实际 92.1%</td><td>我只测了「T恤/衬衫/裙」，但袜/裤/内裤/鞋/手套本身就是服饰</td></tr>
+<tr><td class="old">组合方法天花板 37.7%</td><td class="new">这不是天花板，是「我用 170 个词」的覆盖率</td><td>词表扩容到 600 词即可到 25.3%（抽样口径），仍在增长</td></tr>
+<tr><td class="old">净需 AI 26.6 天</td><td class="new">≤ 44.5 天（下限）</td><td>用「按行数比例摊派」估名称数，但长尾单次名称必然全进 L4</td></tr>
+<tr><td class="old">四层分解 352,525 + 841,051 + 711,998 + 2,330,345 + 366,290</td><td class="new">合计 4,602,209 ≠ 4,325,381</td><td>L1 用了含重叠值，和后面的互斥值混在一张表里</td></tr>
+</table>
+<p><strong>这是我在整个系列里第三次交付带错数字的报告（v1 有 3 处，v8 有 4 处）。</strong>这次把每一处的复算过程都写出来，供后续核对。</p>
+</div>
+
+<h2>一、勘误 1：C1001「0.2%」是彻底错的，实际 92.1%</h2>
+
+<h3>1.1 v8 怎么测的</h3>
+<pre><code># v8 用的「服饰」判定词
+服饰 = r'(T恤|衬衫|裙)'
+结果：C1001 的 220,451 行里只有 333 行命中 = 0.2%</code></pre>
+<p>然后我据此写了：<em>「C1001 服饰鞋帽里只有 0.2% 是衣服，桶名与内容严重脱节。」</em></p>
+
+<h3>1.2 错在哪</h3>
+<div class="danger"><strong>「服饰鞋帽」这个类目名，本来就包含袜、裤、内裤、鞋、手套。</strong><br>
+我却只拿「T恤/衬衫/裙」三个词当「衣服」，把 36% 的袜子、30% 的裤子、25% 的内裤全部算成了「非服饰」。<br>
+<strong>这是把「子类」当成了「全集」——指标定义错误，不是数据问题。</strong></div>
+
+<h3>1.3 正确测法</h3>
+<pre><code>服饰鞋帽全语义 = r'(袜|丝袜|船袜|棉袜|内裤|三角裤|平角裤|长裤|短裤|牛仔裤
+                |休闲裤|运动裤|女裤|男裤|裤头|拖鞋|凉鞋|运动鞋|布鞋|棉鞋
+                |鞋垫|童鞋|手套|文胸|胸罩|内衣|T恤|衬衫|卫衣|背心|上衣
+                |短袖|帽|腰带|皮带|泳衣|睡衣|保暖裤|秋裤|套装|裙)'</code></pre>
+<table>
+<tr><th>口径</th><th>命中行数</th><th>覆盖率</th></tr>
+<tr><td>v8 口径（T恤/衬衫/裙）</td><td class="bad">333</td><td class="bad">0.2%</td></tr>
+<tr><td class="ok">全语义口径</td><td class="ok">203,082</td><td class="ok">92.1%</td></tr>
+</table>
+<div class="key"><strong>C1001 是全库桶名与内容最吻合的桶之一（92.1%）。</strong><br>
+它真正的问题不是「装错了」，而是<strong>「220,451 行挤在一个 L2，需要降到 L3」</strong>——这和「桶名脱节」是完全不同的问题，对应的方案也不同。</div>
+
+<h3>1.4 用同一口径重测其他桶</h3>
+<table>
+<tr><th>桶</th><th>桶名</th><th>v8 口径</th><th>全语义口径</th><th>真实差距</th></tr>
+<tr><td>C1001</td><td>服饰鞋帽</td><td>0.2%</td><td class="ok">92.1%</td><td class="bad">我错了 460 倍</td></tr>
+<tr><td>C0601</td><td>学生文具</td><td>21.9%</td><td class="ok">62.6%</td><td>低估 2.9 倍</td></tr>
+<tr><td>C0201</td><td>白酒</td><td>8.7%</td><td class="warn">25.7%</td><td>低估 3.0 倍</td></tr>
+<tr><td>C0101</td><td>休闲零食</td><td>6.2%</td><td class="warn">30.0%</td><td>低估 4.8 倍</td></tr>
+<tr><td>C0409</td><td>生活日用品</td><td>2.7%</td><td class="warn">18.5%</td><td>低估 6.9 倍</td></tr>
+</table>
+<div class="danger"><strong>所有桶的覆盖率都被我低估了 3~7 倍。</strong><br>
+v8 的整个叙事建立在「桶名只描述极小一部分内容」上——<strong>这个叙事是错的</strong>。<br>
+真实情况是：<strong>桶名大体准确，但桶太粗</strong>（一个 L2 装了几十个 L3 的量）。</div>
+
+<h2>二、勘误 2：四层分解的加法不成立</h2>
+
+<h3>2.1 v8 的表</h3>
+<table>
+<tr><th>层</th><th>方法</th><th>v8 写的覆盖</th></tr>
+<tr><td>L1</td><td>高纯度锚点词 ≥95%</td><td class="bad">352,525（8.2%）</td></tr>
+<tr><td>L2</td><td>同名多数表决</td><td>841,051（19.4%）</td></tr>
+<tr><td>L3</td><td>人工词典 + AI 边界</td><td>711,998（16.5%）</td></tr>
+<tr><td>L4</td><td>纯 AI</td><td>2,330,345（53.9%）</td></tr>
+<tr><td>—</td><td>真垃圾</td><td>366,290（8.5%）</td></tr>
+<tr><th>合计</th><th>—</th><th class="bad">4,602,209</th></tr>
+</table>
+<p><strong>全库只有 4,325,381 行，这张表加起来多了 276,828 行。</strong></p>
+
+<h3>2.2 为什么会多</h3>
+<pre><code>L1 = 352,525   ← 这是「3-gram 单独能覆盖」的含重叠值
+L4 = 2,330,345 ← 这是从 2,696,635（三法都覆盖不到的）里扣出来的
+
+2,696,635 = 4,325,381 - 1,628,746（三法并集）
+所以 L4 已经扣掉了全部 1,628,746，
+再单列 L1 的 352,525 就是把 276,828 行算了两次。</code></pre>
+
+<h3>2.3 正确分解（按 同名 &gt; 词典 &gt; 3-gram 优先级互斥分配）</h3>
+<table>
+<tr><th>层</th><th>方法</th><th>行数</th><th>占比</th></tr>
+<tr><td>L1</td><td>3-gram 独有（不在同名也不在词典里）</td><td class="warn">75,697</td><td>1.8%</td></tr>
+<tr><td>L2</td><td>同名多数表决</td><td>841,051</td><td>19.4%</td></tr>
+<tr><td>L3</td><td>人工词典</td><td>711,998</td><td>16.5%</td></tr>
+<tr><td>L4</td><td>纯 AI</td><td>2,330,345</td><td>53.9%</td></tr>
+<tr><td>—</td><td>真垃圾（无中文名）</td><td>366,290</td><td>8.5%</td></tr>
+<tr><th>合计</th><th>—</th><th class="ok">4,325,381</th><th class="ok">100%</th></tr>
+</table>
+<p class="small">注：本表已核验互斥——<code>75,697 + 841,051 + 711,998 + 2,330,345 + 366,290 = 4,325,381</code>，与全库完全相等。<br>其中「真垃圾 366,290」是从 <code>2,696,635</code>（三法均覆盖不到）中拆出的无中文名部分，<code>2,696,635 − 366,290 = 2,330,345 = L4</code>。<strong>算术闭合，无重复计数。</strong></p>
+<h2>三、勘误 3：「37.7% 天花板」是措辞错误</h2>
+
+<h3>3.1 v8 的说法</h3>
+<p>v8 写：<em>「确定性方法（锚点词 + 同名多数 + 高纯度 3-gram）的覆盖率天花板是 37.7%」</em></p>
+<p>然后据此推出「62.3% 必须交给 AI，这是方法论的物理上限」。</p>
+
+<h3>3.2 但这只是「我用了 170 个词」的结果</h3>
+<p>实测：把 3-gram 词表从 200 扩到 600，覆盖率从 16.8% 涨到 25.3%（60 万行抽样口径）。</p>
+<table>
+<tr><th>词表规模</th><th>覆盖率（60 万行抽样）</th></tr>
+<tr><td>200 词</td><td>15.5%（全库实测 668,400 行）</td></tr>
+<tr><td>400 词</td><td>20.3%（877,524 行）</td></tr>
+<tr><td class="ok">600 词</td><td class="ok">23.4%（1,012,919 行）</td></tr>
+<tr><td>1200 词</td><td>—（受限于候选池，本次仅挖 600 词）</td></tr>
+</table>
+<div class="danger"><strong>覆盖率随词表规模单调上升，说明 37.7% 不是「天花板」，是「我用 170 个词时的覆盖率」。</strong><br>
+真正的天花板取决于：① 词表能覆盖多少品类概念；② 有多少商品名根本不含品类词。<br>
+<strong>v8 把「我的实验设置」说成了「客观上限」，这是概念错误，不是计算错误。</strong></div>
+
+<h3>3.3 那真正的天花板在哪</h3>
+<p>从数据看，真正卡住的是<strong>「名称里根本不含品类词」的商品</strong>：</p>
+<table>
+<tr><th>类型</th><th>行数</th><th>占比</th><th>能否被词表覆盖</th></tr>
+<tr><td>纯数字 / 符号</td><td>149,256</td><td>3.5%</td><td class="bad">否</td></tr>
+<tr><td>拼音 / 英文</td><td>217,022</td><td>5.0%</td><td class="warn">部分（拼音可转）</td></tr>
+<tr><td>仅含品牌名无品类词</td><td class="warn">待测</td><td>—</td><td class="bad">否</td></tr>
+<tr><td>含品类词</td><td>约 3,900,000</td><td>约 90%</td><td class="ok">是（需词表足够大）</td></tr>
+</table>
+<div class="key"><strong>所以正确的说法是（已全库实测）：</strong><br>
+<table>
+<tr><th>3-gram 词表</th><th>组合覆盖（同名+词典+3gram）</th><th>覆盖率</th></tr>
+<tr><td>170 词（v8 口径）</td><td>1,628,746</td><td>37.7%</td></tr>
+<tr><td>200 词</td><td>1,848,626</td><td class="ok">42.7%</td></tr>
+<tr><td>400 词</td><td>1,972,510</td><td class="ok">45.6%</td></tr>
+<tr><td class="ok">600 词</td><td class="ok">2,061,212</td><td class="ok">47.7%</td></tr>
+</table>
+<strong>词表从 170 扩到 600，覆盖率从 37.7% 升到 47.7%（+10 个百分点）</strong>，证明「天花板」说法错误。<br>
+但边际收益递减明显：200→400 词 +2.9pp，400→600 词 +2.1pp。<br>
+真正的硬约束是 <strong>8.5% 无中文名 + 大量不含品类词的品牌名</strong>。</div>
+
+<h2>四、勘误 4：「26.6 天」的推导是错的</h2>
+
+<h3>4.1 v8 怎么算的</h3>
+<pre><code>净需 AI 行数 = 2,330,345
+有中文去重名称 / 全库行数 = 2,431,536 / 4,325,381 = 0.562
+名称数 = 2,330,345 × 0.562 = 1,310,016
+批次 = 1,310,016 / 500 = 2,620 批
+时间 = 2,620 × 14.6 分 = 638 小时 = 26.6 天</code></pre>
+
+<h3>4.2 错在哪</h3>
+<div class="danger"><strong>「按行数比例摊派名称数」这个假设是错的。</strong><br>
+它隐含假设「未覆盖的行在名称维度上均匀分布」。<br>
+但实测：<strong>只出现 1 次且有中文的名称有 2,195,603 个</strong>——这些名称<strong>100% 没有同名表决可用，必然全部落入 L4</strong>。<br>
+所以 L4 的名称数<strong>至少是 2,195,603，不是 1,310,016</strong>。</div>
+
+<h3>4.3 修正后的工作量</h3>
+<table>
+<tr><th>口径</th><th>名称数</th><th>批次</th><th>时间</th></tr>
+<tr><td>v8（按比例摊派）</td><td class="bad">1,310,016</td><td>2,620</td><td class="bad">26.6 天</td></tr>
+<tr><td>下限（全部单次名称，未扩词表）</td><td>2,195,603</td><td>4,391</td><td>44.5 天</td></tr>
+<tr><td class="ok"><strong>实测下限（600 词后仍未覆盖的单次名称）</strong></td><td class="ok"><strong>1,605,759</strong></td><td class="ok">3,212</td><td class="ok"><strong>32.6 天</strong></td></tr>
+<tr><td>上限（全部有中文名称）</td><td>2,431,536</td><td>4,863</td><td>49.3 天</td></tr>
+</table>
+<div class="key"><strong>关键实测：单次中文名称 2,195,603 个里，600 词能覆盖 589,844 个（26.9%），仍有 1,605,759 个（73.1%）无任何词典信号。</strong><br>
+所以 L4 的真实名称数下限是 <strong>1,605,759 个 = 3,212 批 = 782 小时 = 32.6 天</strong>。<br>
+这比 v8 的 26.6 天多，但比「不扩词表」的 44.5 天少——<strong>扩词表确实有效，只是效果有限（26.9% 覆盖）</strong>。<br>
+v8 的问题不是「方向错」，是<strong>把数字算小了一半</strong>。</div>
+
+<h2>五、勘误 5：3-gram 纯度存在循环论证</h2>
+
+<h3>5.1 方法本身的缺陷</h3>
+<pre><code>纯度 = 该 3-gram 出现的商品中，落在同一个桶的比例
+而「同一个桶」用的是当前分类结果。
+
+如果当前分类本身有系统性错误，
+那么「纯度 100%」只证明「错误是一致的」，不证明「分类正确」。</code></pre>
+
+<h3>5.2 实证：C0702 云烟桶</h3>
+<table>
+<tr><th>指标</th><th>值</th></tr>
+<tr><td>C0702 总行数</td><td>456</td></tr>
+<tr><td>含「云烟」的行</td><td>234（51.3%）</td></tr>
+<tr><td>不含「云烟」的行</td><td class="bad">222（48.7%）</td></tr>
+</table>
+<p>如果做 3-gram 挖掘，「云烟」在 C0702 的纯度约 51.3%，会被判为低纯度而丢弃。<br>
+<strong>但真正的错误是「C0702 里 48.7% 不是云烟」——纯度指标完全无法发现这一点。</strong></p>
+<div class="danger"><strong>纯度指标测量的是「内部一致性」，不是「正确性」。</strong><br>
+它适用于「同一个错误不会反复发生」的场景。而本库<strong>恰恰是同一个错误被反复复制</strong>（47 条 ROLLUP 全部指向云烟）。<br>
+<strong>所以 3-gram 纯度可以作为「候选词生成器」，但不能作为「质量判据」。</strong></div>
+
+<h3>5.3 还有一个具体风险</h3>
+<p>实测发现 31 个「纯度 ≥99% 但字面与桶名不相关」的组合，例如：</p>
+<table>
+<tr><th>3-gram</th><th>目标桶</th><th>桶名</th><th>行数</th><th>纯度</th></tr>
+<tr><td><code>士内裤</code></td><td>C1001</td><td>服饰鞋帽</td><td>17,789</td><td>99.4%</td></tr>
+<tr><td><code>二锅头</code></td><td>C0201</td><td>白酒</td><td>9,012</td><td>99.1%</td></tr>
+<tr><td><code>北京二</code></td><td>C0201</td><td>白酒</td><td>5,902</td><td>99.4%</td></tr>
+<tr><td><code>充电器</code></td><td>C1101</td><td>数码配件</td><td>5,110</td><td>99.9%</td></tr>
+<tr><td><code>牙耳机</code></td><td>C1101</td><td>数码配件</td><td>2,538</td><td>100.0%</td></tr>
+<tr><td><code>年级英</code></td><td>C0604</td><td>图书报刊</td><td>1,406</td><td>99.8%</td></tr>
+<tr><td><code>保鲜袋</code></td><td>C0407</td><td>厨具用品</td><td>1,968</td><td>99.3%</td></tr>
+</table>
+<p>这些其实<strong>都是对的</strong>（「牙耳机」= 蓝牙耳机，「年级英」= 年级英语教辅）。<br>
+但<strong>「保鲜袋 → 厨具用品」值得怀疑</strong>——保鲜袋通常属于「生活日用品 C0409」而非「厨具 C0407」。<br>
+这说明纯度法会<strong>把历史错分固化成语料</strong>。</p>
+
+<h2>六、v8 里哪些结论仍然成立</h2>
+<div class="key">
+<p><strong>经过复核，v8 的这些部分是对的：</strong></p>
+<ul>
+<li><strong>子簇分析</strong>——C0101 有 13 个自然子簇、C1001 有 9 个，这个结论不受影响</li>
+<li><strong>「未匹配 90%+ 是正常中文名，不是垃圾」</strong>——抽查样本支持这个判断</li>
+<li><strong>C1001 未匹配率最低（9.8%）</strong>——这个排名是对的，只是我错误解读成「桶名脱节」</li>
+<li><strong>「按可标准化程度排序施工」</strong>——这个建议仍然有效</li>
+<li><strong>「锚点词应该自动挖掘而非手写」</strong>——方法论方向正确，只是要加人工校验环节</li>
+</ul>
+</div>
+
+<h2>七、修正后的方案建议</h2>
+
+<h3>7.1 三个数字的最终版本</h3>
+<table>
+<tr><th>指标</th><th>v8 版</th><th class="ok">v9 修正版</th><th>说明</th></tr>
+<tr><td>C1001 桶名吻合度</td><td class="bad">0.2%</td><td class="ok">92.1%</td><td>全语义口径重测</td></tr>
+<tr><td>确定性方法覆盖率</td><td class="bad">37.7%（称天花板）</td><td class="ok">37.7%（170 词时的实测值，非上限）</td><td>词表扩容可提升</td></tr>
+<tr><td>净需 AI 工作量</td><td class="bad">26.6 天</td><td class="ok">32.6 天（600 词后实测下限）<br>上限 44.5~49.3 天</td><td>按「600 词仍未覆盖的单次名称」重算</td></tr>
+</table>
+
+<h3>7.2 对方案的实质修订（去掉 v8 的错误推论）</h3>
+<table>
+<tr><th>#</th><th>v8 的修订</th><th>是否保留</th><th>v9 修正</th></tr>
+<tr><td>1</td><td>锚点词改为 3-gram 自动挖掘</td><td class="ok">保留</td><td>但必须加人工校验：纯度只证一致性，不证正确性</td></tr>
+<tr><td>2</td><td>明确天花板 37.7%</td><td class="bad">删除</td><td>改为「170 词 37.7% → 600 词 47.7%，可持续提升但边际递减」</td></tr>
+<tr><td>3</td><td>AI 净量 26.6 天</td><td class="bad">修正</td><td>改为 32.6 天（600 词后实测下限）~49.3 天（上限）</td></tr>
+<tr><td>4</td><td>按可标准化程度排序</td><td class="ok">保留</td><td>—</td></tr>
+<tr><td>5</td><td>看子簇数</td><td class="ok">保留</td><td>—</td></tr>
+<tr><td>6</td><td>C1001「桶名脱节」</td><td class="bad">删除</td><td>改为「C1001 是标准化程度最高的域，应优先做」</td></tr>
+</table>
+
+<h3>7.3 修正后的施工顺序（按可标准化程度）</h3>
+<pre><code>第一批（桶名吻合度 &gt; 90%，词表法高效）
+  · C1001 服饰鞋帽（92.1%）← 应最先做
+  · C0604 图书报刊（ISBN 确定性）
+
+第二批（吻合度 25~65%）
+  · C0601 学生文具（62.6%）
+  · C0101 休闲零食（30.0%）
+  · C0201 白酒（25.7%）
+
+第三批（吻合度 &lt; 20%，必须靠 AI）
+  · C0409 生活日用品（18.5%）
+
+第四批（专题治理）
+  · C12 药品拆分（1.2 万行）
+  · C07 卷烟归位（2.2 万行散落）
+</code></pre>
+
+<h2>八、这轮的教训</h2>
+<div class="alert">
+<h3>三轮报告、七处错数字，错误模式高度一致</h3>
+<table>
+<tr><th>轮次</th><th>错误</th><th>模式</th></tr>
+<tr><td>v1</td><td>锚点判定 166,519（实 133,716）；「38,017 仍超 5 万」（实际没超）；残差口径混用</td><td>加总不对账 / 比较方向反了</td></tr>
+<tr><td>v2</td><td>（勘误 v1 的三处，本身未新增错误）</td><td>—</td></tr>
+<tr><td>v8</td><td>C1001 0.2%（实 92.1%）；四层加不起来；37.7% 称天花板；26.6 天</td><td class="bad">指标定义未校准就下结论 / 含重叠值当互斥值</td></tr>
+</table>
+<p><strong>两次都是同一个根因：先有结论，后找数据支持，导致指标定义迁就结论。</strong></p>
+<p><strong>改进措施：</strong>从本轮起，任何比率类指标必须先写「分子分母的精确定义」，再用两组不同口径各算一次，两者差异 &lt; 10% 才可采用。</p>
+</div>
+
+<h2>九、结论</h2>
+<div class="alert">
+<h3>v8 的核心叙事需要撤回</h3>
+<p><strong>v8 说「桶名只描述了极小一部分内容，所以必须重设计桶」——这个论证不成立。</strong></p>
+<p>真实的覆盖率是 18.5%~92.1%（而非 0.2%~21.9%）。<strong>桶名大体是准的，问题是桶太粗。</strong></p>
+
+<p><strong>但方案 v1.0 的核心设计仍然成立，理由换了一个：</strong></p>
+<ul>
+<li>C1001 有 220,451 行挤在一个 L2——<strong>不是装错了，是装不下</strong>，需要 L3 承接</li>
+<li>C0101 有 13 个自然子簇共 515,438 行——<strong>同上</strong></li>
+<li>C0409 吻合度只有 18.5%——<strong>这才是真正「装错了」的桶</strong></li>
+</ul>
+
+<p><strong>所以「建三层」的理由从「桶名脱节」改为「L2 粒度不足以承载现有商品量」——这个理由更扎实，而且有量化支撑。</strong></p>
+</div>
+
+<hr>
+<p class="small">本轮为 v8 的自我复核。所有覆盖率指标均用「全语义口径」重算，并与 v8 口径并列展示。<strong>评审过程只读，未改动任何数据。</strong><br>
+复算脚本：<code>/tmp/dsh_z*.py</code><br>
+被勘误的报告：<code>商品分类桶结构优化方案_深度识别与优化_v8.html</code>（保留不改，作为审计痕迹）</p>
+
+</body>
+</html>

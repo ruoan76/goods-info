@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据治理方案 · 条码唯一化（评审修订版）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#7f1d1d,#b91c1c);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:22px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#fef2f2;color:var(--red);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:0 0 20px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.bar{height:9px;background:var(--soft);border-radius:6px;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--red)}
+.bar i.t{background:var(--amber)}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:120px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 6px;font-size:16px}
+.phase{border-left:3px solid var(--teal);padding:0 0 4px 18px;margin-left:8px;position:relative}
+.phase:before{content:"";position:absolute;left:-7px;top:2px;width:11px;height:11px;background:var(--teal);border-radius:50%}
+.phase .pt{font-size:14px;font-weight:600}
+.phase .pd{font-size:12px;color:var(--mut);margin-top:2px}
+.phase + .phase{margin-top:18px}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>商品主数据治理方案 · 条码唯一化</h1>
+  <p>评审修订版 —— 面向多门店独立经营场景，以商品条码为唯一主键的科学治理体系</p>
+  <div class="meta"><span>v2.0（替代原规划方案）</span><span>2026-11-22</span><span>基于 659 万行全量核验 + 204.9 万同码商品逐字段比对</span></div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--red)">115.5 万</div><div class="l">同条码但字段冲突的商品（56.4%）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">63.1 万</div><div class="l">同条码售价不一致（30.8%）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--blue)">1 个</div><div class="l">唯一主键：规范化条码</div></div>
+  <div class="kpi"><div class="n" style="color:var(--teal)">6 步</div><div class="l">标准→清洗→匹配→融合→评分→维护</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>对原方案的评审：三处关键错误</h2>
+<p class="desc">原《商品主数据管理系统规划方案》在架构和分类设计上基本成立，但在"条码唯一化"这个核心命题上有根本性偏差。</p>
+<table>
+<tr><th style="width:20%">评审项</th><th style="width:30%">原方案</th><th style="width:36%">问题所在</th><th>修订</th></tr>
+<tr>
+<td><span class="tag t-red">错误 1</span> 主键设计</td>
+<td>内部生成 <code>goods_id</code> 为主键，条码只是"条码中心"里的一个属性，且主张"一物多码"</td>
+<td>条码才是商品的天然业务主键。用内部 ID 为主键，等于允许同一个条码存在多个"合法"商品档案——这正是当前混乱的根源</td>
+<td><strong>条码即主键</strong>，一个规范化条码对应且仅对应一条主数据；其他码（大包装码、行业内码）降为别名</td>
+</tr>
+<tr>
+<td><span class="tag t-red">错误 2</span> 重复规模</td>
+<td>仅识别 3 条物理重复条码，把去重作为小工作项</td>
+<td>漏掉了真正的大问题：跨门店的"一物多档"。204.9 万同码商品中 115.5 万（56.4%）至少有一个关键字段冲突</td>
+<td>把<strong>实体识别与冲突消解</strong>提升为治理工程的主战场，配置专门规则与工作台</td>
+</tr>
+<tr>
+<td><span class="tag t-red">错误 3</span> 价格治理</td>
+<td>字段优先级里写"价格冲突待人工裁决"，隐含目标是统一成一个价格</td>
+<td>便利店/食杂店独立定价，售价不同是<strong>正常业务现象</strong>，不是数据错误。人工裁决 63 万条更不现实</td>
+<td>主数据只存<strong>参考价</strong>，门店实际售价留在门店维度；只对真正的异常（倒挂、极端值、超 50% 偏离）报警</td>
+</tr>
+</table>
+<div class="note red"><strong>评审结论</strong>：原方案解决的是"如何建一个系统"，但没解决"如何把乱数据变成干净主数据"。本修订版把重心从系统功能转向<strong>治理方法论与可执行的融合规则</strong>。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>核验事实：一物多档的真实规模</h2>
+<p class="desc">对两文件中 204.9 万个相同条码的商品逐字段全量比对（非抽样）。</p>
+<table>
+<tr><th>冲突字段</th><th class="num">冲突数量</th><th class="num">占比</th><th style="width:28%">分布</th><th>说明</th></tr>
+<tr><td>任一关键字段冲突</td><td class="num bad">1,155,459</td><td class="num bad">56.4%</td><td><div class="bar"><i style="width:56.4%"></i></div></td><td>超过一半同码商品不是同一份"干净档案"</td></tr>
+<tr><td>进价不一致</td><td class="num">655,623</td><td class="num">32.0%</td><td><div class="bar"><i class="t" style="width:32%"></i></div></td><td>含门店采购差异与录入错误</td></tr>
+<tr><td>售价不一致</td><td class="num">630,533</td><td class="num">30.8%</td><td><div class="bar"><i class="t" style="width:30.8%"></i></div></td><td>其中 31.3 万差异&gt;20%，6.0 万差异&gt;50%</td></tr>
+<tr><td>单位不一致</td><td class="num">369,405</td><td class="num">18.0%</td><td><div class="bar"><i class="t" style="width:18%"></i></div></td><td>同一商品按"个/包/件"不同计量</td></tr>
+<tr><td>分类不一致</td><td class="num">345,457</td><td class="num">16.9%</td><td><div class="bar"><i class="t" style="width:16.9%"></i></div></td><td>同一商品被归到不同品类</td></tr>
+<tr><td>名称不一致</td><td class="num">563,444</td><td class="num">27.5%</td><td><div class="bar"><i class="t" style="width:27.5%"></i></div></td><td>既有简称/全称差异，也有完全不同商品</td></tr>
+<tr><td>五项全部一致</td><td class="num good">893,180</td><td class="num good">43.6%</td><td><div class="bar"><i style="width:43.6%;background:var(--teal)"></i></div></td><td>可直接采信的干净基线</td></tr>
+</table>
+<h3>冲突的两个性质必须区分</h3>
+<div class="grid2">
+<div class="card"><h4><span class="tag t-teal">合理差异</span> 各店独立经营</h4><p>售价、在售状态因门店而异是正常的。例：同一包盐在 A 店 2 元、B 店 2.5 元。不应"纠正"，而应保留门店维度。</p></div>
+<div class="card"><h4><span class="tag t-red">真实错误</span> 身份与录入冲突</h4><p>例：条码 <code>6973038022051</code> 一边是"鞋垫"售 3 元，一边是"海参水饺"售 148 元。这是条码冒用/录错，必须隔离。</p></div>
+</div>
+<div class="note amber"><strong>当前数据缺少门店标识</strong>：现有字段中没有可靠的"来源门店 ID"，只能从 REMARK 里看到 <code>hive-市公司</code>、<code>fromRimSchedule</code> 等痕迹。要科学治理，<strong>第一步就是补齐来源门店/来源系统字段</strong>，否则无法区分"合理差异"与"数据错误"。</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>条码作为唯一主键：规范化规则</h2>
+<p class="desc">"以条码为唯一值"的前提是先把条码本身规范好。当前条码存在 8 位、13 位、X 前缀等多种形态。</p>
+<table>
+<tr><th style="width:22%">条码类型</th><th class="num" style="width:14%">数量</th><th>规范化处理</th><th>主键策略</th></tr>
+<tr><td>标准 13 位 EAN</td><td class="num">421.6 万 / 233.4 万</td><td>校验位验证，去空格，保持原码</td><td><span class="tag t-teal">直接作为主键</span></td></tr>
+<tr><td>8 位 EAN-8</td><td class="num">3.3 万 / 7,142</td><td>按 GS1 规则升位为 13 位，原码保留为别名</td><td><span class="tag t-blue">升位后作主键</span></td></tr>
+<tr><td>X 前缀 14 位（卷烟）</td><td class="num">112 / 136</td><td>识别为行业内部码，不参与 EAN 校验；建立与标准条码的映射</td><td><span class="tag t-violet">独立命名空间</span></td></tr>
+<tr><td>异常长度（2–12、15–19 位）</td><td class="num">0 / 483</td><td>标记可疑，进入人工核验队列，不自动生成主数据</td><td><span class="tag t-red">暂不赋主键</span></td></tr>
+<tr><td>重复条码</td><td class="num">2 / 1</td><td>合并为一条主记录，保留所有来源版本</td><td><span class="tag t-amber">合并去重</span></td></tr>
+</table>
+<div class="note teal"><strong>主键定义</strong>：<code>商品主键 = 规范化后的 BARCODE</code>。改名、改价、改分类都不产生新主键；只有条码本身变更（一物多码）才通过别名表关联。这样系统天然不会出现"同码多档"。</div>
+</section>
+
+<section>
+<h2><span class="no">4</span>冲突消解：按条码分组后的三路分型</h2>
+<p class="desc">这是治理的核心算法。同样是"条码冲突"，性质不同，处理方式完全不同（见上方决策图）。</p>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-teal">路径 A · 同码同物</span></h4><p><strong>判定</strong>：名称语义一致（简称/全称、规格描述差异），单位分类可归一。<br><strong>处理</strong>：字段级融合生成一条黄金记录，所有来源版本留作血缘。</p></div>
+<div class="card"><h4><span class="tag t-red">路径 B · 同码异物</span></h4><p><strong>判定</strong>：名称语义完全无关（鞋垫 vs 海参水饺）。<br><strong>处理</strong>：不合并，进入冲突隔离区，人工判定哪一个条码录错，修正后重新入库。</p></div>
+<div class="card"><h4><span class="tag t-blue">路径 C · 不同码同物</span></h4><p><strong>判定</strong>：条码不同但名称+规格+产地高度相似。<br><strong>处理</strong>：选主条码，其余登记为别名，实现"一物多码"但主键唯一。</p></div>
+</div>
+<h3>名称相似度判定规则（路径 A / B 的分界）</h3>
+<table>
+<tr><th>相似度</th><th>判定</th><th>处理</th></tr>
+<tr><td><span class="tag t-teal">≥ 0.70</span></td><td>同码同物，名称只是详略不同</td><td>自动融合，取信息量更完整的名称</td></tr>
+<tr><td><span class="tag t-amber">0.40 – 0.70</span></td><td>疑似同物，不确定</td><td>进入人工复核队列，按门店/销量优先抽样处理</td></tr>
+<tr><td><span class="tag t-red">&lt; 0.40</span></td><td>同码异物，条码被冒用或录错</td><td>强制隔离，禁止自动合并，人工裁决</td></tr>
+</table>
+<div class="note">相似度建议使用<strong>中文分词 + Jaccard/编辑距离 + 规格数值抽取</strong>的组合，而不是简单字符串比较。例如"260g伊利大果粒酸牛奶（红茶+椰果）"与"伊利大果粒"应判为同物；"鞋垫"与"海参水饺"应判为异物。</div>
+</section>
+
+<section>
+<h2><span class="no">5</span>科学治理六步闭环</h2>
+<p class="desc">参照 DAMA-DMBOK 数据治理框架，结合本项目实际，形成可运转、可度量的闭环。</p>
+<div class="flow">
+<div class="step"><div class="sn">01 标准</div><div class="st">定标准</div><div class="sd">条码、名称、分类、单位、价格的标准与规则</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">02 清洗</div><div class="st">清洗</div><div class="sd">规范化、校验位、异常值拦截</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">03 匹配</div><div class="st">匹配</div><div class="sd">三路分型，识别同码/同物关系</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">04 融合</div><div class="st">融合</div><div class="sd">字段级置信度打分，生成黄金记录</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">05 评分</div><div class="st">评分</div><div class="sd">六维质量分，A/B/C/D 分级</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">06 维护</div><div class="st">维护</div><div class="sd">审批、问题闭环、持续监控</div></div>
+</div>
+
+<h3>黄金记录字段级融合规则</h3>
+<table>
+<tr><th style="width:16%">字段</th><th style="width:32%">融合规则</th><th>理由</th></tr>
+<tr><td>商品名称</td><td>取相似度达标版本中<strong>信息量最完整</strong>者（含规格/口味/包装），简称作为搜索别名保留</td><td>完整名称更利于识别和下游展示，简称利于检索</td></tr>
+<tr><td>分类</td><td><strong>众数投票</strong> + 分类编码合法性校验；平票或冲突进入人工队列</td><td>多数门店的归类更可信，避免单一门店误分类</td></tr>
+<tr><td>单位</td><td><strong>众数投票</strong>，并与该分类的属性模板校验一致性</td><td>单位影响价格换算，必须稳定</td></tr>
+<tr><td>参考进价 / 售价</td><td>剔除极端值与倒挂记录后取<strong>中位数</strong>，生成主数据参考价；记录离散度</td><td>中位数抗异常值；离散度反映门店定价差异程度</td></tr>
+<tr><td>门店实际售价</td><td><strong>不进主数据</strong>，独立存入门店商品价格表，按来源门店隔离</td><td>独立经营的合理差异，强行统一会丢失业务事实</td></tr>
+<tr><td>规格 / 产地 / 属性</td><td>按分类属性模板，取非空且通过校验的值；多值保留候选并标注来源</td><td>避免空字段，同时不丢失线索</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">6</span>主数据质量评分卡</h2>
+<p class="desc">每条主数据生成可量化的质量分，让"有质量"可被度量、可被追踪、可被考核。</p>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-teal">A 级 · 可信</span></h4><p>六维全部达标，条码唯一、名称规范、分类明确、价格合理。可直接分发下游。</p></div>
+<div class="card"><h4><span class="tag t-blue">B 级 · 可用</span></h4><p>个别属性缺失但不影响使用。允许分发，标记待补全。</p></div>
+<div class="card"><h4><span class="tag t-amber">C 级 · 受限</span></h4><p>存在名称/分类冲突或价格离散度过高。仅供查询，不参与价格计算。</p></div>
+<div class="card" style="grid-column:1/-1"><h4><span class="tag t-red">D 级 · 隔离</span></h4><p>同码异物、条码非法、价格极端异常。不生成正式主数据，进入问题池人工处理。</p></div>
+</div>
+<h3>六维质量指标</h3>
+<table>
+<tr><th>维度</th><th>度量方式</th><th>当前基线</th><th>治理目标</th></tr>
+<tr><td>唯一性</td><td>一个条码对应一条主记录</td><td class="bad">56.4% 同码冲突</td><td class="good">100%</td></tr>
+<tr><td>完整性</td><td>分类属性模板必填项填充率</td><td class="bad">多数字段 &gt;98% 空</td><td class="good">≥ 95%</td></tr>
+<tr><td>有效性</td><td>条码校验、价格区间、编码合法</td><td class="bad">140 条极端价格</td><td class="good">100% 通过</td></tr>
+<tr><td>一致性</td><td>分类/单位与模板、字典一致</td><td class="bad">16.9% / 18.0% 冲突</td><td class="good">≥ 99%</td></tr>
+<tr><td>准确性</td><td>同码异物比例、抽样人工核验</td><td class="bad">存在鞋垫/水饺类错误</td><td class="good">D 级清零</td></tr>
+<tr><td>及时性</td><td>变更生效时长、来源更新时间可信度</td><td class="bad">32.7 万时间戳矛盾</td><td class="good">≤ 1 工作日</td></tr>
+</table>
+<div class="note red"><strong>底线规则</strong>：D 级商品不得以任何形式进入下游系统。当前约 115.5 万条冲突记录中，预计有数万条属于 D 级，需要在上线前完成隔离。</div>
+</section>
+
+<section>
+<h2><span class="no">7</span>数据模型修订（条码为唯一主键）</h2>
+<table>
+<tr><th style="width:22%">实体</th><th>关键字段</th><th>说明</th></tr>
+<tr><td><span class="tag t-teal">商品主档</span></td><td><code>BARCODE</code>(PK)、标准名称、主分类、单位、规格属性、参考进/售价、质量等级、版本</td><td><strong>一条条码一条记录</strong>，这是全系统的锚点</td></tr>
+<tr><td><span class="tag t-blue">条码别名表</span></td><td>alias_barcode、主 BARCODE、类型（EAN-8 升位/大包装/行业内码）、来源</td><td>支撑一物多码，同时保证主档唯一</td></tr>
+<tr><td><span class="tag t-violet">来源版本表</span></td><td>BARCODE、来源门店、来源系统、原始名称/价格/分类、采集时间、是否被采纳</td><td>保留所有原始版本，支撑血缘追溯与重新融合</td></tr>
+<tr><td><span class="tag t-amber">门店商品价格</span></td><td>来源门店、BARCODE、实际售价、在售状态、生效时间</td><td><strong>独立于主数据</strong>，保留各店真实定价</td></tr>
+<tr><td><span class="tag t-red">冲突与问题池</span></td><td>问题类型、涉及条码、候选值、处理状态、责任人、裁决结果</td><td>D/C 级记录的处置工作台</td></tr>
+<tr><td><span class="tag t-gray">分类与属性模板</span></td><td>N 级分类树、物化路径、分类属性模板、旧编码映射</td><td>沿用原方案的多级分类设计</td></tr>
+<tr><td><span class="tag t-gray">质量评分与审计</span></td><td>六维得分、质量等级、字段级变更历史、审批记录</td><td>支撑持续治理与考核</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">8</span>组织与制度保障</h2>
+<p class="desc">工具只能发现错误，治理需要人和制度。多门店场景尤其如此。</p>
+<div class="grid3">
+<div class="card"><h4>数据 Owner</h4><p>业务部门指定商品主数据责任人，负责裁决名称/分类/价格争议，对质量指标负责。</p></div>
+<div class="card"><h4>数据 Steward</h4><p>日常治理执行者，处理问题池、审核新增与变更、维护规则与字典。</p></div>
+<div class="card"><h4>门店上报规范</h4><p>统一新增商品上报流程，强制条码校验与必填属性，从源头减少脏数据。</p></div>
+</div>
+<div class="note amber"><strong>最重要的制度</strong>：新增商品必须<strong>先查主数据、再建门店记录</strong>。不允许门店自行创建新商品档案——这是杜绝新的"一物多档"产生的唯一根本办法。否则治理一次，很快又乱。</div>
+</section>
+
+<section>
+<h2><span class="no">9</span>修订后的实施路线</h2>
+<div class="phase">
+<div class="pt">第零步 · 补齐来源标识与建立干净基线（建议 2–3 周）</div>
+<div class="pd">确认来源门店/系统字段的可获得性；把 89.3 万条五项全一致的商品直接采信为基线；输出问题清单。这是所有后续工作的前提。</div>
+</div>
+<div class="phase">
+<div class="pt">第一步 · 条码规范化与主键落地（建议 3–4 周）</div>
+<div class="pd">建立条码规范化规则（EAN-8 升位、X 码命名空间、校验位）；合并 3 条重复条码；建立别名表；实现"一条条码一条主记录"的强约束。</div>
+</div>
+<div class="phase">
+<div class="pt">第二步 · 冲突消解引擎（建议 6–8 周，核心工程）</div>
+<div class="pd">实现三路分型算法与名称相似度判定；对 115.5 万冲突记录批量处理：路径 A 自动融合、路径 B 隔离人工、路径 C 别名归并；建设冲突工作台与血缘追溯。</div>
+</div>
+<div class="phase">
+<div class="pt">第三步 · 质量评分与门店价格分离（建议 4–6 周）</div>
+<div class="pd">上线六维评分与 A/B/C/D 分级；生成参考价并把门店实际售价迁入门店价格表；建立质量看板与问题闭环流程。</div>
+</div>
+<div class="phase">
+<div class="pt">第四步 · 制度落地与持续运营（长期）</div>
+<div class="pd">落实 Owner/Steward 与门店上报规范；上线新增商品查重强校验；按月复盘质量指标，持续降低 C/D 级占比。</div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">10</span>需要业务方确认的关键决策</h2>
+<ul>
+<li><strong>来源门店信息能否补齐？</strong> 当前数据缺少可靠门店标识，直接影响"合理差异 vs 数据错误"的判定。这是第一优先级。</li>
+<li><strong>参考价如何定义？</strong> 建议取各店价格的中位数，但业务方是否接受"主数据里没有唯一售价"这个概念，需要明确。</li>
+<li><strong>同码异物的裁决规则？</strong> 如"鞋垫/海参水饺"，按哪个标准判定谁对（如以最新采集时间、或以有校验位的条码为准）？</li>
+<li><strong>C/D 级商品的处理权限？</strong> 隔离后是否允许门店继续按自己的版本经营，还是必须等主数据修复？</li>
+<li><strong>是否保留原方案的多级分类与属性模板设计？</strong> 本修订版完全沿用该部分，仅替换主键与治理机制。</li>
+</ul>
+</section>
+
+<footer>本修订版基于 204.9 万同码商品全量字段比对 · 与原《规划方案》配套阅读，原方案的分类与架构部分继续有效</footer>
+
+</div>
+</body>
+</html>

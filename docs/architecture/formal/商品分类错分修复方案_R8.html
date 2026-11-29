@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品分类错分修复方案 R8（三维度检查后定向治理）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--blue:#1f6feb;--green:#00a854;--orange:#ff8800;--red:#e5484d;--chip:#f2f3f5;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;padding:32px 16px;}
+.wrap{max-width:1080px;margin:0 auto;}
+h1{font-size:26px;margin-bottom:6px;}
+.meta{color:var(--sub);font-size:13px;margin-bottom:24px;}
+h2{font-size:19px;margin:36px 0 14px;padding-left:10px;border-left:4px solid var(--blue);}
+h3{font-size:15px;margin:20px 0 10px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin-bottom:16px;}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0;}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
+th{background:var(--chip);font-weight:600;white-space:nowrap;}
+.num{text-align:right;font-variant-numeric:tabular-nums;}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;background:var(--chip);}
+.tag.r{background:#fdecec;color:var(--red);} .tag.o{background:#fff3e0;color:var(--orange);} .tag.g{background:#e6f7ef;color:var(--green);}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--chip);padding:2px 6px;border-radius:4px;}
+.verdict{border-left:4px solid var(--blue);background:var(--chip);border-radius:8px;padding:14px 18px;margin-top:10px;font-size:14px;}
+ol,ul{padding-left:22px;} li{margin:5px 0;}
+.note{font-size:13px;color:var(--sub);}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;}
+.flow .n{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;}
+.flow .a{color:var(--sub);font-size:12px;}
+pre{background:#282c34;color:#abb2bf;padding:14px 16px;border-radius:8px;font-size:12.5px;overflow-x:auto;font-family:ui-monospace,Menlo,monospace;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>商品分类错分修复方案 R8</h1>
+<div class="meta">编制：2026-11-23 · 依据：《商品分类三维度检查报告_20261123》 · 状态：<b>待评审确认</b> · 涉及改动预估 ≈2.6 万条（占已分类 0.63%）</div>
+
+<div class="card">
+<h2 style="margin-top:0">一、目标与范围</h2>
+<p><b>目标：</b>针对三维度检查发现的 8 项系统性错分模式做定向修复，将全量口径抽样错分率从 ≈6.7% 降至 <b>≤3%</b>，同时保持一致性四项对账全绿、保守回检不劣化。</p>
+<p><b>范围边界：</b>只修复"已量化确证"的错分模式；同名跨类的"多数簇归一"（影响 15 万+ 条）涉及跨店口径决策，<b>不在本方案范围</b>，单列为可选扩展项待业务确认。</p>
+<div class="flow">
+<span class="n">R8-1 垃圾袋出桶</span><span class="a">→</span>
+<span class="n">R8-2 袜子归服饰</span><span class="a">→</span>
+<span class="n">R8-3 C0801 整桶处置</span><span class="a">→</span>
+<span class="n">R8-4 尿裤归母婴</span><span class="a">→</span>
+<span class="n">R8-5 洗护近邻纠偏</span><span class="a">→</span>
+<span class="n">R8-6 干货/消毒/米粉</span><span class="a">→</span>
+<span class="n">R8-7 历史残留清理</span><span class="a">→</span>
+<span class="n">R8-8 等级重算+复检验收</span>
+</div>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">二、执行原则（沿用治理框架，不新增机制）</h2>
+<ol>
+<li><b>快照先行：</b>每步执行前对涉及条码集做 <span class="code">r8_step_backup.sqlite3</span> 原值备份（barcode / category_id / category_path / source / confidence / quality_grade / trace）。</li>
+<li><b>trace 全程留痕：</b>统一追加 <span class="code">RULE_FIX_R8x</span> 标记，含 v（新分类）/ old / rule / word / conf，与既有 trace 结构一致，全程可逆。</li>
+<li><b>熔断回滚：</b>每步实际改动量超出预估 ±30%，或步骤后抽 50 条判读错误率 >5%，立即停步回滚、修正规则后重跑。</li>
+<li><b>只动确证模式：</b>所有规则均为"词 + 目标桶"的封闭映射，不做开放式重分类，避免引入新噪声。</li>
+<li><b>等级联动：</b>凡分类发生变化的条目，重算 quality_grade（沿用现行 A/B/C 口径），不允许出现"分类已改、等级未更新"。</li>
+</ol>
+</div>
+
+<h2>三、分步修复设计</h2>
+
+<div class="card">
+<h3>R8-1 垃圾袋/袋类日用品出桶 <span class="tag r">P1</span> <span class="note">预估 ≈7,600 条</span></h3>
+<p><b>问题：</b>C1003 箱包袋类 12,279 条中，垃圾袋 6,351 条 + 保鲜袋/背心袋 ≈530 条 + 手提袋/购物袋/礼品袋/收纳袋 ≈700 条，"袋"字判词把日用品拉进箱包，真箱包（钱包、背包、旅游包）被淹没。</p>
+<table>
+<tr><th>规则</th><th>目标</th><th class="num">预估</th></tr>
+<tr><td><span class="code">垃圾袋|背心袋</span> → C0409 生活日用品</td><td>C0409</td><td class="num">≈6,400</td></tr>
+<tr><td><span class="code">保鲜袋|食品保鲜袋|密实袋</span> → C0407 厨具用品</td><td>C0407</td><td class="num">≈550</td></tr>
+<tr><td><span class="code">手提袋|购物袋|礼品袋|收纳袋</span> → C0409</td><td>C0409</td><td class="num">≈700</td></tr>
+<tr><td>保留 C1003：钱包|手提包|背包|旅游包|卡包|行李|拉杆箱 及其余真箱包</td><td>不动</td><td class="num">≈4,600</td></tr>
+</table>
+<p class="note">执行后 C1003 桶从 12,279 收敛至 ≈4,600，桶纯度大幅提升；同步在词典中将"垃圾袋/保鲜袋"加入 C0409/C0407 强判词，防止回流。</p>
+</div>
+
+<div class="card">
+<h3>R8-2 袜子归服饰 <span class="tag r">P1</span> <span class="note">预估 ≈7,400 条</span></h3>
+<p><b>问题：</b>服饰判词库缺"袜"，7,476 条袜子滞留 C0404 衣物清洁（占桶 15%）。</p>
+<table>
+<tr><th>规则</th><th>说明</th></tr>
+<tr><td>C04 大类内 <span class="code">袜</span> → C1001</td><td>覆盖 袜/童袜/船袜/丝袜/连裤袜/棉袜/运动袜 等</td></tr>
+<tr><td>排除词：<span class="code">霜|膏|液|精华|护手|袜鞋洗</span></td><td>干扰词样本 112 条（如袜子护理霜）留在原桶 → 顺带归 C0401 美容洗护</td></tr>
+<tr><td>词典补词："袜"加入 C1001 强判词</td><td>含主品类保护：仅当"袜"为名称主体品类词时才迁移</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h3>R8-3 C0801 认购权整桶处置 <span class="tag r">P1</span> <span class="note">涉及 6,276 条</span></h3>
+<p><b>问题：</b>源店把杂项塞进"虚拟物品→认购权"，100% 错位。构成：纯数字/拼音/短名（无语义）4,129 条（65.8%）、含常见品类词可判 ≈871 条（13.9%）、长名但判词不足 ≈1,276 条。</p>
+<table>
+<tr><th>处置分支</th><th>动作</th><th class="num">预估</th></tr>
+<tr><td>① 可判：名称命中 R8 判词（烟具/日化/食品/数码等）</td><td>重分类至对应桶，source=<span class="code">AI_FILLBACK</span>，conf 按判词纯度赋值</td><td class="num">≈900</td></tr>
+<tr><td>② 不可判：无语义名 / 纯条码名 / 纯数字 / 拼音</td><td>→ C00 未分类 + quality_grade=<span class="code">D</span>，trace 标 <span class="code">UNUSABLE_AI_C0801</span>（字段全保留，可复活）</td><td class="num">≈4,100</td></tr>
+<tr><td>③ 长名但判词不足</td><td>保守判词尝试一次；仍无法定 → 与②同样转 D 级</td><td class="num">≈1,276（部分可救回）</td></tr>
+</table>
+<p class="note">执行后 C0801 清零；D 级预计从 187,027 增至 ≈192,000（占比 4.44%）。分支②③全部走"不可用数据"既有通道，与 AI 智能识别标记逻辑一致。</p>
+</div>
+
+<div class="card">
+<h3>R8-4 尿裤归母婴 <span class="tag o">P2</span> <span class="note">预估 ≈2,890 条（复检修正：9 桶散布）</span></h3>
+<p><b>问题：</b>尿裤类散布在 C04 大类 9 个桶：C0402(1,236)、C0409(839)、C0404(429)、C0403(195)、C0405(92)、C0401(69)、C0406(26)、C0408(7)、C0407(1)。</p>
+<table>
+<tr><th>规则</th><th>说明</th></tr>
+<tr><td>C04 大类内 <span class="code">尿裤|纸尿|拉拉裤|尿不湿</span> → C0503</td><td>一次正则覆盖全部 9 桶</td></tr>
+<tr><td>排除：无（尿垫/护理垫同属 C0503 语义）</td><td>—</td></tr>
+<tr><td>词典补词 + C04 大类级"尿裤强指向 C0503"规则固化</td><td>防止未来回流</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h3>R8-5 洗护近邻桶纠偏 <span class="tag o">P2</span> <span class="note">预估 ≈1,400 条</span></h3>
+<table>
+<tr><th>规则</th><th>目标</th><th class="num">预估</th></tr>
+<tr><td>C04 内 <span class="code">洗衣液|柔顺剂|衣物消毒</span> → C0404</td><td>清洁用具/纸品等桶回流</td><td class="num">≈500</td></tr>
+<tr><td>C04 内 <span class="code">洗发|沐浴|洗面奶|面膜|粉饼|护肤品</span> → C0401</td><td>含历史粉饼残留 26 条</td><td class="num">≈700</td></tr>
+<tr><td>C04 内 <span class="code">洗手液|洗洁精|84|洁厕|清香剂</span> → C0405</td><td>含清香剂残留 1 条</td><td class="num">≈200</td></tr>
+</table>
+<p class="note">主品类词硬保护沿用既有机制：成分修饰词（如"洗衣液香型洗手液"）不误迁；执行前先跑规则预览，人工抽核 30 条再落库。</p>
+</div>
+
+<div class="card">
+<h3>R8-6 干货/消毒/婴幼儿米粉 <span class="tag o">P2</span> <span class="note">预估 ≈400 条</span></h3>
+<table>
+<tr><th>规则</th><th>目标</th><th class="num">预估</th></tr>
+<tr><td>C03 内 <span class="code">腐竹|木耳|银耳|粉丝|粉条|干香菇|黄花菜|干贝|虾皮</span> → C0106</td><td>干货出生鲜</td><td class="num">≈250</td></tr>
+<tr><td>C02 内 <span class="code">消毒液|消毒酒精|酒精棉</span> → C0405</td><td>消毒品出酒类</td><td class="num">≈60</td></tr>
+<tr><td>C09 内 <span class="code">米粉+婴幼儿品牌词|奶米糊</span> → C0502</td><td>仅婴幼儿语义（圣元/贝因美/嘉宝等 + 米粉）</td><td class="num">≈70</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h3>R8-7 历史残留清理 <span class="tag g">P3</span> <span class="note">预估 ≈1,000 条</span></h3>
+<table>
+<tr><th>规则</th><th>目标</th><th class="num">预估</th></tr>
+<tr><td><span class="code">男拖|男式拖鞋</span>（名称主体）→ C1001</td><td>C0409 残留 268 + 品牌前缀变体（流氓兔男拖/大嘴猴男拖等）</td><td class="num">≈800</td></tr>
+<tr><td>C0601 内 <span class="code">粉饼</span> → C0401</td><td>26 条</td><td class="num">26</td></tr>
+<tr><td>C0202 内 <span class="code">杯</span>（红酒杯等）→ C0407</td><td>2 条</td><td class="num">2</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h3>R8-8 等级重算 + 复检验收</h3>
+<ol>
+<li>对全部受影响条码重算 quality_grade（沿用现行口径脚本）；</li>
+<li>重跑保守回检，要求 <b>≤2.5%</b>（原 2.939%）；</li>
+<li>复用三维度抽样脚本（同种子 20261123）复判，全量加权错分率要求 <b>≤3%</b>；</li>
+<li>一致性四项对账复跑（path / D级对齐 / 置信度 / 僵尸类）保持全绿；</li>
+<li>输出《商品分类错分修复 R8_执行报告》并归档 docs/implementation。</li>
+</ol>
+</div>
+
+<h2>四、工程实现</h2>
+<div class="card">
+<p>沿用既有脚本模式，新增 3 个脚本（均先备份后写库、trace 留痕、只读可重跑）：</p>
+<table>
+<tr><th>脚本</th><th>覆盖步骤</th><th>输出</th></tr>
+<tr><td><span class="code">r8_step123_fix.py</span></td><td>R8-1/2/3（P1 三步，每步独立备份与熔断）</td><td>output/r8_p1_result.json</td></tr>
+<tr><td><span class="code">r8_step4567_fix.py</span></td><td>R8-4/5/6/7（P2+P3，规则预览 → 人工抽核 → 落库）</td><td>output/r8_p2_result.json</td></tr>
+<tr><td><span class="code">r8_step8_verify.py</span></td><td>R8-8 等级重算 + 四项复检 + 抽样复判</td><td>output/r8_verify_report.json</td></tr>
+</table>
+<p>trace 写入模式与既有 <span class="code">catfix_step5c_fix.py</span> 完全一致（json_set 单参数绑定 JSON）：</p>
+<pre>trace = json.dumps({'v': target, 'old': old_cid, 'rule': 'RULE_FIX_R81',
+                    'word': word, 'conf': conf}, ensure_ascii=False)
+c.executemany("""update mdm_goods set category_id=?, category_path=?,
+  category_source='SEMANTIC_FIX', category_confidence=?,
+  decision_trace=json_set(decision_trace,'$.CATEGORY',json(?))
+  where barcode=?""", rows)</pre>
+</div>
+
+<h2>五、预算与验收标准</h2>
+<div class="card">
+<table>
+<tr><th>批次</th><th class="num">改动预估</th><th>验收标准</th></tr>
+<tr><td>P1（R8-1/2/3）</td><td class="num">≈21,000</td><td>每步抽 50 条判读错误率 ≤5%；C0801 清零；C1003 收敛至 ≈4,600</td></tr>
+<tr><td>P2（R8-4/5/6）</td><td class="num">≈4,700</td><td>规则预览抽核 30 条通过后落库</td></tr>
+<tr><td>P3（R8-7）</td><td class="num">≈1,000</td><td>残留清零或 ≤5%</td></tr>
+<tr><td>合计</td><td class="num"><b>≈26,700（0.63%）</b></td><td>保守回检 ≤2.5%；全量抽样错分率 ≤3%；四项对账全绿；D 级占比 ≤4.5%</td></tr>
+</table>
+<div class="verdict"><b>风险控制：</b>① 全部规则为封闭"词→桶"映射，无开放重分类；② 每步独立备份与熔断（±30% 阈值）；③ trace 全程可逆，任一步可单独回滚；④ D 级新增条目字段全保留，后续 AI 送模合规后可逐条复活。<br><br><b>待确认事项：</b>① 是否按 P1→P2→P3 全量执行，或先执行 P1 观察效果；② R8-3 分支②的转 D 口径（预估新增 D 级 ≈5,000 条）是否接受；③ 可选扩展项"同名多数簇归一"是否单独立项。</div>
+</div>
+</div>
+</body>
+</html>

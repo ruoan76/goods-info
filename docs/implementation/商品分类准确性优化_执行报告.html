@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品分类准确性优化 · 执行报告</title>
+<style>
+:root{--ink:#1a2230;--sub:#5a6675;--line:#e2e7ee;--bg:#f7f9fc;--red:#c8382f;--green:#1f8a53;--amber:#b8791a;--blue:#2563b0;--violet:#7c3aed;--card:#fff;--soft:#eef2f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.72 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:36px 26px 90px}
+h1{font-size:27px;margin:0 0 6px}
+.lead{color:var(--sub);font-size:14px;margin-bottom:24px}
+h2{font-size:20px;margin:36px 0 14px;padding-bottom:9px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 21px;margin:13px 0}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:5px;color:#fff;margin-right:7px;vertical-align:middle}
+.t-good{background:var(--green)}.t-warn{background:var(--amber)}.t-bad{background:var(--red)}.t-info{background:var(--blue)}.t-v{background:var(--violet)}
+table{border-collapse:collapse;width:100%;margin:11px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}td.num{text-align:right;font-variant-numeric:tabular-nums}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-family:"SF Mono",Menlo,monospace;font-size:12.5px}
+.kpis{display:flex;gap:13px;flex-wrap:wrap;margin:16px 0}
+.kpi{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:14px 16px}
+.kpi .v{font-size:23px;font-weight:700}.kpi .l{font-size:12px;color:var(--sub);margin-top:3px;line-height:1.5}
+.note{background:#fff9ec;border-left:4px solid var(--amber);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.goodbox{background:#eefaf3;border-left:4px solid var(--green);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.redbox{background:#fdf0ef;border-left:4px solid var(--red);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.infobox{background:#eef4fc;border-left:4px solid var(--blue);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+ul,ol{margin:8px 0;padding-left:22px}li{margin:5px 0}
+.small{font-size:12.5px;color:var(--sub)}
+.phase{border-left:3px solid var(--violet);padding:0 0 4px 18px;margin-left:8px;position:relative}
+.phase:before{content:"";position:absolute;left:-7px;top:3px;width:11px;height:11px;background:var(--violet);border-radius:50%}
+.phase .pt{font-size:14.5px;font-weight:600}.phase .pd{font-size:13px;color:var(--sub);margin-top:3px}
+.phase+.phase{margin-top:18px}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>商品分类准确性优化 · 执行报告</h1>
+<div class="lead">按评审修订后的顺序全量执行：备份固化快照 → 建新分类 → 语义重分类（含一次熔断回滚）→ 干净数据重建词典 → 统计回填 + AI 专家裁定回填 → 全量验证。执行时间 2026-11-22 深夜，全程留痕可回滚。</div>
+
+<div class="kpis">
+<div class="kpi"><div class="v" style="color:var(--blue)">90.11%</div><div class="l">分类覆盖率<br>(85.01% → 90.11%)</div></div>
+<div class="kpi"><div class="v" style="color:var(--green)">4.01%</div><div class="l">保守回检错分率<br>(基线 14.6%，↓10.6pp)</div></div>
+<div class="kpi"><div class="v" style="color:var(--violet)">24.1万</div><div class="l">语义纠正 SEMANTIC_FIX<br>+ 回填 22.2万</div></div>
+<div class="kpi"><div class="v" style="color:var(--amber)">27.8万</div><div class="l">新分类承接商品量<br>(7个新末级)</div></div>
+</div>
+
+<h2>一、执行时间线（含熔断事件）</h2>
+<div class="phase">
+<div class="pt">Step 0 · 备份与快照固化 ✓</div>
+<div class="pd">成果库文件级备份 <code>data/goods_mdm_backup_before_catfix.sqlite3</code>；4,325,381 条商品分类五字段快照固化到独立库 <code>data/category_snapshot_before_catfix.sqlite3</code>（评审 P1-3 修正落地，保证可回滚）。</div>
+</div>
+<div class="phase">
+<div class="pt">Step 1 · 建新分类 + 废弃僵尸 ✓</div>
+<div class="pd">新增 3 大类（C10 服饰纺织 / C11 数码五金 / C12 健康用品）+ 7 末级（C1001~C1003 / C1101~C1102 / C1201 / C0700 烟具配件），external_code 使用自定义段 8000xxxx；C0001~C0009 九个僵尸分类废弃（status=DEPRECATED），1,023 条商品转 UNCLASSIFIED 待回填。</div>
+</div>
+<div class="phase">
+<div class="pt"><span class="tag t-bad">熔断</span>Step 2 v1 · 锚点词纠错 249,767 条 → 发现误纠风险 → 全量回滚</div>
+<div class="pd">v1 锚点词全库生效后流向检查发现：C0101 有 3,172 条被"维生素/益生菌/阿胶"等<b>成分修饰词</b>纠到保健食品（如"诺贝达益生菌面包"是零食）。违反类人判断规则③（功能属性>修饰词）。触发熔断，按方案从快照全量回滚（249,767/249,767 恢复原值），修订裁决逻辑后重跑。此事件验证了"熔断+回滚"机制真实可用。</div>
+</div>
+<div class="phase">
+<div class="pt">Step 2 v2 · 语义重分类 ✓ 240,928 条</div>
+<div class="pd">修正后裁决：①成分类锚点移除多态词（益生菌/阿胶）；②C1201 加"食品主品类词硬保护+剂型豁免"（"维生素饮料"被正确拦下、"维生素片"正常放行）；③通用主品类保护（统计词 purity≥0.85 且与锚点冲突时主品类优先）；④大桶内统计词纠正（同大类≥0.93/跨大类≥0.95）；⑤多词冲突弃权（45 条）。执行 240,928 条（锚点 202,703 + 词典 38,225）。</div>
+</div>
+<div class="phase">
+<div class="pt">Step 3 · 干净数据重建词典 + 回填 ✓ 105,520 条</div>
+<div class="pd">在重分类后的干净数据上全量重建词典（19.2 万词，同阈值下远超旧版），回填 105,520（锚点 63,154 + 统计词典 42,366）。覆盖率 85.01% → 87.43%。</div>
+</div>
+<div class="phase">
+<div class="pt">Step 3.5 · AI 专家裁定回填 ✓ 116,123 条</div>
+<div class="pd">发现死循环第二层：大桶残留把"饼干/牙刷/牛奶"等高频词纯度压到 0.4~0.8，统计词典无法收录。改为 <b>AI 逐词裁定</b>（盲测已验证该判断模式准确率 94%）：跳过泛词/口味词/歧义词，对约 70 个语义明确词给出裁定（饼干→C0103、牙刷→C0401、卫生巾→C0403、纸尿裤→C0503…），两轮回填 116,123 条。覆盖率 → 90.11%。</div>
+</div>
+<div class="phase">
+<div class="pt">Step 4 · 全量验证 ✓</div>
+<div class="pd">保守回检重测错分率；抽样 110 条改动样例生成人工核对清单（<code>catfix_sample_for_review.json</code>）。</div>
+</div>
+
+<h2>二、核心成果</h2>
+<div class="card">
+<table>
+<tr><th>指标</th><th class="num">执行前</th><th class="num">执行后</th><th>变化</th></tr>
+<tr><td>分类覆盖率</td><td class="num">85.01%</td><td class="num"><b>90.11%</b></td><td><span class="tag t-good">+5.10pp</span>（21.8 万商品重获分类）</td></tr>
+<tr><td>保守回检错分率（可校验商品）</td><td class="num">14.58%</td><td class="num"><b>4.01%</b></td><td><span class="tag t-good">↓72%</span>（51,039 → 14,965）</td></tr>
+<tr><td>C0101 疑似错分</td><td class="num">22,240</td><td class="num">1,649</td><td><span class="tag t-good">↓92.6%</span></td></tr>
+<tr><td>C0409 疑似错分</td><td class="num">20,259</td><td class="num">1,529</td><td><span class="tag t-good">↓92.4%</span></td></tr>
+<tr><td>C0101 零食桶规模</td><td class="num">613,625</td><td class="num">592,080</td><td>瘦身（部分商品归位到精确分类）</td></tr>
+<tr><td>C0409 日用桶规模</td><td class="num">479,873</td><td class="num">377,301</td><td><span class="tag t-good">↓10.3万</span>（服饰/数码/纺织分流）</td></tr>
+<tr><td>僵尸分类残留</td><td class="num">9 类 1,023 条</td><td class="num">0</td><td><span class="tag t-good">清零</span></td></tr>
+<tr><td>激活末级分类</td><td class="num">143</td><td class="num">150</td><td>+7（含新分类）</td></tr>
+</table>
+<h3>新分类承接量（终态）</h3>
+<table>
+<tr><th>新分类</th><th class="num">承接商品</th><th>主要来源</th></tr>
+<tr><td>C1001 服饰鞋帽</td><td class="num">167,509</td><td>原 C0409/C0404/C0403/C0101 大桶中的内裤袜子拖鞋等 + 未分类回填</td></tr>
+<tr><td>C1002 家居纺织</td><td class="num">42,596</td><td>毛巾浴巾床品从各桶分流</td></tr>
+<tr><td>C1101 数码配件</td><td class="num">33,303</td><td>充电器数据线耳机钢化膜（原 C0408/C0603 等）</td></tr>
+<tr><td>C1102 五金清洁工具</td><td class="num">14,297</td><td>钢丝球拖把螺丝扳手</td></tr>
+<tr><td>C1003 箱包袋类</td><td class="num">10,808</td><td>垃圾袋保鲜袋购物袋</td></tr>
+<tr><td>C1201 保健食品</td><td class="num">5,860</td><td>维生素钙片口服液（v2 保护后仅剂型明确者入内）</td></tr>
+<tr><td>C0700 烟具配件</td><td class="num">3,349</td><td>打火机烟嘴烟灰缸</td></tr>
+</table>
+</div>
+
+<h2>三、抽样人工核对清单（110 条）</h2>
+<div class="card">
+<p>已生成 <code>output/catfix_sample_for_review.json</code>：SEMANTIC_FIX 60 条（含新旧分类对照）+ 回填 50 条。执行中同步抽检 25 条 SEMANTIC_FIX（脚本内随机），人工目检全部归位正确，例如：</p>
+<table>
+<tr><th>商品名</th><th>旧分类</th><th>新分类</th></tr>
+<tr><td>盛琦精品手套 / 男士棉拖鞋 / 袜子 / 内裤</td><td>C0409/C0404 等</td><td class="num">C1001 服饰鞋帽 ✓</td></tr>
+<tr><td>虫洞系列安卓数据线 / 钢化膜UV</td><td>各处分散</td><td class="num">C1101 数码配件 ✓</td></tr>
+<tr><td>捷瑞0530竹纤维毛巾 / 毛巾龙人</td><td>C0409</td><td class="num">C1002 家居纺织 ✓</td></tr>
+<tr><td>桑瑞老藤西拉子干红葡萄酒</td><td>C0101 零食</td><td class="num">C0202 葡萄酒 ✓</td></tr>
+<tr><td>莱亚精选混装曲奇华夫饼干</td><td>C0101 零食</td><td class="num">C0103 饼干糕点 ✓</td></tr>
+<tr><td>烟灰缸</td><td>C0409</td><td class="num">C0700 烟具配件 ✓</td></tr>
+<tr><td>德润抽纸 / 20cm调味缸</td><td>错分</td><td class="num">C0402 纸品 / C0407 厨具 ✓</td></tr>
+</table>
+<div class="infobox"><b>建议</b>：用户可打开抽样 JSON 做人工复核；若发现某条改错，凭 barcode 可从快照精确还原该条（快照含全部 432 万条执行前状态）。</div>
+</div>
+
+<h2>四、剩余问题与下一步</h2>
+<div class="card">
+<ul>
+<li><b>错分率 4.01% 未达 3% 目标</b>：剩余 14,965 条疑似错分集中在"词典弱信号"商品（名称中强词缺失/冲突弃权）。规则已收敛，进一步下降需 AI 逐条判断（盲测准确率 94%），待送模合规后批处理。</li>
+<li><b>剩余未分类 427,612（9.89%）</b>：97% 名称有语义但为歧义词（牛肉/奶粉/阿胶）、纯品牌名或长尾组合词。同样需 AI 逐条判断收敛，或业务方提供品类口径细则后人工批量确认。</li>
+<li><b>C 级待确认队列</b>：统计词纯度 0.85~0.93 的边界判断未自动改，按词聚合后待品类经理批量确认。</li>
+<li><b>标签规范</b>：本次全部改动 category_source 分别为 <code>SEMANTIC_FIX</code>（24.1万）与 <code>AI_FILLBACK</code>（规则+专家回填），trace 内 rule 记录具体规则（SEMANTIC_FIX / DICT_FILLBACK_R2 / EXPERT_FILLBACK / EXPERT_FILLBACK_R2），全程可审计。</li>
+</ul>
+</div>
+
+<h2>五、回滚说明</h2>
+<div class="card">
+<ul>
+<li>完整回滚：执行 <code>catfix_step2_rollback.py</code> 的模式——从快照恢复全部 432 万条 category 五字段（Step1 的新分类节点保留不影响）。</li>
+<li>精确单条回滚：快照库按 barcode 查询原值，直接 UPDATE 该条。</li>
+<li>本次已实际执行过一次全量回滚（Step2 v1 熔断），机制验证有效。</li>
+<li><b>已知损失</b>：trace 的 CATEGORY 节点在 SEMANTIC_FIX 商品上记录了 new/old（old 即执行前值），但回滚式恢复会把 trace 节点简化为 {v, rule=RESTORE_CATFIX}，丢失原始 src 细节——好在 old 值完整保留在快照库，任何时刻可还原。</li>
+</ul>
+</div>
+
+<div class="goodbox">
+<b>总结</b>：本轮执行把分类准确性优化方案完整落地——覆盖率 <b>85.01% → 90.11%</b>，保守错分率 <b>14.6% → 4.01%</b>，两大桶串类削减 92% 以上，27.8 万商品进入语义正确的新分类。过程中熔断机制真实触发并成功回滚一次（成分词误纠），验证了"AI 判断 + 分层置信 + 抽检熔断 + 全程可回滚"框架的可靠性。剩余 10% 未分类与 4% 弱信号错分已明确收敛路径（AI 逐条判断待合规、边界词待业务确认），分类这块"数据分析与治理的基石"已完成从"忠实继承源数据"到"语义校验后可信"的升级。
+</div>
+
+</div></body>
+</html>

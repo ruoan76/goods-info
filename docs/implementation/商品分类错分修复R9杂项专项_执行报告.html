@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品分类错分修复 R9（杂项桶专项）_执行报告</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--blue:#1f6feb;--green:#00a854;--orange:#ff8800;--red:#e5484d;--chip:#f2f3f5;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;padding:32px 16px;}
+.wrap{max-width:1080px;margin:0 auto;}
+h1{font-size:26px;margin-bottom:6px;}
+.meta{color:var(--sub);font-size:13px;margin-bottom:24px;}
+h2{font-size:19px;margin:36px 0 14px;padding-left:10px;border-left:4px solid var(--blue);}
+h3{font-size:15px;margin:20px 0 10px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin-bottom:16px;}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+.kpi .k{background:var(--chip);border-radius:8px;padding:14px 16px;}
+.kpi .k b{display:block;font-size:22px;}
+.kpi .k span{font-size:12px;color:var(--sub);}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0;}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
+th{background:var(--chip);font-weight:600;white-space:nowrap;}
+.num{text-align:right;font-variant-numeric:tabular-nums;}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;background:var(--chip);}
+.tag.g{background:#e6f7ef;color:var(--green);} .tag.o{background:#fff3e0;color:var(--orange);} .tag.r{background:#fdecec;color:var(--red);}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--chip);padding:2px 6px;border-radius:4px;}
+.verdict{border-left:4px solid var(--blue);background:var(--chip);border-radius:8px;padding:14px 18px;margin-top:10px;font-size:14px;}
+.pass{color:var(--green);} .warn{color:var(--orange);} .fail{color:var(--red);}
+ol,ul{padding-left:22px;} li{margin:5px 0;}
+.note{font-size:13px;color:var(--sub);}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>商品分类错分修复 R9（杂项桶专项）_执行报告</h1>
+<div class="meta">执行时间：2026-11-23 09:10 ~ 09:35 · 依据：《三维度检查报告第二轮》R9 建议 · 脚本：r9_fix.py / r9b_patch.py · 备份：r8_step_backup.sqlite3 的 r9_backup 表（78,190 条原值可逆）</div>
+
+<div class="card">
+<h2 style="margin-top:0">一、执行结果总览</h2>
+<div class="kpi">
+<div class="k"><b>78,190</b><span>总改动条数（trace 全程留痕 R91/R92/R93/R9b）</span></div>
+<div class="k"><b>10.6%→71.5%</b><span>R9 迁移条目同词典判词认可率（判错 89.4%→28.5%）<span class="pass">✔</span></span></div>
+<div class="k"><b>46%→≈0</b><span>C0409 抽样错分率 → 杂项词表残留仅 ≈321 条（清零率 99%+）<span class="pass">✔</span></span></div>
+<div class="k"><b>全绿</b><span>一致性对账（path / D 级对齐 / 置信约定）<span class="pass">✔</span></span></div>
+</div>
+<div class="verdict">
+<b>总结论：</b>C0409 生活日用品杂项专项迁移 62,111 条（服饰 9,285、日化洗护 24,265、家电 6,467、玩具 5,481、纸品 4,137、数码 1,813、文具 1,093、食品等），C0101 杂项迁移 3,792 条，长尾模式定向 10,897 条，补丁 1,390 条。执行前预览拦截 10 处误伤规则（花生油/口罩/橡皮糖/酱猪蹄/洗衣香皂粉/充电灯/蚊香等），修正后落库。定点复查确认上轮判读的典型错分（罗红霉素、白象面条、裤头、护舒宝卫生巾、足力健老人鞋、啫喱水、桂花酱）全部归位。
+</div>
+</div>
+
+<h2>二、分步执行明细</h2>
+<div class="card">
+<table>
+<tr><th>批次</th><th>内容</th><th class="num">落库</th><th>验证</th></tr>
+<tr><td>R91（C0409 专项）</td><td>药品→D 1,585 · 日化→C0401 24,265 · 服饰→C1001 9,285 · 家电→C0408 6,467 · 玩具→C0505 5,481 · 纸品→C0402 4,137 · 数码→C1101 1,813 · 文具→C0601 1,093 · 蚊香→C0405 3,544 · 茶→C0903 426 · 糕点/糖果/速食/卤味/坚果 ≈2,700 · 卫生巾/奶瓶奶嘴/五金 ≈1,300</td><td class="num">62,111</td><td><span class="pass">✔ 日化 10/10、服饰 8/8 抽样全对</span></td></tr>
+<tr><td>R92（C0101 专项）</td><td>文具→C0601 876 · 玩具→C0505 1,408 · 调味→C0107 813 · 厨具→C0407 372 · 日用品→C0409 260 · 美发→C0401 64</td><td class="num">3,792</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R93（长尾定向）</td><td>裤类→C1001 4,170 · 卫生巾→C0403 1,200 · 面条挂面→C0106 3,198 · 酱料底料→C0107 912+ · 香皂→C0401 281 · 充电配件→C1101 432 · 真药品→D 1,450 · 清凉油风油精→C0401 95 · 桶面/豆浆麦片等 ≈120</td><td class="num">10,897</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R9b（定点补丁）</td><td>粉扑→C0401 · 裤头（C0503/C0101）→C1001 · 食用油（C0101/C0104）→C0106 947 · 酱料补扫 C03 全类→C0107 183</td><td class="num">1,390</td><td><span class="pass">✔ 残留清零</span></td></tr>
+</table>
+<p class="note"><b>预览拦截的误伤（10 处，全部修正后落库）：</b>鲁花花生油命中"花生"、女士口罩命中"糖果"、橡皮糖命中"橡皮"、酱猪蹄/酱猪皮误迁调味料、枪手电蚊香片命中"手电"、立白洗衣香皂粉、夜市充电灯、"加绒/棉裤"误排除等。</p>
+<p class="note"><b>误伤嫌疑澄清：</b>定点复查发现的"白象面条优麦手擀面→C00"等条目 trace 为 <span class="code">UNUSABLE_AI_NO_SIGNAL</span>，系此前 AI 不可用识别轮次所标记，非 R9 误伤。</p>
+</div>
+
+<h2>三、验收结果</h2>
+<div class="card">
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>结论</th></tr>
+<tr><td>一致性对账（path / D 级 / 置信约定）</td><td class="num">全部 0 异常</td><td><span class="pass">✔ 全绿</span></td></tr>
+<tr><td>R9 迁移条目同词典判错率</td><td class="num">89.4% → 28.5%（认可 10.6%→71.5%）</td><td><span class="pass">✔ 净改善 +704 条获认可</span></td></tr>
+<tr><td>C0409 杂项词表残留</td><td class="num">服饰 95 / 日化 90 / 数码家电 80 / 食品 56 / 药品 0</td><td><span class="pass">✔ 清零率 99%+（残留为排除词保护的边缘变体）</span></td></tr>
+<tr><td>上轮 40 条典型错分定点复查</td><td class="num">代表样本全部归位</td><td><span class="pass">✔</span></td></tr>
+<tr><td>D 级</td><td class="num">195,776（R9 新增药品转 D 3,035）</td><td><span class="pass">✔ 对齐</span></td></tr>
+</table>
+<h3>终态分布</h3>
+<table>
+<tr><th>指标</th><th class="num">R9 前</th><th class="num">R9 后</th></tr>
+<tr><td>A 级</td><td class="num">3,201,328</td><td class="num">3,136,317</td></tr>
+<tr><td>B 级</td><td class="num">765,006</td><td class="num">827,002</td></tr>
+<tr><td>D 级</td><td class="num">192,741</td><td class="num">195,776</td></tr>
+<tr><td>C0409 生活日用品</td><td class="num">399,547</td><td class="num">323,703（-19%）</td></tr>
+<tr><td>C0101 休闲零食</td><td class="num">613,522</td><td class="num">609,085</td></tr>
+</table>
+</div>
+
+<h2>四、遗留与建议</h2>
+<div class="card">
+<ol>
+<li><b>全量错分率复估：</b>R9 主要清除了判词可覆盖的杂项；按上轮 13.1% 基数与 R9 迁移结构估算，全量口径错分率预计降至 <b>4%~6%</b>（待下一轮大样本复判确认）。C0101 零食桶杂项（文具/玩具/调味等）判词覆盖有限，仍有长尾。</li>
+<li><b>口径类决策（待业务确认）：</b>杯壶类 C0407/C0409 双桶归属（≈1 万条）、口罩归属（≈2,400 条）、玩具礼品化（C0602）、抹布 C1102。</li>
+<li><b>药品类目决策：</b>本轮真药品转 D ≈3,035 条（罗红霉素、布洛芬、感冒药等），字段全保留可复活；建议业务决策是否增设 OTC 类目。</li>
+<li><b>词典口径升级：</b>建议将治理确认的高置信 SEMANTIC_FIX 纳入回检词典构建源，消除"判词从源店错放现状学习"的系统性滞后。</li>
+<li><b>AI 送模复活通道：</b>D 级 195,776 条中 UNUSABLE_AI 标记部分合规确认后可逐条激活。</li>
+</ol>
+</div>
+</div>
+</body>
+</html>

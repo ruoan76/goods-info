@@ -111,6 +111,8 @@ export const goodsApi = {
   },
   export: (params) =>
     request("GET", "/goods/export", { params, download: true }),
+  exportTask: (filters) => post("/goods/export/task", filters),
+  exportTasks: (limit = 20) => get("/goods/export/tasks", { limit }),
 };
 
 export const categoryApi = {
@@ -131,6 +133,23 @@ export const barcodeApi = {
     post("/barcodes/alias", { alias_barcode, master_barcode, alias_type }),
   reassign: (old_barcode, new_barcode, reason) =>
     post("/barcodes/reassign", { old_barcode, new_barcode, reason }),
+};
+
+export const dqApi = {
+  summary: () => get("/dq/summary"),
+  checks: () => get("/dq/checks"),
+  run: (checkId) => post("/dq/checks/" + encodeURIComponent(checkId) + "/run"),
+  items: (checkId, page, pageSize) =>
+    get("/dq/checks/" + encodeURIComponent(checkId) + "/items", { page, page_size: pageSize }),
+  runs: (limit = 30) => get("/dq/runs", { limit }),
+  void: (checkId, reason) =>
+    post("/dq/checks/" + encodeURIComponent(checkId) + "/void", { reason: reason || null }),
+  repair: (checkId, reason) =>
+    post("/dq/checks/" + encodeURIComponent(checkId) + "/repair", { reason: reason || null }),
+  closeQuarantine: (resolution) =>
+    post("/dq/checks/quarantine_conflict/close", { resolution: resolution || null }),
+  export: (checkId) =>
+    request("GET", "/dq/checks/" + encodeURIComponent(checkId) + "/export", { download: true }),
 };
 
 export const adminApi = {

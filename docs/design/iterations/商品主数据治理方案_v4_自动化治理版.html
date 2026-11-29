@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据治理方案 v4 · 自动化治理版</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#1e1b4b,#4f46e5);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:22px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#eef2ff;color:var(--violet);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:0 0 20px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:9px;background:var(--soft);border-radius:6px;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;border-radius:6px}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:112px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 6px;font-size:16px}
+.tier{border-left:3px solid var(--violet);padding:12px 16px;background:#fafaff;border-radius:0 10px 10px 0;margin-bottom:12px}
+.tier .tt{font-size:14px;font-weight:600}
+.tier .td{font-size:12px;color:var(--mut);margin-top:3px}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>商品主数据治理方案 v4 · 自动化治理版</h1>
+  <p>以规则引擎 + 人工智能完成全量整理，人工只做抽检与规则优化，不参与逐条核实</p>
+  <div class="meta"><span>v4.0（替代 v3 的人工复核/裁决环节）</span><span>2026-11-22</span><span>基于 204.9 万同码商品自动分型实测</span></div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--violet)">77.7%</div><div class="l">纯规则可自动判定的冲突（159.3 万）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">22.3%</div><div class="l">需 AI 模型深度判定（45.6 万）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--red)">2,281 人天</div><div class="l">若全靠人工核对的估算成本</div></div>
+  <div class="kpi"><div class="n" style="color:var(--teal)">0</div><div class="l">人工逐条核实工作量（目标）</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>评审：v3 仍保留了不可行的人工环节</h2>
+<p class="desc">v3 虽然把无效条码排除了，但冲突消解仍写着"人工裁决""人工复核""问题池人工处理"，按当前数据量完全无法执行。</p>
+<table>
+<tr><th style="width:26%">v3 残留人工环节</th><th style="width:24%">规模</th><th>为什么不可行</th><th>v4 替代方案</th></tr>
+<tr><td>名称相似度 0.4–0.7 人工复核</td><td>13.2 万条</td><td>按每人每天 200 条算需 660 人天，且人工判断标准不统一</td><td>AI 语义模型 + 多特征自动判定</td></tr>
+<tr><td>同码异物人工裁决</td><td>31.9 万条（名称无关）</td><td>按 200 条/天算需 1,594 人天，且人工无法逐一查询外部商品库</td><td>AI 商品实体识别 + 条码归属评分</td></tr>
+<tr><td>分类平票人工队列</td><td>数万条量级</td><td>人工反复点击成本高、易疲劳出错</td><td>分类预测模型 + 上下文投票</td></tr>
+<tr><td>C/D 级问题池人工处理</td><td>随治理持续产生</td><td>长期占用人力，且处理速度跟不上新增速度</td><td>自动修复 + AI 建议 + 抽检</td></tr>
+</table>
+<div class="note red"><strong>实测结论</strong>：如果按每人每天处理 200 条估算，仅 45.6 万条需判断的冲突就要 <strong>2,281 人天</strong>（约 9 人年）。即使按 1,000 条/天也要 456 人天。这个量级决定了<strong>人工逐条核实不是"慢"，而是根本不成立</strong>。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>自动化可行性实测：77.7% 纯规则即可判定</h2>
+<p class="desc">对 204.9 万同码商品对执行名称归一化 + 字符二元组相似度 + 价格/分类交叉规则的自动分型结果。</p>
+<table>
+<tr><th>自动判定结果</th><th class="num">数量</th><th class="num">占比</th><th>判定依据</th></tr>
+<tr><td><span class="tag t-teal">AUTO_MERGE · 自动融合</span></td><td class="num good">1,592,501</td><td class="num good">77.73%</td><td>名称完全相同（148.5 万）或归一化后包含关系/相似度≥0.7（10.7 万）</td></tr>
+<tr><td><span class="tag t-amber">AI_REVIEW · 需 AI 深度判定</span></td><td class="num">456,138</td><td class="num">22.27%</td><td>名称无关 31.9 万、中度相似 13.2 万、价格冲突且名称无关 5,750</td></tr>
+</table>
+<h3>名称相似度分布（全部 204.9 万对）</h3>
+<table>
+<tr><th>相似度区间</th><th class="num">数量</th><th class="num">占比</th><th>自动处理策略</th></tr>
+<tr><td>0.8 – 1.0</td><td class="num">1,495,668</td><td class="num">73.01%</td><td><span class="tag t-teal">规则自动融合</span></td></tr>
+<tr><td>0.6 – 0.8</td><td class="num">30,816</td><td class="num">1.50%</td><td><span class="tag t-teal">规则自动融合</span></td></tr>
+<tr><td>0.4 – 0.6</td><td class="num">75,993</td><td class="num">3.71%</td><td><span class="tag t-violet">AI 判定</span></td></tr>
+<tr><td>0.2 – 0.4</td><td class="num">131,291</td><td class="num">6.41%</td><td><span class="tag t-violet">AI 判定</span></td></tr>
+<tr><td>0.0 – 0.2</td><td class="num">314,871</td><td class="num">15.37%</td><td><span class="tag t-violet">AI 判定（重点：判断是简称还是条码冒用）</span></td></tr>
+</table>
+<div class="note teal"><strong>解读</strong>：相似度 0 不等于"不同商品"——样例里 <code>6933659570034</code> 一边叫"文具"、一边叫"红笔芯"，<code>6921668905022</code> 一边是"怡养堂水"、一边是"怡养堂鱼子酱保湿柔肤水"，这些是同一商品的不同叫法，规则无法判断，但 AI 结合分类和规格可以。而 <code>6971904050054</code> 的"5005 / 猫咪旋律儿童内衣"则更可能是条码录错——这正是需要 AI 而非人工的灰色地带。</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>v4 自动化架构：五层漏斗，人工只在最末端抽检</h2>
+<p class="desc">核心思想：能规则的不用 AI，能 AI 的不用人。人工从"逐条核实者"变成"规则训练师与抽检者"。</p>
+
+<div class="tier"><div class="tt">第 1 层 · 硬规则闸门（确定性，零成本）</div><div class="td">条码 EAN 校验、000 前缀排除、非数字排除、长度校验。不合格直接丢弃，无任何人工介入。覆盖全部 659 万行。</div></div>
+<div class="tier"><div class="tt">第 2 层 · 精确匹配规则（确定性，覆盖 77.7%）</div><div class="td">名称完全相同、归一化后包含关系、相似度 ≥0.7 且价格合理 → 自动融合生成黄金记录。1,592,501 条直接通过。</div></div>
+<div class="tier"><div class="tt">第 3 层 · 轻量 ML 模型（覆盖大部分灰色区间）</div><div class="td">商品名称实体识别 + 分类预测 + 品牌/规格/型号抽取，输出"同物概率"。结合条码归属评分、价格离散度、来源门店一致性做多特征决策。</div></div>
+<div class="tier"><div class="tt">第 4 层 · 大模型深度判定（处理剩余疑难）</div><div class="td">对低相似度但可能同物的案例，把两侧名称、分类、规格、价格、来源一起交给大模型做语义裁决，输出判定 + 置信度 + 理由。批量调用，成本可控。</div></div>
+<div class="tier"><div class="tt">第 5 层 · 抽检与规则迭代（人工的唯一位置）</div><div class="td">人工不逐条处理，而是：①对自动判定结果按置信度分层抽样复核（如 0.1%–1%）；②审核 AI 低置信度案例；③根据错误反馈优化规则和训练数据。</div></div>
+</section>
+
+<section>
+<h2><span class="no">4</span>AI 判定的工程实现</h2>
+<h3>4.1 多特征决策输入</h3>
+<table>
+<tr><th style="width:22%">特征</th><th>来源</th><th>作用</th></tr>
+<tr><td>名称语义向量相似度</td><td>中文商品名嵌入模型</td><td>判断"怡养堂水"与"怡养堂鱼子酱保湿柔肤水"是否同物</td></tr>
+<tr><td>品牌 / 规格 / 型号抽取</td><td>NER 实体识别模型</td><td>抽出"240ml""52度""10支"等，结构化比对</td></tr>
+<tr><td>分类一致性</td><td>分类预测模型 + 现有 SORT_ID</td><td>两侧同属"文具"则同物概率提升</td></tr>
+<tr><td>单位兼容性</td><td>单位字典 + 换算规则</td><td>"个"与"包"需判断是否为包装层级差异</td></tr>
+<tr><td>价格比与离散度</td><td>数值规则</td><td>价格相差 50 倍且名称无关 → 条码冒用高概率</td></tr>
+<tr><td>来源门店数</td><td>来源系统字段</td><td>多个独立门店用同一名称 → 该名称可信度更高</td></tr>
+</table>
+
+<h3>4.2 自动化决策阈值</h3>
+<table>
+<tr><th style="width:24%">AI 输出置信度</th><th>自动动作</th><th>人工介入</th></tr>
+<tr><td><span class="tag t-teal">≥ 0.90</span></td><td>直接采纳判定（融合 / 隔离 / 别名）</td><td>无，仅进入 0.1% 抽检池</td></tr>
+<tr><td><span class="tag t-blue">0.70 – 0.90</span></td><td>采纳判定并标记"AI 判定"</td><td>进入 1% 抽检池</td></tr>
+<tr><td><span class="tag t-amber">0.50 – 0.70</span></td><td>暂降级为 C 级，不自动下发</td><td>进入 10% 抽检池，反馈优化模型</td></tr>
+<tr><td><span class="tag t-red">&lt; 0.50</span></td><td>隔离为 D 级，禁止使用</td><td>仅此类才逐条查看（预计占比 &lt;1%）</td></tr>
+</table>
+<div class="note"><strong>关键设计</strong>：不是"AI 判不了就交给人"，而是"<strong>AI 判不了就降级隔离</strong>"。D 级商品不进入下游、不参与经营主流程，人工何时看、看多少由业务节奏决定，不再成为系统吞吐的瓶颈。</div>
+
+<h3>4.3 批量处理与成本</h3>
+<ul>
+<li><strong>离线批处理</strong>：45.6 万条 AI 判定任务按批次调度，可夜间执行，不阻塞主流程。</li>
+<li><strong>分层调用</strong>：先用轻量模型过滤，只有真正疑难的（约 5–10 万条）才调用大模型，控制 token 成本。</li>
+<li><strong>结果缓存</strong>：相同名称组合的判定结果复用，避免重复计算。</li>
+<li><strong>可解释性</strong>：每次 AI 判定保留输入特征、输出置信度和判定理由，便于抽检与审计。</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">5</span>全流程自动化闭环</h2>
+<div class="flow">
+<div class="step"><div class="sn">01</div><div class="st">自动准入</div><div class="sd">条码规则校验，无效直接排除</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">02</div><div class="st">自动分组</div><div class="sd">按条码归并，生成候选对</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">03</div><div class="st">自动分型</div><div class="sd">规则 77.7% + AI 22.3%</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">04</div><div class="st">自动融合</div><div class="sd">字段级投票/中位数/置信度</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">05</div><div class="st">自动评分</div><div class="sd">六维质量分，A/B/C/D 分级</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">06</div><div class="st">自动分发</div><div class="sd">仅 A/B 级下发，C/D 隔离</div></div>
+</div>
+<div class="flow" style="margin-top:18px">
+<div class="step" style="background:#f5f3ff;border-color:var(--violet)"><div class="sn">反馈环</div><div class="st">抽检 → 规则迭代 → 模型再训练</div><div class="sd">人工只在这里：抽样复核、标注错误、优化阈值。不逐条处理业务数据。</div></div>
+</div>
+<div class="note teal"><strong>系统吞吐目标</strong>：全量 446 万有效商品的治理在数小时内完成，新增/变更数据准实时处理（分钟级）。人工工作量从"数千人天"降到"每周数小时的抽检与规则调优"。</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>自动化带来的方案调整</h2>
+<table>
+<tr><th style="width:26%">调整项</th><th>v3 设计</th><th>v4 设计</th></tr>
+<tr><td>人工角色</td><td>数据 Owner / Steward 逐条处理问题池</td><td>规则训练师：抽检、标注、调阈值，不逐条核实</td></tr>
+<tr><td>低置信度处理</td><td>进入人工复核队列等待处理</td><td>自动降级隔离，不阻塞流程，人工按节奏抽检</td></tr>
+<tr><td>分类平票</td><td>人工裁决</td><td>分类预测模型 + 上下文投票自动决定</td></tr>
+<tr><td>质量规则</td><td>静态规则表</td><td>规则 + ML 模型混合，规则可由反馈自动调优</td></tr>
+<tr><td>上线门槛</td><td>需要先清空人工问题池</td><td>A/B 级自动下发，C/D 级隔离不影响上线</td></tr>
+<tr><td>新增商品</td><td>人工查重后建档</td><td>系统实时自动查重 + 准入校验，全程无人工</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">7</span>自动化效果的度量指标</h2>
+<table>
+<tr><th>指标</th><th>目标</th><th>说明</th></tr>
+<tr><td>自动判定覆盖率</td><td class="good">≥ 95%</td><td>规则 + AI 自动决策的比例，人工抽检不计入</td></tr>
+<tr><td>自动判定准确率</td><td class="good">≥ 99%</td><td>通过抽检回测验证，低于阈值触发模型重训</td></tr>
+<tr><td>人工抽检比例</td><td class="good">≤ 1%</td><td>高置信度区间 0.1%，低置信度区间提高抽样</td></tr>
+<tr><td>D 级隔离占比</td><td class="good">&lt; 1%</td><td>真正无法自动判定的比例，应收敛到极低</td></tr>
+<tr><td>单批处理耗时</td><td class="good">≤ 4 小时</td><td>446 万商品全量治理的运行时间</td></tr>
+<tr><td>新增数据处理延迟</td><td class="good">≤ 5 分钟</td><td>准实时准入与查重</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">8</span>待确认事项</h2>
+<ul>
+<li><strong>AI 判定的可接受阈值</strong>：置信度 ≥0.9 自动采纳是否足够保守？业务方需要定义"可容忍的错误率"。</li>
+<li><strong>D 级商品的处理策略</strong>：隔离后是否需要给门店反馈？反馈机制本身也要自动化（如自动生成异常清单推送）。</li>
+<li><strong>模型选型与部署</strong>：中文商品名嵌入模型可用开源方案微调，还是需要采购商业服务？这影响成本与数据出境合规。</li>
+<li><strong>抽检的执行方</strong>：建议由业务方指定 1–2 人，每周固定时段抽检，形成规则优化的闭环输入。</li>
+</ul>
+</section>
+
+<footer>本版基于 204.9 万同码商品自动分型实测 · 与 v1/v2/v3 配套阅读，本版覆盖人工处理相关设计</footer>
+
+</div>
+</body>
+</html>

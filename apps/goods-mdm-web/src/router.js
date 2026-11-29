@@ -61,6 +61,12 @@ export const router = createRouter({
       meta: { title: "基础字典", admin: true },
     },
     {
+      path: "/dqcheck",
+      name: "dqcheck",
+      component: () => import("./views/DqCheck.js"),
+      meta: { title: "质量检查" },
+    },
+    {
       path: "/governance",
       name: "govern",
       component: () => import("./views/Governance.js"),

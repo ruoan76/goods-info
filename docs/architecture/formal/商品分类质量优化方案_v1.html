@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商品分类质量优化方案 v1</title>
+<style>
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:960px;margin:24px auto;padding:0 16px;color:#222;line-height:1.7}
+h1{border-bottom:3px solid #2c5f8a;padding-bottom:8px;color:#1a3a52}
+h2{color:#2c5f8a;border-left:5px solid #2c5f8a;padding-left:10px;margin-top:32px}
+h3{color:#444;margin-top:22px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid #ccd;padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#eef3f7;color:#1a3a52}
+code,pre{background:#f5f7f9;font-family:Menlo,Consolas,monospace;font-size:13px}
+pre{padding:10px;border-radius:6px;overflow-x:auto}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;color:#fff;margin-right:6px}
+.t-p0{background:#c0392b}.t-p1{background:#e67e22}.t-p2{background:#27ae60}
+.warn{background:#fff6e5;border-left:4px solid #e67e22;padding:8px 12px;margin:10px 0}
+.ok{background:#eafaf1;border-left:4px solid #27ae60;padding:8px 12px;margin:10px 0}
+.meta{color:#777;font-size:13px}
+.num{font-weight:700;color:#c0392b}
+</style>
+</head>
+<body>
+
+<h1>商品分类质量优化方案 v1（2026-11-23）</h1>
+<p class="meta">适用对象：goods_mdm @ PG（4,325,381 行主档 / 171 节点分类树）｜证据来源：全量 SQL 实测 + r12_evidence.json（14161 行疑似错分）｜衔接文档：《商品分类体系扩充方案》《商品分类错分修复方案_R8》《商品主数据治理_表结构.sql》</p>
+
+<h2>0. 问题清单与量化证据</h2>
+<table>
+<tr><th>#</th><th>问题</th><th>实测证据</th><th>级别</th></tr>
+<tr><td>P1</td><td>ISBN 图书商品无家可归</td><td>条码 978/979 前缀共 <span class="num">78,219</span> 件；58,612 件(74.9%)挤在 C0601 学生文具，9,259 件在 C0602 文化礼品，5,023 件落 C00</td><td><span class="tag t-p0">P0</span></td></tr>
+<tr><td>P2</td><td>C06 文具礼品二级边界失效</td><td>R12 域内流向 C0603→C0601 n=406、C0602→C0601 n=262；C0601 自身 415,393 件为第二大胖桶</td><td><span class="tag t-p0">P0</span></td></tr>
+<tr><td>P3</td><td>分类树残留垃圾节点</td><td>12 个空叶中 9 个（C0001–C0009）挂在 C00 下、名称为 8 位数字编码（未映射源码残留）；另有 C0801"认购权"废弃候选</td><td><span class="tag t-p1">P1</span></td></tr>
+<tr><td>P4</td><td>头部胖桶过粗</td><td>C0101 休闲零食 575,732 件(13.3%)；C0409 生活日用品 310,830 件（兜底型大类）；Top5 叶子占 42.2%</td><td><span class="tag t-p1">P1</span></td></tr>
+<tr><td>P5</td><td>R12 疑似错分未裁定</td><td>14,161 行待裁；一级聚合：域内流动 47%（6,599），跨域高对 C01→C09 n=815、C01→C04 n=708、C01→C02 n=536</td><td><span class="tag t-p1">P1</span></td></tr>
+<tr><td>P6</td><td>置信度字段语义失真</td><td>MAPPING 全量 confidence=1.0（309 万行常量），全库 avg≈0.96 无区分度</td><td><span class="tag t-p2">P2</span></td></tr>
+</table>
+
+<h2>1. 优化目标与验收指标</h2>
+<table>
+<tr><th>指标</th><th>现状</th><th>目标</th><th>验收 SQL 口径</th></tr>
+<tr><td>已分类率</td><td>95.44%</td><td>≥98%（图书迁出后）</td><td><code>100.0*count(*) FILTER(WHERE category_id&lt;&gt;'C00')/count(*)</code> FROM mdm_goods</td></tr>
+<tr><td>空叶数</td><td>12</td><td>≤3（C07 品牌预留位除外）</td><td>NOT EXISTS 反连接计数</td></tr>
+<tr><td>最大单叶占比</td><td>13.3%（C0101）</td><td>≤8%</td><td>按 category_id GROUP 计数排序取 max/total</td></tr>
+<tr><td>Top5 叶子占比</td><td>42.2%</td><td>≤36%</td><td>同上取前五</td></tr>
+<tr><td>R12 待裁行</td><td>14,161</td><td>0（含 RESOLVED/DISCARDED 终态）</td><td>dq_quarantine 及 r12_result.json 终态计数</td></tr>
+<tr><td>孤儿/一致性</td><td>0 孤儿</td><td>维持 0</td><td>LEFT JOIN 反连接计数</td></tr>
+</table>
+
+<h2>2. 实施前置（S0）——不先做，后面全部不可回滚</h2>
+<div class="warn"><b>铁律：任何分类改写前，变更留痕机制必须就位。当前 mdm_goods 全表 version=1、无历史表，350 万行重分类未留原值，本轮禁止重蹈。</b></div>
+<ol>
+<li><b>建 mdm_goods_history 拉链表</b>（只存变更，预估本轮增量 &lt;10 万行）——<b>定位为审计副产品而非安全网</b>：写入成本≈一次索引插入，目的在于"谁在何时依据什么改了什么"可查，防错不依赖它（防错见第 10 节）：
+<pre>CREATE TABLE mdm_goods_history (
+  hist_id    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  barcode    text NOT NULL,
+  field_name text NOT NULL,          -- 'category_id'
+  old_value  text, new_value text,
+  rule_code  text,                   -- 'S1-ISBN'/'S5-R12'/'S4-SPLIT' 等
+  batch_id   text NOT NULL REFERENCES sys_gov_batch(batch_id),
+  changed_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX ON mdm_goods_history(barcode);</pre></li>
+<li><b>登记新批次</b>：batch_id=<code>GOV-20261123-CAT</code>，batch_type 新增枚举 <code>PARTIAL</code>（现有仅 FULL，SELECT/INSERT 前先扩 CHECK 兼容）。</li>
+<li><b>裁决回写脚本统一封装</b>：<code>write_with_history(barcode, new_cat, rule)</code>——插 history → UPDATE 主档 → 同步 category_path/decision_trace（trace 内 CATEGORY.v 必须等于落库值，规则语义写入 rule 字段，修复前评审发现的 UNUSABLE 语义脱节）。</li>
+</ol>
+
+<h2>3. 专项 S1：新增图书类目（确定性规则迁移）</h2>
+<p><b>定义</b>：条码符合 ISBN-13 标准前缀（978/979 开头 13 位）的商品判定为图书出版物，迁移至新增类目 C13（一级）+ C1301（二级叶子"图书/出版物"）。</p>
+<ul>
+<li>判定规则确定性等级：<b>规则级（非语义级）</b>，confidence=1.0，category_source 建议新增枚举 <code>RULE_ISBN</code>（或复用 MAPPING 语义并在 rule_code 注明）。</li>
+<li>迁移范围：<b>78,210 件（严格 13 位正则口径）</b>。其中 C0601 内 58,612 件直接迁出，C00 内 5,022 件同步解困（占未分类 2.5%）。<b>评审修正</b>：此前 78,219 为 LIKE 口径，含 9 条 8 位老码（97968085 鱿鱼丝、97821113 江泉肉粒多等，实为食品厂商内码而非 ISBN），严格正则恰好将其排除——正则口径是对的，本方案全文统一按正则口径。</li>
+<li>迁移动作（S0 就位后执行）：
+<pre>INSERT INTO mdm_goods_history ...;  -- 写痕
+UPDATE mdm_goods SET category_id='C1301', category_path='/C13/C1301/',
+  category_source='RULE_ISBN', category_confidence=1.0,
+  governance_batch='GOV-20261123-CAT',
+  decision_trace = jsonb_set(decision_trace::jsonb,'{CATEGORY}',
+    to_jsonb(jsonb_build_object('v','C1301','old',category_id,'rule','S1-ISBN')))
+WHERE barcode ~ '^97[89][0-9]{10}$';</pre></li>
+<li>分类树新增：C13 图书音像（一级，level=1）；C1301 图书（叶子）。若后续细分教辅/童书/文学，按 S4 胖桶流程再拆，不在本轮。</li>
+<li><b>验收</b>：迁出后 C0601 预计降至 ~356,781；ISBN 行 0 残留于 C06；C00 减少 5,023。</li>
+</ul>
+
+<h2>4. 专项 S2：C06 文具礼品二级重划</h2>
+<p><b>证据</b>：C06 现存三叶 C0601(415,393)/C0602(58,113)/C0603(70,348)，来源均以 MAPPING 为主（C0601 内 84%），说明<b>源头映射即混</b>；R12 域内流向 668 组合全部塌向 C0601。</p>
+<ol>
+<li>S1 迁出 ISBN（预计带走 C06 内 69,179 件：58,612+9,259+1,308）后，C06 总量降至 ~428,155。</li>
+<li>重划建议（待 S2 判据词数据复核命名，先定骨架）：
+<table><tr><th>新叶</th><th>语义</th><th>吸收</th></tr>
+<tr><td>C0601 学生文具（保留，收窄定义）</td><td>K12 场景文具</td><td>判据词命中"笔/本/橡皮/文具盒/书包"等</td></tr>
+<tr><td>C0602 文化礼品（保留）</td><td>礼赠属性商品</td><td>判据词命中"礼/贺卡/相册/摆件"等</td></tr>
+<tr><td>C0603 办公用品（保留，边界重定）</td><td>办公室场景</td><td>判据词命中"办公/打印/文件夹/A4"等</td></tr></table></li>
+<li>执行方式：<b>不是逐行 R12 裁定，而是重跑分类归一步骤</b>（catfix 流水线重入，rule_version 升 r4），S1 已把最大干扰源（图书）摘除。</li>
+<li><b>验收</b>：重划后 C06 三叶量级均衡性（最大/最小 ≤ 5）；域内流向组合 n 下降 ≥60%。</li>
+</ol>
+
+<h2>5. 专项 S3：分类树清理（12 空叶 + 46 微叶定夺）</h2>
+<h3>5.1 必删（9 个）</h3>
+<p>C0001–C0009：挂在 C00 下、名称为 8 位数字编码（03000106/03000311/…），是<b>未映射源码的残留占位节点</b>，非业务分类。<b>评审修正（重要）</b>：实测 mdm_category_map 中有 <b>18 条 DIRECT 映射指向这 9 个节点</b>（goods_csv/merged_csv 各 9 条，row_count=0），不能直接删除。动作分两步：
+<pre>-- 第一步：18 条映射重定向（保留 source_code 审计线索）
+UPDATE mdm_category_map SET target_category_id='C00', map_type='UNMAPPED'
+WHERE target_category_id IN ('C0001','C0002','C0003','C0004','C0005',
+                             'C0006','C0007','C0008','C0009');
+-- 第二步：确认 0 行映射残留 + 0 商品挂靠后删节点
+DELETE FROM mdm_category WHERE category_id IN ('C0001',...,'C0009');</pre>
+断言：删前 `SELECT count(*) FROM mdm_category_map WHERE target_category_id IN (9节点)` = 0；`NOT EXISTS` 商品挂靠 = 0。</p>
+<h3>5.2 评估后处置（4 个）</h3>
+<ul>
+<li>C0801 认购权：语义与零售商品域无关，废弃候选，建议 status 置 INACTIVE 而非物理删除。</li>
+<li>C0792 潮牌 / C0798 唐若丝：雪茄品牌预留位，与 5.3 一致保留。</li>
+</ul>
+<h3>5.3 保留并注释（46 个微叶）</h3>
+<p>实测 C07 下 1–10 件商品的微叶<b>全部为雪茄品牌</b>（高希霸 Cohiba、千里达 Trinidad、富恩特 Fuente、帕特加 Partagas、蒙特利 Montecristo 等）。结论：<b>保留</b>——雪茄品类按品牌检索是零售真实需求（对标烟草零售终端检索习惯），粒度小是品类特性不是缺陷。但建议：</p>
+<ul><li>架构注记：品牌语义二级叶与品类语义二级叶并存，在 sys_field_dict / 分类规范文档中显式声明"品牌叶"概念，避免后续维护者误判为垃圾。</li>
+<li>规范修复：C07100/C07101/C07102 五位后缀与其余四位不一致（ID 编码规范冲突），登记待统一。</li></ul>
+
+<h2>6. 专项 S4：胖桶拆分（C0101 优先，C0409 次之）</h2>
+<p><b>证据</b>：C0101 休闲零食 575,732 件独占 13.3%，第二名 C0601 拆后降至 ~36 万，C0409 生活日用品 310,830 件名称本身即兜底语义。</p>
+<ol>
+<li><b>先分析后定案</b>：用 r12_evidence 强词词典（14,103 词）对 C0101 桶内 goods_name 做 top-N 词频聚类，产出候选子类清单（预计：膨化/烘焙短保/辣条卤味/坚果炒货已有 C0104 则排除/海苔干货等），命名走业务确认，不自动生成。</li>
+<li>拆分阈值：新叶目标量级 5–15 万/个，拆后 C0101 残留 ≤12 万。</li>
+<li>C0409 同法二期处理（其名称"生活日用品"即杂烩标志，建议拆"收纳整理/一次性用品/杂项日用"三向）。</li>
+<li>规则版本：rule_version 升 <code>r4-catv2</code>；判据词入库至 mdm_category_map（map_type=DIRECT，source_system='lexicon'）实现词典配置化。</li>
+<li><b>验收</b>：最大单叶占比 ≤8%；Top5 ≤36%。</li>
+</ol>
+
+<h2>7. 专项 S5：R12 错分裁定执行策略（14,161 行）</h2>
+<p>一级聚合证据：域内流动 6,599（47%）/ 跨域 7,562（53%），TOP 跨域对 C01→C09(815)/C01→C04(708)/C01→C02(536)/C06→C04(420)/C10→C04(396)。</p>
+<table>
+<tr><th>批次</th><th>范围</th><th>裁定方式</th><th>依据</th></tr>
+<tr><td>R12-A</td><td>域内流动（同一级类目下二级重划）6,599</td><td>判据词自动裁定，conf≥0.85 落定</td><td>同父域重划语义风险低。<b>conf 口径澄清（评审修正）</b>：指<b>裁定时词典命中计算的置信度</b>，不是存量 category_confidence 列——实测 AI_FILLBACK 存量置信度 0 行达到 0.85（均值 0.842），套错口径会把整批清零</td></tr>
+<tr><td>R12-B</td><td>跨域 TOP5 对（C01↔C09/C04/C02 等）约 2,600</td><td>每对抽样 20 行人工判 → 通过后批量</td><td>食品→饮料(815)多为"可食/冲调"词义歧义，需人定口径</td></tr>
+<tr><td>R12-C</td><td>剩余跨域长尾 ~5,000</td><td>词典命中自动 + 未命中挂 C00 待下轮</td><td>长尾成本低优先级让路</td></tr>
+<tr><td>R12-D</td><td>两笔特殊流：C0603→C0601(406)/C0602→C0601(262)</td><td><b>冻结，归入 S2 重划</b>，不按普通错分回写</td><td>分类树重构 vs 行级错分是两类操作</td></tr>
+</table>
+<p><b>回写统一走 S0 的 write_with_history</b>；裁定终态与隔离区 138,083 行（SLA 11-29 到期）共用 resolved_batch_id=<code>GOV-20261123-CAT</code> 打通台账。</p>
+
+<h2>8. 专项 S6（P2）：置信度字段语义修正</h2>
+<ul>
+<li>MAPPING 行 confidence 全量恒 1.0 属"确定性标记"而非置信度。方案：新增列 <code>category_is_deterministic</code>（MAPPING/RULE_ISBN=1，AI_FILLBACK/SEMANTIC_FIX=0）；confidence 仅非确定性来源填写。</li>
+<li>同步修正 v_category_quality 视图的 avg(category_confidence) 口径（加 FILTER 排除确定性行）。</li>
+</ul>
+
+<h2>9. 实施顺序与依赖</h2>
+<table>
+<tr><th>顺序</th><th>专项</th><th>依赖</th><th>停机窗口</th><th>预估影响行数</th></tr>
+<tr><td>1</td><td>S0 前置（history 表+批次+回写封装）</td><td>无</td><td>需要（DDL）</td><td>0（建表）</td></tr>
+<tr><td>2</td><td>S1 图书迁移</td><td>S0</td><td>不需要（事务内）</td><td>78,219</td></tr>
+<tr><td>3</td><td>S3 分类树清理（删 9+废弃 1）</td><td>S0（与 S1 同窗口）</td><td>同上</td><td>节点级 10</td></tr>
+<tr><td>4</td><td>S2 C06 重划（重跑归一）</td><td>S1（图书先摘除）</td><td>低峰</td><td>~428,155 读+域内 668 写</td></tr>
+<tr><td>5</td><td>S5 R12 三批裁定</td><td>S0/S2（R12-D 冻结至 S2 后）</td><td>不需要</td><td>≤13,599</td></tr>
+<tr><td>6</td><td>S4 胖桶拆分</td><td>S2 完成后重测分布再定</td><td>低峰</td><td>C0101 域内</td></tr>
+<tr><td>7</td><td>S6 置信度修正</td><td>无（可并行）</td><td>DDL 列级</td><td>全表元数据</td></tr>
+</table>
+<div class="ok"><b>与既有断点的衔接</b>：S5 即 R12 收尾本身；隔离区 138,083 行（SAME_CODE_DIFF_GOODS，全 OPEN，SLA 2026-11-29 到期）不在本方案范围但共享 S0 回写通道与批次台账，建议同窗口启动首批裁决。</div>
+
+<h2>10. 防错设计（先证明对，再写库）</h2>
+<div class="warn"><b>设计原则：本库规模（432 万行）下，语义级错误不会报错、不会崩溃、无任何告警，错 5 万行系统照常运转，发现窗口以周计。因此回滚不作为主策略，主策略是让错误在写库前就无路可走。</b></div>
+<h3>10.1 三道闸门（每个专项写库前必过）</h3>
+<ol>
+<li><b>闸门一：先算后写（Shadow Run）</b>。所有变更先在只读计算中产出完整目标态——不 UPDATE，只 SELECT 出"将要变成什么"。S1 的目标态是确定性规则（条码 978/979 前缀），可以精确到行数：预计迁移 78,219 件、C0601 减少 58,612、C00 减少 5,023。写库前先断言 shadow 统计与预期一致，不一致直接终止，库未被碰过。</li>
+<li><b>闸门二：不变式断言内建进事务</b>。每个专项的验收 SQL 不写在报告里，<b>写在事务里</b>——UPDATE 执行后、COMMIT 前自动运行断言组：
+<pre>-- S1 事务内断言（任一失败 → ROLLBACK，库保持原状）
+-- 铁律：所有断言期望值来自运行时 shadow 计算，禁止硬编码编写时快照
+--      （评审实证：两次查询间 C06 各桶计数漂移 79 行，n_live_tup 为估算值，
+--       精确对账只允许 count(*)）
+ASSERT 迁移行数 = shadow_count;                    -- 运行时计算，编写时不可知
+ASSERT C0601 计数减少 = shadow_c0601_delta;         -- 来源桶对账
+ASSERT C00 计数减少 = shadow_c00_delta;
+ASSERT 孤儿行数 = 0;                                -- 引用完整性
+ASSERT barcode ~ '^97[89][0-9]{10}$' 的行全部 category_id='C1301';  -- 规则完备性
+ASSERT 迁移前后全库总行数不变;                   -- 无增删泄漏</pre>
+行数级对账（不是比例级）是大规模数据防错的核心：错 1 行都能被看见。</li>
+<li><b>闸门三：金样抽查（Gold Sample）</b>。每个专项写库后（未提交前），随机抽 200 行做前后 diff 展示：条码、名称、旧类目、新类目、规则依据。S1 的样本人工看 10 分钟就能确认"978 开头的是不是书"——规则级迁移的抽样是<b>定性确认规则本身没写错</b>，不是逐行质检。</li>
+</ol>
+<h3>10.2 不确定性分级——只有确定性规则先动</h3>
+<table>
+<tr><th>确定性等级</th><th>操作</th><th>写库授权</th></tr>
+<tr><td>规则级（可机器完全验证）</td><td>S1 ISBN（条码前缀）、S3 删 9 个空节点（存在性反证）</td><td>断言通过即写</td></tr>
+<tr><td>半确定（词典命中）</td><td>S5-R12A 域内 6,599、S4 拆桶判据词</td><td>conf≥0.85 + 金样通过才写</td></tr>
+<tr><td>不确定（语义判断）</td><td>S5-R12B 跨域对、S2/S4 新叶命名</td><td><b>必须人工抽样定口径</b>，机器不落笔</td></tr>
+</table>
+<p>原则：让机器只做机器验证得了的事。ISBN 前缀机器验证得了 → 放行；"这个商品名该归零食还是饮料"机器验证不了 → 人先看 20 行。</p>
+<h3>10.3 测试库彩排（全流程演练）</h3>
+<p>正式写库前，把生产库恢复到临时库（<code>goods_mdm_rehearsal</code>，pg_restore 2.4GB 约几分钟），S1+S3+S5 在彩排库全流程跑一遍，断言组全绿后再上生产。config.py 已有 <code>GOV_TEST</code> 环境变量机制（测试模式不污染成果库），复用该通道。彩排库保留至本轮全部专项完成后销毁，中途发现任何异常可随时对照。</p>
+<h3>10.4 审计副产品（原"回滚"保留项）</h3>
+<ul>
+<li>mdm_goods_history 按 batch_id 可反向生成还原语句——不作为主策略，成本已付、能力顺手保留；执行前 pg_dump 一份基线至 /data/backups/（今日 10:49 备份为 DDL 前版本，不足以锚定本轮起点）。</li>
+<li>每专项完成后 24 小时内跑一次全库不变式巡检（覆盖率、孤儿、总量、分布基线对比），把"发现窗口以周计"压缩到"以天计"。</li>
+</ul>
+
+<p class="meta">方案版本 v1.2（评审修订：S3 两步删除、S1 正则口径 78,210、R12-A conf 口径澄清、断言禁止硬编码）｜编制依据：2026-11-23 全量实测（覆盖率 95.44%、HHI 0.0534、基尼 0.734、Top5 42.2%、R12 权重 14,161）｜待用户拍板项：S1 类目编号（C13）占位、S2/S4 新叶命名、R12-B 人工抽样口径。</p>
+
+</body>
+</html>

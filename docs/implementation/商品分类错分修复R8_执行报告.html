@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品分类错分修复 R8_执行报告</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--blue:#1f6feb;--green:#00a854;--orange:#ff8800;--red:#e5484d;--chip:#f2f3f5;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;padding:32px 16px;}
+.wrap{max-width:1080px;margin:0 auto;}
+h1{font-size:26px;margin-bottom:6px;}
+.meta{color:var(--sub);font-size:13px;margin-bottom:24px;}
+h2{font-size:19px;margin:36px 0 14px;padding-left:10px;border-left:4px solid var(--blue);}
+h3{font-size:15px;margin:20px 0 10px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin-bottom:16px;}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;}
+.kpi .k{background:var(--chip);border-radius:8px;padding:14px 16px;}
+.kpi .k b{display:block;font-size:22px;}
+.kpi .k span{font-size:12px;color:var(--sub);}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0;}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
+th{background:var(--chip);font-weight:600;white-space:nowrap;}
+.num{text-align:right;font-variant-numeric:tabular-nums;}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;background:var(--chip);}
+.tag.g{background:#e6f7ef;color:var(--green);} .tag.o{background:#fff3e0;color:var(--orange);} .tag.r{background:#fdecec;color:var(--red);}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--chip);padding:2px 6px;border-radius:4px;}
+.verdict{border-left:4px solid var(--blue);background:var(--chip);border-radius:8px;padding:14px 18px;margin-top:10px;font-size:14px;}
+.pass{color:var(--green);} .warn{color:var(--orange);} .fail{color:var(--red);}
+ol,ul{padding-left:22px;} li{margin:5px 0;}
+.note{font-size:13px;color:var(--sub);}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>商品分类错分修复 R8_执行报告</h1>
+<div class="meta">执行时间：2026-11-23 08:25 ~ 08:35 · 依据：《商品分类错分修复方案_R8》 · 脚本：r8_p1_fix.py / r8_p2_fix.py / r8_p2b_fix.py · 备份：output/r8_step_backup.sqlite3（62,541 条原值全程可逆）</div>
+
+<div class="card">
+<h2 style="margin-top:0">一、执行结果总览</h2>
+<div class="kpi">
+<div class="k"><b>62,541</b><span>总改动条数（占主档 1.45%，全部 trace 留痕可回滚）</span></div>
+<div class="k"><b>97.5%→4.0%</b><span>R8 迁移条目同词典判错率（净改善 6,273 条获判词认可）<span class="pass">✔</span></span></div>
+<div class="k"><b>8 项→0</b><span>三维度检查确证的系统性错分模式全部清零<span class="pass">✔</span></span></div>
+<div class="k"><b>≈7~8%</b><span>抽样复判加权错分率（目标 ≤3%）<span class="fail">✘ 未达标，长尾仍在</span></span></div>
+</div>
+<div class="verdict">
+<b>诚实结论：</b>R8 方案定义的 8 项确证错分模式（垃圾袋占箱包、袜子滞留清洁、C0801 噪声桶、尿裤散布、洗护互串、干货入生鲜、消毒入酒类、历史残留）已全部修复且经同词典对比验证净改善显著；但抽样复判暴露出<b>更长的杂项噪声长尾</b>（药品入冲调、挂面入速食、内裤入清洁等新散点模式），全量口径错分率估计仍为 7%~8%，未达 ≤3% 目标。治理语义与 MAPPING 多数派现状的冲突（词典滞后）也被量化（267 条已知冲突）。
+</div>
+</div>
+
+<h2>二、分步执行明细</h2>
+<div class="card">
+<table>
+<tr><th>步骤</th><th>规则</th><th class="num">落库</th><th>验证</th></tr>
+<tr><td>R8-1</td><td>垃圾袋/背心袋 → C0409</td><td class="num">6,355</td><td><span class="pass">✔ 抽样全真</span></td></tr>
+<tr><td>R8-1</td><td>保鲜袋/密实袋 → C0407</td><td class="num">2,040</td><td><span class="pass">✔ 熔断复核后重跑（预估 550→实际 2040，抽样全为真保鲜袋）</span></td></tr>
+<tr><td>R8-1</td><td>手提/购物/礼品/收纳袋 → C0409</td><td class="num">1,873</td><td><span class="pass">✔ 熔断复核后重跑</span></td></tr>
+<tr><td>R8-2</td><td>袜 → C1001（排除霜/膏/精华/护手）</td><td class="num">20,476</td><td><span class="pass">✔ 新发现袜子散布 C04 九桶 2 万条，抽样全真</span></td></tr>
+<tr><td>R8-3</td><td>C0801 可判重分类（20 组封闭判词）</td><td class="num">562</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R8-3</td><td>C0801 无语义名 → D 级</td><td class="num">3,829</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R8-3</td><td>C0801 长名判词不足 → D 级</td><td class="num">1,885</td><td><span class="pass">✔ C0801 清零；D 级可由 trace old=C0801 识别（5,714 条）</span></td></tr>
+<tr><td>R8-4</td><td>尿裤/纸尿/拉拉裤 → C0503（C04 九桶）</td><td class="num">3,008</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R8-5</td><td>洗衣液/柔顺剂 → C0404（排除目标桶）</td><td class="num">4,719</td><td><span class="fail">首版规则漏排除目标桶（会把 C0404 自身 11,183 条自迁移），熔断拦截后修正重跑</span></td></tr>
+<tr><td>R8-5</td><td>洗护 → C0401（排除目标桶）</td><td class="num">7,431</td><td><span class="pass">✔ 沐浴露散布 C0409 等 7 桶，抽样全真</span></td></tr>
+<tr><td>R8-5</td><td>清洁剂 → C0405（排除目标桶）</td><td class="num">8,611</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R8-6</td><td>干货 → C0106（排除木耳菜）</td><td class="num">669</td><td><span class="pass">✔ 龙口粉丝/木耳抽样全真</span></td></tr>
+<tr><td>R8-6</td><td>消毒液 → C0405 / 婴幼儿米粉 → C0502</td><td class="num">65</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R8-7</td><td>男拖 → C1001 / 粉饼 → C0401</td><td class="num">993</td><td><span class="pass">✔</span></td></tr>
+<tr><td>R8-7</td><td>C0202 杯类细化（酒杯→C0407、水杯→C0409、排除酒名）</td><td class="num">43</td><td><span class="pass">✔ 首版粗规则"杯"命中 149 条混入酒名，熔断后细化为 2 组封闭规则</span></td></tr>
+<tr><td>R8-7</td><td>清香剂 → C0405</td><td class="num">7</td><td><span class="pass">✔</span></td></tr>
+</table>
+<p class="note">熔断机制共触发 12 处：1 处规则设计错误（R85 目标桶自迁移，已修正）、11 处预估偏差（抽样复核确认规则正确后调整预估重跑）。全部落库条目 A→B 等级联动、trace 记录 RULE_FIX_R81~87。</p>
+</div>
+
+<h2>三、验收结果</h2>
+<div class="card">
+<h3>3.1 一致性四项对账 <span class="pass">✔ 全绿</span></h3>
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>结论</th></tr>
+<tr><td>path 结构 = /父类/自身/</td><td class="num">0 异常</td><td><span class="pass">✔</span></td></tr>
+<tr><td>D 级 ↔ C00 ↔ UNCLASSIFIED 对齐</td><td class="num">192,741 精确对齐</td><td><span class="pass">✔</span></td></tr>
+<tr><td>置信度字段约定（UNCLASSIFIED 必空）</td><td class="num">发现 5,714 条 conf=0 违约 → 已修正为 NULL → 0 异常</td><td><span class="pass">✔（过程中发现并修复）</span></td></tr>
+<tr><td>僵尸类残留</td><td class="num">0</td><td><span class="pass">✔</span></td></tr>
+</table>
+<h3>3.2 净改善验证（同词典对比） <span class="pass">✔ 显著</span></h3>
+<table>
+<tr><th>口径</th><th class="num">旧分类</th><th class="num">新分类</th></tr>
+<tr><td>R8 迁移条目在当前强判词词典下的判错率</td><td class="num fail">97.5%（6,541/6,711）</td><td class="num pass">4.0%（268/6,711）</td></tr>
+<tr><td>判词认可度</td><td class="num">2.5%</td><td class="num pass">96.0%</td></tr>
+</table>
+<p class="note">剩余 268 条判错为"词典多数派滞后"已知冲突：判词从 MAPPING 现状学习（如垃圾袋多数派在 C0407 厨具），与治理语义方向（垃圾袋→C0409）相反。属设计内行为，非真错分。</p>
+<h3>3.3 保守回检 <span class="warn">口径漂移，不可直接对比</span></h3>
+<table>
+<tr><th>口径</th><th class="num">修复前</th><th class="num">修复后</th><th>说明</th></tr>
+<tr><td>全量可校验错分率</td><td class="num">2.939%</td><td class="num">3.156%</td><td>强词 13,270→13,810、可校验集 36.9万→39.2万，词典与校验集均漂移</td></tr>
+<tr><td>排除 R8 条目（存量）</td><td class="num">—</td><td class="num">3.141%</td><td>升幅 0.2pp 来自词典漂移暴露的新错分点，非 R8 引入</td></tr>
+<tr><td>R8 条目子集</td><td class="num">—</td><td class="num">4.03%</td><td>267 条为词典滞后已知冲突</td></tr>
+</table>
+<h3>3.4 抽样复判（同种子） <span class="fail">未达 ≤3% 目标</span></h3>
+<p>分层抽样 88 条非卷烟区判读：明显错分 15 条（≈17% 未加权；按桶大小加权 ≈7~8%），边缘可辩 16 条。卷烟区与成熟桶（糖果/酒类主体/尿裤/纸品/卫生巾/服饰内裤/毛巾/数码/保健）全部正确，R8 修复桶均未再出现旧模式错分。</p>
+<h3>3.5 新暴露的长尾错分模式（R9 候选清单）</h3>
+<table>
+<tr><th>模式</th><th>示例</th><th>应去向</th></tr>
+<tr><td>药品混入 C0904 冲调保健</td><td>罗红霉素颗粒</td><td>体系无药品桶 → 建议转 D 级或新增类目</td></tr>
+<tr><td>面食类散布（挂面在 C0105、桶面在 C0302）</td><td>白象高钙挂面、菠菜味桶面</td><td>挂面→C0106、桶面→C0105</td></tr>
+<tr><td>酱料/底料混入 C0303 肉禽蛋、C0304</td><td>驴肉酱、部队锅底料</td><td>→C0107</td></tr>
+<tr><td>内裤/裤衩滞留 C0404</td><td>男士裤衩</td><td>→C1001（"裤"判词缺失，同"袜"模式）</td></tr>
+<tr><td>茶饮/冲调滞留 C0409/C0501</td><td>高极绿茶、豆浆粉</td><td>→C0903 / C0904</td></tr>
+<tr><td>卫生巾/洗护在 C0504 孕婴用品</td><td>夜用卫生巾</td><td>→C0403 / C0401</td></tr>
+<tr><td>充电配件滞留 C0603 办公</td><td>海陆通数据充电线</td><td>→C1101</td></tr>
+<tr><td>抹布混入 C1102 五金</td><td>棉柔抹布</td><td>→C0406</td></tr>
+</table>
+</div>
+
+<h2>四、终态分布</h2>
+<div class="card">
+<table>
+<tr><th>指标</th><th class="num">修复前</th><th class="num">修复后</th><th>变化</th></tr>
+<tr><td>A 级</td><td class="num">3,253,570</td><td class="num">3,201,328</td><td>-52,242（R8 迁移条目 A→B）</td></tr>
+<tr><td>B 级</td><td class="num">718,319</td><td class="num">765,006</td><td>+46,687</td></tr>
+<tr><td>D 级</td><td class="num">187,027</td><td class="num">192,741</td><td>+5,714（C0801 转不可用）</td></tr>
+<tr><td>SEMANTIC_FIX 条目</td><td class="num">243,611</td><td class="num">290,757</td><td>+47,146</td></tr>
+<tr><td>C1003 箱包</td><td class="num">12,279</td><td class="num">2,011</td><td>收敛至真箱包</td></tr>
+<tr><td>C0801 认购权</td><td class="num">6,276</td><td class="num">0</td><td>清零</td></tr>
+</table>
+</div>
+
+<h2>五、后续建议</h2>
+<div class="card">
+<ol>
+<li><b>R9 杂项桶专项（建议下一步）：</b>按 3.5 节清单做第八类长尾模式治理，采用 R8 同款"封闭词→桶映射 + 熔断 + 同词典净改善验证"方法。抽样推断长尾总量约 25~30 万条（加权口径），其中"裤/内裤/裤衩"判词补词（同袜子模式）预计单项可修 3~5 万条。</li>
+<li><b>药品处置决策：</b>C0904 等桶内的药品（罗红霉素等）体系无对应类目，建议要么新增 OTC 类目、要么按不可用转 D，需业务确认。</li>
+<li><b>词典口径升级：</b>保守回检判词库当前从 MAPPING 现状学习，与治理方向存在系统性滞后（垃圾袋/沐浴露等词方向相反）。建议下一轮将治理确认的高置信 SEMANTIC_FIX 纳入词典构建源，或在回检中显式排除治理已裁决词。</li>
+<li><b>D 级复活通道：</b>本轮新增 5,714 条 D 级（原 C0801）全部字段保留，AI 送模合规确认后可逐条激活，预计可复活 30~50%。</li>
+</ol>
+</div>
+</div>
+</body>
+</html>

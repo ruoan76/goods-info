@@ -4,9 +4,12 @@ from __future__ import annotations
 import csv
 import io
 import logging
+from uuid import uuid4
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
+from psycopg2.extras import Json
 from psycopg2 import DataError, IntegrityError
 from pydantic import ValidationError
 
@@ -22,6 +25,7 @@ from ..schemas.goods import (
     PatchBody, StatusChangeBody,
 )
 from ..services import ironrules as ir
+from ..services.export_worker import start_export_task, cleanup_expired
 
 router = APIRouter(prefix="/goods", tags=["商品"])
 _log = logging.getLogger(__name__)
@@ -48,28 +52,96 @@ def list_goods(params: dict = Depends(_q), _: dict = Depends(A.require_role(*A.A
 # ---------- 2. 导出（必须在 /{barcode} 之前注册） ----------
 @router.get("/export", summary="流式 CSV 导出")
 def export_goods(params: dict = Depends(_q), user: dict = Depends(A.require_role(*A.ALL_ROLES))):
+    where_sql, args = dg.export_where(params)
+    where_clause = ("WHERE " + where_sql) if where_sql else ""
+
+    # 审计：真实行数（一次 count）+ 实际筛选条件
     with conn_app() as c, c.cursor() as cur:
-        rows = dg.export_rows(cur, params)
+        cur.execute(f"SELECT count(*) FROM mdm_goods g {where_clause}", args)
+        total = cur.fetchone()[0]
         audit(cur, entity_type="EXPORT", entity_key="goods", action="EXPORT",
-              operator=user["account"], after={"filters": params, "rows": len(rows)})
+              operator=user["account"], after={"filters": params, "rows": total})
 
     def gen():
-        buf = io.StringIO()
-        w = csv.writer(buf)
-        w.writerow(["条码", "商品名称", "上级分类", "分类", "单位", "进价", "售价", "等级", "状态", "更新时间"])
-        yield "\ufeff" + buf.getvalue()
-        buf.seek(0); buf.truncate(0)
-        for r in rows:
-            w.writerow([r[0], r[1], r[2] or "", r[3] or "", r[4] or "",
-                        "" if r[5] is None else str(r[5]),
-                        "" if r[6] is None else str(r[6]),
-                        r[7], r[8], str(r[9])])
-            yield buf.getvalue(); buf.seek(0); buf.truncate(0)
+        with conn_app() as c:
+            cur_name = f"goods_export_{uuid4().hex[:12]}"
+            with c.cursor(name=cur_name) as scur:   # 服务端命名游标，逐块取
+                scur.itersize = 2000
+                scur.execute(
+                    dg.EXPORT_SQL + f" {where_clause} ORDER BY g.barcode", args)
+                buf = io.StringIO()
+                w = csv.writer(buf)
+                w.writerow(["条码", "商品名称", "上级分类", "分类"])
+                yield "\ufeff" + buf.getvalue()
+                for r in scur:
+                    buf.seek(0); buf.truncate(0)
+                    w.writerow([r[0], r[1], r[2] or "", r[3] or ""])
+                    yield buf.getvalue()
 
-    return Response(
-        content="".join(gen()), media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="goods_export.csv"'},
+    return StreamingResponse(
+        gen(), media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="goods_export.csv"',
+            "X-Total-Rows": str(total),
+            "Access-Control-Expose-Headers": "Content-Disposition, X-Total-Rows",
+        },
     )
+
+
+# ---------- 2b. 后台导出任务（可关页面，完成后回来下载） ----------
+_EXPORT_FILTER_KEYS = ("category_id", "q", "source", "grade", "status", "price_state")
+
+
+@router.post("/export/task", summary="创建后台导出任务")
+def create_export_task(body: dict = None, user: dict = Depends(A.require_role(*A.ALL_ROLES))):
+    body = body or {}
+    filters = {k: body[k] for k in _EXPORT_FILTER_KEYS if body.get(k)}
+    where_sql, args = dg.export_where(filters)
+    where_clause = ("WHERE " + where_sql) if where_sql else ""
+    with conn_app() as c, c.cursor() as cur:
+        cur.execute(f"SELECT count(*) FROM mdm_goods g {where_clause}", args)
+        total = cur.fetchone()[0]
+        task_id = f"EXP-{uuid4().hex[:16]}"
+        cur.execute(
+            "INSERT INTO sys_export_task (task_id, account, filters, total_rows, status) "
+            "VALUES (%s, %s, %s, %s, 'RUNNING')",
+            (task_id, user["account"], Json(filters), total),
+        )
+        audit(cur, entity_type="EXPORT_TASK", entity_key=task_id, action="EXPORT_TASK_CREATE",
+              operator=user["account"], after={"filters": filters, "rows": total})
+    start_export_task(task_id, filters, user["account"])
+    cleanup_expired()
+    return ok({"task_id": task_id, "total_rows": total})
+
+
+@router.get("/export/tasks", summary="导出任务列表")
+def list_export_tasks(limit: int = 20, _: dict = Depends(A.require_role(*A.ALL_ROLES))):
+    limit = max(1, min(limit, 100))
+    with conn_app() as c, c.cursor() as cur:
+        cur.execute(
+            "SELECT task_id, account, status, total_rows, file_name, file_size, error, "
+            "created_at, finished_at FROM sys_export_task ORDER BY created_at DESC LIMIT %s",
+            (limit,),
+        )
+        cols = [d[0] for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    return ok(rows)
+
+
+@router.get("/export/task/{task_id}/download", summary="下载导出任务文件")
+def download_export_task(task_id: str, _: dict = Depends(A.require_role(*A.ALL_ROLES))):
+    with conn_app() as c, c.cursor() as cur:
+        cur.execute(
+            "SELECT status, file_path, file_name FROM sys_export_task WHERE task_id=%s",
+            (task_id,),
+        )
+        r = cur.fetchone()
+    if not r:
+        raise HTTPException(status_code=404, detail="导出任务不存在")
+    status, path, name = r
+    if status != "DONE" or not path:
+        raise HTTPException(status_code=409, detail="任务尚未完成或已失败")
+    return FileResponse(path, filename=name, media_type="text/csv; charset=utf-8")
 
 
 # ---------- 3. 查重（必须在 /{barcode} 之前） ----------

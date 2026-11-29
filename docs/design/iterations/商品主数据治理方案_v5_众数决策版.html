@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据治理方案 v5 · 众数决策版</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#065f46,#059669);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:22px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#ecfdf5;color:var(--teal);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-8px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:9px;background:var(--soft);border-radius:6px;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--teal)}
+.bar i.a{background:var(--amber)}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:110px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 6px;font-size:16px}
+.pri{font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px}
+.p0{background:#fef2f2;color:var(--red)}.p1{background:#fffbeb;color:var(--amber)}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>商品主数据治理方案 v5 · 众数决策版</h1>
+  <p>以出现概率最高的值作为真值，价格取众数唯一值，未来结合销售扫码数据持续校准</p>
+  <div class="meta"><span>v5.0（依据业务决策修订）</span><span>2026-11-22</span><span>回应专家评审：用统计共识替代无法完成的人工裁决</span></div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--teal)">72.5%</div><div class="l">名称两票一致（可直接取众数）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">1 票</div><div class="l">当前每个商品的来源票数上限</div></div>
+  <div class="kpi"><div class="n" style="color:var(--red)">56.3 万</div><div class="l">名称平票冲突（需破局规则）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--blue)">扫码数据</div><div class="l">未来价格校准的真实交易依据</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>本版决策：用众数替代人工裁决</h2>
+<p class="desc">直接回应你确定的三条原则。</p>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-teal">决策 1</span> 取众数为真值</h4><p>名称、分类、单位、规格等字段，取出现次数最多的值作为准确值，不再逐条人工核实。</p></div>
+<div class="card"><h4><span class="tag t-teal">决策 2</span> 价格取众数唯一值</h4><p>价格也取出现概率最大的值，主数据中每个商品只有一个价格，不再保留多版本。</p></div>
+<div class="card"><h4><span class="tag t-blue">决策 3</span> 扫码数据校准</h4><p>未来接入销售扫码/交易数据，用真实成交价持续校准主数据价格，形成闭环。</p></div>
+</div>
+<div class="note teal"><strong>这个决策解决了什么</strong>：专家评审里最尖锐的矛盾是"人工不可能 + 准确率无法验证"。众数法给出了一条务实出路——不追求绝对真值，而是用<strong>统计共识</strong>作为可接受的近似真值，让治理工程能够真正启动并规模化运转。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>关键约束：当前数据只有 2 票，众数会平票</h2>
+<p class="desc">这是必须如实说明的现实——众数法需要"多票"才能选出多数，而当前每个商品只有两个快照来源。</p>
+<table>
+<tr><th>字段</th><th class="num">双方有值</th><th class="num">两票一致</th><th class="num">1:1 平票冲突</th><th>众数法直接可用性</th></tr>
+<tr><td>名称</td><td class="num">2,048,639</td><td class="num good">1,485,195（72.5%）</td><td class="num bad">563,444（27.5%）</td><td><span class="tag t-teal">多数可直接取</span></td></tr>
+<tr><td>分类</td><td class="num">2,048,639</td><td class="num good">1,703,182（83.1%）</td><td class="num">345,457（16.9%）</td><td><span class="tag t-teal">多数可直接取</span></td></tr>
+<tr><td>单位</td><td class="num">2,048,639</td><td class="num good">1,679,234（82.0%）</td><td class="num">369,405（18.0%）</td><td><span class="tag t-teal">多数可直接取</span></td></tr>
+<tr><td>进价</td><td class="num">1,930,110</td><td class="num good">1,274,368（62.2%）</td><td class="num">655,642（32.0%）</td><td><span class="tag t-amber">近 1/3 需破局</span></td></tr>
+<tr><td>售价</td><td class="num">1,931,356</td><td class="num good">1,300,823（63.5%）</td><td class="num bad">630,533（30.8%）</td><td><span class="tag t-amber">近 1/3 需破局</span></td></tr>
+</table>
+<div class="note red"><strong>核心矛盾</strong>：两票一致时众数就是答案（名称 72.5%、售价 63.5% 可直接落定）；但 1:1 平票时"出现最多"无解——两票各占 50%。因此本版设计一套<strong>确定性破局规则</strong>，让平票也能自动产生唯一值，且结果可复现、可解释。</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>平票破局规则（确定性、可复现）</h2>
+<p class="desc">当票数相同时，按以下优先级自动裁决，不引入人工。</p>
+<h3>3.1 名称平票（56.3 万条）</h3>
+<table>
+<tr><th style="width:8%">优先级</th><th style="width:34%">规则</th><th class="num" style="width:14%">覆盖</th><th>说明</th></tr>
+<tr><td>1</td><td>一方包含另一方 → 取更完整者</td><td class="num">144,801</td><td>如"伊利大果粒" ⊂ "260g伊利大果粒酸牛奶"，取后者</td></tr>
+<tr><td>2</td><td>取来源票源可信度更高的一方</td><td class="num">—</td><td>按来源系统/门店质量等级打分，高者胜</td></tr>
+<tr><td>3</td><td>AI 语义判定同物 → 取信息量更完整者；异物 → 转同码异物流程</td><td class="num">418,643</td><td>沿用 v4 的相似度+大模型能力，仅用于无法用简单规则裁决的部分</td></tr>
+</table>
+<h3>3.2 价格平票（售价 63.1 万条）</h3>
+<table>
+<tr><th style="width:8%">优先级</th><th style="width:34%">规则</th><th class="num" style="width:14%">覆盖</th><th>说明</th></tr>
+<tr><td>1</td><td>排除明显异常值（0、≥99999、>1万）后取有效值</td><td class="num">4,545</td><td>一方为脏值，直接取另一方</td></tr>
+<tr><td>2</td><td>排除进价&gt;售价的一方</td><td class="num">31,676</td><td>违反商业逻辑的值判为错误</td></tr>
+<tr><td>3</td><td>取票源可信度更高方的价格</td><td class="num">—</td><td>按门店/来源的历史准确率加权</td></tr>
+<tr><td>4</td><td>仍平票 → 取两价中更接近品类中位数者</td><td class="num">约 59 万</td><td>同品类价格分布有天然聚集，偏离大的多为录入错误</td></tr>
+</table>
+<div class="note amber"><strong>关于"价格取概率最大"</strong>：当前只有 2 票时，上述规则是对"概率最大"的工程化近似。真正的多票众数需要积累更多来源——<strong>每个新门店上报、每次扫码成交都是一票</strong>。随着票数增加，众数会自然浮现，破局规则的使用比例会持续下降。</div>
+</section>
+
+<section>
+<h2><span class="no">4</span>价格体系：众数定价 + 扫码校准闭环</h2>
+<p class="desc">落实"价格取众数唯一值，未来用销售扫码数据校准"。这是从静态主数据走向动态演进的关键设计。</p>
+<div class="flow">
+<div class="step"><div class="sn">阶段 1</div><div class="st">众数定价</div><div class="sd">按票源投票取出现最多的价格作为主数据唯一售价</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">阶段 2</div><div class="st">落定唯一值</div><div class="sd">主数据每商品一个价格，下游按此取值</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">阶段 3</div><div class="st">扫码采集</div><div class="sd">收集 POS 真实成交价作为"实际票"</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">阶段 4</div><div class="st">偏差校准</div><div class="sd">成交价与主数据价偏差超阈值则触发重新投票</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">阶段 5</div><div class="st">持续演进</div><div class="sd">票数越多众数越稳，价格自动收敛到真实水平</div></div>
+</div>
+<h3>扫码校准规则</h3>
+<table>
+<tr><th style="width:26%">场景</th><th>处理</th></tr>
+<tr><td>扫码成交价 = 主数据价</td><td>为主数据价增加一票，巩固众数，无需变更</td></tr>
+<tr><td>扫码成交价持续偏离（如连续 N 笔偏差 &gt; X%）</td><td>触发价格复核：把成交价纳入投票，若成为新众数则自动更新主数据价</td></tr>
+<tr><td>促销价 / 会员价 / 时段价</td><td>识别为交易特例，不计入主数据价格投票，单独存促销价体系</td></tr>
+<tr><td>扫码价与主数据价差异巨大且长期存在</td><td>判定主数据价错误，直接用成交价众数覆盖，并记录变更原因</td></tr>
+</table>
+<div class="note teal"><strong>价值</strong>：这个闭环让价格从"一次性猜测"变成"持续自我修正"。当初的众数即使选错，也会被后续真实交易数据逐步纠正——这正好回应了专家"众数可能把错误合法化"的担忧。</div>
+</section>
+
+<section>
+<h2><span class="no">5</span>众数法的完整实现：需要积累票数</h2>
+<p class="desc">要让"取出现最多"真正成立，系统必须能从多个来源持续收集同一商品的值。</p>
+<div class="grid2">
+<div>
+<h3>票数来源</h3>
+<ul>
+<li><strong>门店上报</strong>：每家门店建档/改档时，其名称、价格、分类各算一票</li>
+<li><strong>历史快照</strong>：两份 CSV 作为初始票源（当前每个商品 2 票）</li>
+<li><strong>外部数据</strong>：行业商品库、供应商目录作为加权票源</li>
+<li><strong>交易数据</strong>：扫码成交价作为价格的持续票数</li>
+</ul>
+</div>
+<div>
+<h3>票数权重</h3>
+<ul>
+<li><strong>按来源可信度加权</strong>：数据源按历史准确率分级，高可信源票数权重更高</li>
+<li><strong>同源去重</strong>：同一来源系统的多条记录合并计一票，避免同源错误被放大（回应专家意见）</li>
+<li><strong>时间衰减</strong>：近期数据权重高于陈旧数据，让众数跟随现实变化</li>
+<li><strong>票数透明</strong>：每个字段保留"候选值 + 各自票数 + 来源"，可随时重算</li>
+</ul>
+</div>
+</div>
+<div class="note"><strong>众数表设计</strong>：为每个字段维护 <code>字段值 → 票数 → 来源列表 → 最后更新</code> 的结构。主数据展示的是当前众数结果，但完整投票记录保留，支持重新计票和审计。这样既保证了"取最多"的简洁，又不丢失过程信息。</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>对专家评审意见的回应</h2>
+<table>
+<tr><th style="width:26%">专家意见</th><th style="width:12%">状态</th><th>本版处理</th></tr>
+<tr><td>人工不可能 + 准确率无法验证</td><td><span class="tag t-teal">已回应</span></td><td>众数法用统计共识替代人工裁决，系统可全自动运转；真值验证改用"票数一致性 + 扫码校准"逐步建立</td></tr>
+<tr><td>价格取中位数无业务归属</td><td><span class="tag t-teal">已回应</span></td><td>改为取众数唯一值，主数据每商品一个价格；未来用扫码成交价校准，价格有了真实业务依据</td></tr>
+<tr><td>"多来源一致=可信"有同源偏差</td><td><span class="tag t-teal">已回应</span></td><td>票数按来源去重、同源只计一票，并按来源可信度加权</td></tr>
+<tr><td>同码异物不能用融合掩盖</td><td><span class="tag t-amber">部分保留</span></td><td>名称相似度判定为异物时仍转专门流程处理，不强行按众数融合两个不同商品</td></tr>
+<tr><td>条码准入 000 误杀 EAN-8 升位码</td><td><span class="tag t-red">待修复</span></td><td>本版未展开，需在实现时区分"原始 000 店内码"与"EAN-8 升位 00000"（沿用 v3 验证结论）</td></tr>
+<tr><td>回滚与下游订正机制空白</td><td><span class="tag t-red">待修复</span></td><td>本版未展开，众数更新后需支持版本回滚与下游价格订正</td></tr>
+<tr><td>送大模型合规</td><td><span class="tag t-red">待修复</span></td><td>沿用专家要求：境内/私有化模型、脱敏、DPA，上线前定论</td></tr>
+<tr><td>责任主体缺位</td><td><span class="tag t-amber">调整定位</span></td><td>人工从"逐条核实"改为"抽检 + 规则调优 + 异常裁决"，Owner 负责质量指标而非日常录入</td></tr>
+</table>
+<div class="note amber"><strong>仍在的 P0 项</strong>：条码准入修正、回滚与下游订正、数据合规定论这三项与本次决策无关，仍需在上线前解决。本版聚焦众数决策机制，不覆盖这三项。</div>
+</section>
+
+<section>
+<h2><span class="no">7</span>修订后的治理流程</h2>
+<div class="flow">
+<div class="step"><div class="sn">01</div><div class="st">条码准入</div><div class="sd">校验+前缀规则，排除无效码</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">02</div><div class="st">按条码分组</div><div class="sd">同一条码的全部记录聚合</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">03</div><div class="st">逐字段投票</div><div class="sd">名称/分类/单位/价格各自计票</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">04</div><div class="st">取众数落定</div><div class="sd">平票用确定性破局规则</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">05</div><div class="st">生成主数据</div><div class="sd">每字段一个真值，价格唯一</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">06</div><div class="st">扫码校准</div><div class="sd">交易数据持续投票修正</div></div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">8</span>待确认</h2>
+<ul>
+<li><strong>票源可信度分级</strong>：两份 CSV 分别代表什么来源？哪个更可信？需给出来源权重，用于平票破局。</li>
+<li><strong>价格校准阈值</strong>：扫码价偏差多少、持续多少笔触发重新投票？需要业务定义。</li>
+<li><strong>NAME 异物处理</strong>：众数法下，同码异物若一方票数占优，是否接受"多数即真值、少数商品被覆盖"？还是保留异物隔离？</li>
+<li><strong>前述 P0 三项</strong>：条码准入修正、回滚机制、合规，仍需单独推进。</li>
+</ul>
+</section>
+
+<footer>本版依据业务决策修订：众数即真值 / 价格众数唯一 / 扫码校准 · 与 v1–v4 及专家综合评审意见配套阅读</footer>
+
+</div>
+</body>
+</html>

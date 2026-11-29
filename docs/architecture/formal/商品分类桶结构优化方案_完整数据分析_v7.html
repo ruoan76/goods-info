@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>评审 v7 —— 权限打通后的完整数据分析</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1060px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #7d3c98;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #7d3c98;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#f4ecf7;}
+  tr:nth-child(even) td{background:#fdfefe;}
+  .ok{color:#1e8449;font-weight:600;} .warn{color:#b9770e;font-weight:600;} .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#f4ecf7;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#7d3c98;}
+  .metric.r{background:#fdecea;} .metric.r b{color:#c0392b;}
+  .metric.g{background:#eaf7ee;} .metric.g b{color:#1e8449;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .alert{background:#f4ecf7;border:2px solid #7d3c98;border-radius:8px;padding:16px 20px;margin:16px 0;}
+  .alert h3{margin-top:0;color:#7d3c98;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+</style>
+</head>
+<body>
+
+<h1>评审 v7：权限打通后的完整数据分析</h1>
+<p class="small">评审时间：2026-11-24 15:00~15:30 ｜ 前提：<strong>已授予 goods_app 全表 SELECT，pg_dump 可完整运行；19 张治理表首次可读</strong> ｜ 数据冻结，纯静态分析</p>
+
+<div class="alert">
+<h3>结论：过去六轮我只能看到一半的数据，现在看到了另一半</h3>
+<p>19 张治理表里有 <strong>46 万行</strong>（快照 32 万 + 决策 19 万）是此前完全不可见的管理数据。打开之后，三个此前的判断被推翻或大幅修正：</p>
+<div>
+  <span class="metric r">R20B「三源融合」<b>96.9% 是单源</b></span>
+  <span class="metric r">R19 实际送 <b>134,589 行</b>进 C00</span>
+  <span class="metric g">C00 里 <b>44% 是真垃圾</b></span>
+</div>
+<p><strong>同时得到一个此前没有的能力：快照表提供了完整的「改前 → 改后」，可以精确评估每一批的真实效果。</strong></p>
+</div>
+
+<h2>一、修复确认</h2>
+<table>
+<tr><th>检查项</th><th>结果</th></tr>
+<tr><td>无权限表数</td><td class="ok">19 → <strong>0</strong></td></tr>
+<tr><td>goods_app 读 <code>gov_r16_snapshot</code></td><td class="ok">8,902 行 ✓</td></tr>
+<tr><td><code>pg_dump</code> 完整运行</td><td class="ok">exit=0，输出 2,237,382,882 字节（2.08 GB 未压缩）</td></tr>
+<tr><td>备份后可程序化回滚</td><td class="ok">四个阻断条件全部解除</td></tr>
+</table>
+<div class="key"><strong>v4 提出的「回滚链四条全断」至此全部修复。</strong>现在：能备份、能读快照、能执行回滚、有验证过的归档。</div>
+
+<h2>二、19 张治理表：此前完全不可见的一半数据</h2>
+<table>
+<tr><th>表</th><th>行数</th><th>用途</th></tr>
+<tr><td><code>gov_r16_snapshot</code></td><td>8,902</td><td>R16 回滚快照</td></tr>
+<tr><td><code>gov_r17_snapshot</code></td><td>70,010</td><td>R17 回滚快照</td></tr>
+<tr><td><code>gov_r18_snapshot</code></td><td>61,161</td><td>R18 回滚快照</td></tr>
+<tr><td class="bad"><code>gov_r19_snapshot</code></td><td class="bad">151,628</td><td class="bad">R19 回滚快照（最大单批）</td></tr>
+<tr><td><code>gov_r20a_snapshot</code></td><td>9,086</td><td>R20A</td></tr>
+<tr><td><code>gov_r20b_snapshot</code></td><td>14,395</td><td>R20B</td></tr>
+<tr><td><code>gov_r20b2/c2/c3_snapshot</code></td><td>168 / 245 / 2,071</td><td>R20B2 / C2 / C3</td></tr>
+<tr><td class="bad"><code>r20b_decision</code></td><td class="bad">173,924</td><td class="bad">三源融合的完整决策记录</td></tr>
+<tr><td><code>r20b_apply</code></td><td>15,861</td><td>实际应用的决策</td></tr>
+<tr><td><code>gov_r20b_pending</code></td><td>1,760</td><td>待复核</td></tr>
+<tr><td><code>gov_r20c_review</code></td><td>403</td><td>AI 试点复核池</td></tr>
+<tr><td><code>r20c_labels</code> / <code>r20c2_verified</code> / <code>r20c3_review</code> / <code>r20c3_highfreq</code></td><td>403 / 100 / 148 / 105</td><td>校准集与人工审定</td></tr>
+</table>
+
+<h2>三、发现一：R20B「三源确定性融合」实际 96.9% 是单源</h2>
+
+<h3>3.1 批次备注 vs 实际数据</h3>
+<table>
+<tr><th>批次备注声称</th><th><code>r20b_apply</code> 实际</th></tr>
+<tr><td>「三源确定性证据融合：词典强词 + 条码前缀 + 同名表决」<br>「多源一致 conf=1.0，前缀/表决单源 0.95，词典单源 0.85」</td><td class="bad"><strong>nsrc=1（单源）: 15,365 行 = 96.9%</strong><br>nsrc=2（双源）: 492 行 = 3.1%<br>nsrc=3（三源）: <strong>4 行 = 0.02%</strong></td></tr>
+</table>
+
+<h3>3.2 三源的实际可得性</h3>
+<table>
+<tr><th>证据源</th><th>在 173,924 条决策中的可得率</th></tr>
+<tr><td>词典强词</td><td>8,836（5.1%）</td></tr>
+<tr><td>条码前缀</td><td class="bad">3,457（2.0%）</td></tr>
+<tr><td>同名表决</td><td class="warn">4,657（2.7%）</td></tr>
+<tr><td class="bad">三源齐备</td><td class="bad">5 行（0.003%）</td></tr>
+<tr><td class="bad">零源（完全无证据）</td><td class="bad">157,769（90.7%）</td></tr>
+</table>
+
+<h3>3.3 三源之间的一致性也不好</h3>
+<table>
+<tr><th>对比</th><th>一致</th><th>冲突</th><th>冲突率</th></tr>
+<tr><td>词典 vs 前缀</td><td>28</td><td class="bad">43</td><td class="bad">60.6%</td></tr>
+<tr><td>词典 vs 表决</td><td>223</td><td class="bad">248</td><td>52.7%</td></tr>
+<tr><td>前缀 vs 表决</td><td>254</td><td>4</td><td>1.6%</td></tr>
+</table>
+<div class="danger"><strong>「三源确定性融合」这个描述与数据严重不符。</strong><br>
+真实情况是：<strong>96.9% 靠单一证据应用，且两个主要证据源（词典 vs 表决）冲突率超过 50%。</strong><br>
+这解释了为什么 R20B 只产出 14,395 行（占全库 0.33%）——不是方法保守，是<strong>证据根本不够用</strong>。</div>
+
+<h3>3.4 但单源应用的质量并不差</h3>
+<p>随机抽 25 条 nsrc=1 的应用核对：<strong>24/25 与当前分类一致</strong>（唯一不一致的 <code>流心蛋卷 → C0103</code> 而实际为 C00，是后续被其他批次改动）。</p>
+<p><strong>这说明：单源证据虽弱，但用对了地方。</strong>看单源应用的样本：<code>洋芋薄片</code>、<code>洗碗巾</code>、<code>修正带</code>、<code>棉拖鞋</code>、<code>拼插玩具</code>——都是语义非常清晰的商品。</p>
+<div class="key"><strong>可复用结论：</strong>R20B 实际做的是「<strong>用词典挑出语义极清晰的商品并归位</strong>」，这本身是对的，只是不该叫「三源融合」。<br>
+<strong>这正是 v6 提出的「高频优先」策略的雏形。</strong></div>
+<h2>四、发现二：R19 的真实效果与批次名称不符</h2>
+
+<h3>4.1 快照表揭示的真相</h3>
+<p>R19 的批次名是 <code>R19_JUNK_TOBACCO_20261124</code>（垃圾烟草清洗），改动 <strong>151,628 行</strong>。用 <code>gov_r19_snapshot</code> 的 <code>old_cat</code> 与当前 <code>category_id</code> 对比：</p>
+<table>
+<tr><th>去向</th><th>行数</th><th>占比</th></tr>
+<tr><td class="bad">→ C00 未分类</td><td class="bad">134,589</td><td class="bad">95.2%</td></tr>
+<tr><td>→ C07 卷烟各桶</td><td class="ok">6,810</td><td>4.8%</td></tr>
+<tr><td>→ 其他</td><td>0（6,810 已含全部非 C00）</td><td>—</td></tr>
+<tr><th>合计实际变更</th><th>141,399</th><th>100%</th></tr>
+</table>
+<div class="danger"><strong>批次名叫「垃圾烟草清洗」，但 95.2% 的动作是把商品送进未分类。</strong><br>
+真正归位到 C07 卷烟桶的只有 6,810 行（4.8%）。</div>
+
+<h3>4.2 送进 C00 的都是什么</h3>
+<table>
+<tr><th>类型</th><th>行数</th><th>占比</th></tr>
+<tr><td class="bad">纯数字</td><td class="bad">116,274</td><td class="bad">86.4%</td></tr>
+<tr><td>拼音/英文</td><td>16,941</td><td>12.6%</td></tr>
+<tr><td>5-7 字中文</td><td>539</td><td>0.4%</td></tr>
+<tr><td>8+ 字中文</td><td>329</td><td>0.2%</td></tr>
+<tr><td>符号 / 空</td><td>207</td><td>0.2%</td></tr>
+<tr><td>1-4 字中文</td><td>299</td><td>0.2%</td></tr>
+</table>
+<p><strong>86.4% 是纯数字名（<code>6845</code>、<code>6888001049686</code>、<code>66</code>）</strong>——这些确实没有任何语义可判，送 C00 是<strong>正确</strong>的处理。</p>
+<div class="key"><strong>所以 R19 的实际价值和它宣称的不同，但正面价值是真实的：</strong><br>
+它清理了 13.4 万行「无语义垃圾名」，把它们从业务桶移到 C00。<strong>这解释了 C00 为什么会从 19.7 万涨到 32.4 万——其中 13.5 万是这次清理的结果，不是失败。</strong></div>
+
+<h3>4.3 但有一批确实该进 C07 而进了 C00</h3>
+<p>从 C0101 食品送进 C00 的 838 行中，<strong>130 行（15.5%）含烟草特征词</strong>：</p>
+<pre><code>元帅(浓伯利兹)          一顺10包/条          琥珀(红)
+九州(精品)              孔府特制甲级精品      远景(新)
+蓬莱阁(新品)            华荣(硬黄)            幸福(特醇两包)
+银象(淡尼加拉瓜)        凤烟（红软）          精品玉峰
+五叶神硬金特制出口香港   罗曼蒂克(5mg台湾)     双得乐(特制新)
+大青山(红）             金芒果（精金硬）      硬盒白金龙（特制）</code></pre>
+<p><strong>这些是卷烟，应该进 C07，但因为「垃圾名优先送 C00」的规则先命中而漏掉了。</strong></p>
+
+<h3>4.4 全库仍有 22,237 行卷烟散落在非 C07 桶</h3>
+<table>
+<tr><th>L1</th><th>卷烟词命中</th></tr>
+<tr><td>C04 家居</td><td class="bad">5,308</td></tr>
+<tr><td>C06 文具</td><td class="bad">5,140</td></tr>
+<tr><td>C02 酒类</td><td>4,396</td></tr>
+<tr><td>C01 食品</td><td>2,280</td></tr>
+<tr><td>C10 服饰</td><td>2,024</td></tr>
+<tr><td>C00</td><td>1,276</td></tr>
+<tr><td>C09 饮料</td><td>847</td></tr>
+<tr><td>C03 生鲜</td><td>484</td></tr>
+</table>
+<p><strong>这个规模（2.2 万行）远小于 C07 现有 9,715 行</strong>——说明卷烟的实际数量可能是现有 C07 的 3 倍。</p>
+
+<h2>五、发现三：C00 里有 44% 是真垃圾，56% 可救</h2>
+
+<h3>5.1 C00 的 323,800 行构成</h3>
+<table>
+<tr><th>类型</th><th>行数</th><th>占比</th><th>可判性</th></tr>
+<tr><td class="bad">纯数字</td><td class="bad">141,723</td><td class="bad">43.8%</td><td class="ok">确认为垃圾，不需处理</td></tr>
+<tr><td>5-7 字中文</td><td>60,480</td><td>18.7%</td><td class="ok">可判</td></tr>
+<tr><td>8+ 字中文</td><td>57,744</td><td>17.8%</td><td class="ok">可判</td></tr>
+<tr><td>3-4 字中文</td><td>34,428</td><td>10.6%</td><td class="ok">可判</td></tr>
+<tr><td>拼音/英文</td><td>23,476</td><td>7.3%</td><td class="warn">部分可判</td></tr>
+<tr><td>1-2 字中文</td><td>5,590</td><td>1.7%</td><td class="warn">语义模糊</td></tr>
+<tr><td>符号</td><td>359</td><td>0.1%</td><td class="ok">确认为垃圾</td></tr>
+</table>
+<p>C00 共 <strong>213,104</strong> 个不同名称。</p>
+
+<h3>5.2 可救部分的抽样</h3>
+<pre><code>幸运盒子盲盒        霸王（袋装）        集蜂堂口服液
+刺五加颗粒          萌小希布甸          黄金兴牛肉饼
+金美达果丹皮        广西南山瓷          惯性警察车
+北来香518克婴儿乐   红太阳和谐中华      航云3012皱纹纸
+健安JA-0309-30CM豪华盆                  存钱蛋
+羽球器材            鲁州五香驴          万春黄茶
+康福五仁香辣菜      老冰棍（白袋）      牛肉肠</code></pre>
+<p><strong>这些全部是有语义的，可以判。</strong>只是从来没有被处理过——因为它们落在 C00，而治理批次的策略是「从业务桶往外清」，不是「从 C00 往回捞」。</p>
+
+<h3>5.3 这改变了 C00 的角色定位</h3>
+<div class="key">
+<p><strong>原方案把 C00 定义为「未分类」，是一个需要消灭的问题。</strong></p>
+<p><strong>实测后应该重新定义：</strong></p>
+<table>
+<tr><th>C00 构成</th><th>行数</th><th>正确定位</th></tr>
+<tr><td>纯数字 / 符号 / 空</td><td>142,082（43.9%）</td><td class="ok"><strong>合法驻留</strong>——这些是「无商品名」的占位记录，永远无法分类</td></tr>
+<tr><td>有语义中文名</td><td>158,242（48.9%）</td><td class="warn"><strong>待处理队列</strong>——可救但未救</td></tr>
+<tr><td>拼音/英文 / 1-2 字</td><td>29,066（9.0%）</td><td class="warn"><strong>需额外手段</strong>——拼音可转，缩写不可判</td></tr>
+</table>
+<p><strong>所以「C00 归零」是一个错误目标。</strong>正确目标是：<strong>把 C00 拆成「合法驻留池」+「待处理队列」两个不同的东西</strong>，只有后者需要消灭。</p>
+</div>
+<div class="danger"><strong>这直接影响方案设计：</strong>原方案说「C00 必须为 0」，按实测永远做不到。<br>
+改为「C00 中『有语义中文名』的行数 ≤ 5,000」——这是一个可达成的目标，且给出了明确的工作量上限（约 15.8 万行待处理，去重后约 10 万个名称）。</div>
+<h2>六、快照表带来的新能力：精确评估每一批</h2>
+
+<h3>6.1 九份快照的覆盖率</h3>
+<table>
+<tr><th>快照</th><th>行数</th><th>实际发生变更</th><th>未变</th><th>变更率</th></tr>
+<tr><td>R16</td><td>8,902</td><td>8,902</td><td>0</td><td>100.0%</td></tr>
+<tr><td>R17</td><td>70,010</td><td>70,010</td><td>0</td><td>100.0%</td></tr>
+<tr><td>R18</td><td>61,161</td><td>58,842</td><td>2,319</td><td class="warn">96.2%</td></tr>
+<tr><td>R19</td><td>151,628</td><td>141,399</td><td>10,229</td><td class="warn">93.3%</td></tr>
+<tr><td>R20A</td><td>9,086</td><td>9,044</td><td>42</td><td>99.5%</td></tr>
+<tr><td>R20B</td><td>14,395</td><td>14,395</td><td>0</td><td>100.0%</td></tr>
+<tr><td>R20B2</td><td>168</td><td>168</td><td>0</td><td>100.0%</td></tr>
+<tr><td>R20C2</td><td>245</td><td>245</td><td>0</td><td>100.0%</td></tr>
+<tr><td>R20C3</td><td>2,071</td><td>2,071</td><td>0</td><td>100.0%</td></tr>
+<tr><th>合计</th><th>317,666</th><th>305,076</th><th>12,590</th><th>96.0%</th></tr>
+</table>
+<p><strong>快照覆盖了 30.5 万行变更</strong>，与实际改动 33.8 万行相比，覆盖率 90.2%。</p>
+<p>R18 和 R19 有 9~7% 的快照行最终没变——说明这两批存在「快照后又被其他批次改回」的情况，这是并发治理的副作用（v3 已指出）。</p>
+
+<h3>6.2 这给方案提供了一个必须纳入的机制</h3>
+<div class="key">
+<p><strong>快照表是这个项目最有价值的技术资产。</strong>它让每一次变更都可精确回滚、可精确评估。</p>
+<p><strong>方案 v1.0 通篇只在 S4/S5 提了一句「快照回滚」，没有把它制度化。建议改为：</strong></p>
+<ul>
+<li>每一次写库批次<strong>强制</strong>生成 <code>gov_{batch}_snapshot</code>，含 barcode / old_cat / old_path / old_src / old_conf</li>
+<li>快照行数必须等于该批次的 <code>input_rows</code>，不等则拒绝提交</li>
+<li>回滚脚本标准化为：<code>UPDATE mdm_goods g SET category_id=s.old_cat FROM gov_xxx_snapshot s WHERE g.barcode=s.barcode;</code></li>
+<li>快照保留期 ≥ 90 天（当前最新到 R16，最早 11-24 09:29，仅 5 小时）</li>
+</ul>
+</div>
+
+<h3>6.3 目前快照保留只覆盖了 5 小时</h3>
+<table>
+<tr><th>快照</th><th>最早时间</th></tr>
+<tr><td>gov_r16_snapshot</td><td>2026-11-24 08:50</td></tr>
+<tr><td>gov_r20c3_snapshot</td><td>2026-11-24 13:47</td></tr>
+</table>
+<p><strong>11-22 到 11-24 08:50 之间的所有变更（GOV-20261122-01 的 25.4 万行）没有任何快照</strong>——那是最早、最大的一批，现在完全不可回滚。</p>
+
+<h2>七、汇总：三轮实测的完整治理效果</h2>
+<table>
+<tr><th>批次</th><th>改动行</th><th>实际效果</th><th>评价</th></tr>
+<tr><td>GOV-20261122-01</td><td class="bad">253,628</td><td>初始建库映射</td><td class="warn">无快照，不可回滚</td></tr>
+<tr><td>GOV-20261123-AI</td><td>48,912</td><td>AI 语义裁定</td><td class="ok">有 history 50,596 条</td></tr>
+<tr><td>R16_ISBN_FIX</td><td>8,902</td><td>ISBN 书籍归位</td><td class="ok">正确（确定性证据）</td></tr>
+<tr><td>R17_ISBN_C06_MERGE</td><td>70,010</td><td>书籍合并到 C0604</td><td class="ok">正确</td></tr>
+<tr><td>R18_SNACK_CLEAN</td><td>61,161</td><td>零食清理</td><td class="warn">96.2% 生效</td></tr>
+<tr><td class="bad">R19_JUNK_TOBACCO</td><td class="bad">151,628（实变 141,399）</td><td class="bad">95.2% 送进 C00（清理垃圾名）</td><td class="warn">有正面价值但与名称不符</td></tr>
+<tr><td>R20A_ISBN_DICT</td><td>9,086</td><td>ISBN 词典补充</td><td class="ok">正确</td></tr>
+<tr><td>R20A_B1_REFILL_A</td><td>26,402</td><td>名称补齐</td><td class="bad">0 条 history，不可追溯</td></tr>
+<tr><td class="warn">R20B_DETERMINISTIC</td><td>14,395</td><td>名义三源，实际 96.9% 单源</td><td class="bad">0 条 history，不可追溯</td></tr>
+<tr><td>R20B2_DUAL</td><td>168</td><td>双源一致</td><td class="ok">100% 留痕</td></tr>
+<tr><td>R20C2_STEWARD</td><td>245</td><td>人工审定 100 条建门</td><td class="ok">100% 留痕，98% 精度</td></tr>
+<tr><td>R20C3_REVIEW_HF</td><td>2,071</td><td>人工审定 148 + 高频匹配</td><td class="ok">100% 留痕，但有药品错放</td></tr>
+</table>
+
+<h3>7.1 净效果</h3>
+<table>
+<tr><th>指标</th><th>基线 11-23 13:10</th><th>现在</th><th>净变化</th><th>解读</th></tr>
+<tr><td>C00 未分类</td><td>197,059</td><td>323,800</td><td class="bad">+126,741</td><td class="ok">其中 13.5 万是清理垃圾名，属正常</td></tr>
+<tr><td>C0604 图书报刊</td><td>0</td><td>78,234</td><td class="ok">+78,234</td><td class="ok">书籍归位，质量最高</td></tr>
+<tr><td>C01 食品</td><td>1,173,287</td><td>1,104,131</td><td class="ok">−69,156</td><td class="ok">挤掉非食品</td></tr>
+<tr><td>C04 家居</td><td>1,101,432</td><td>1,073,084</td><td class="ok">−28,348</td><td class="ok">同上</td></tr>
+<tr><td>C12 健康</td><td>6,212</td><td>9,351</td><td class="bad">+3,139</td><td class="bad">混入药品，需拆分</td></tr>
+</table>
+
+<h2>八、修订后的方案建议（v7 最终版）</h2>
+
+<h3>8.1 三个语义修正</h3>
+<table>
+<tr><th>项</th><th>原方案</th><th>v7 修订</th><th>依据</th></tr>
+<tr><td>C00 的目标</td><td>「未分类必须为 0」</td><td class="ok"><strong>改为「C00 中有语义中文名的行数 ≤ 5,000」</strong></td><td>实测 43.9% 是纯数字/符号，永远无法分类</td></tr>
+<tr><td>「其他」桶</td><td>每组一个</td><td class="warn">改为「驻留池」概念，与「待处理队列」分开</td><td>C00 的两类构成完全不同</td></tr>
+<tr><td>快照机制</td><td>S4/S5 提一句</td><td class="ok"><strong>提升为标准流程：每批次强制快照 + 行数校验 + 90 天保留</strong></td><td>快照是本项目最有效的技术资产</td></tr>
+</table>
+
+<h3>8.2 修订后的验收标准</h3>
+<table>
+<tr><th>#</th><th>指标</th><th>现状</th><th>阶段 1（1 周）</th><th>阶段 2（1 月）</th><th>阶段 3（持续）</th></tr>
+<tr><td>1</td><td>C00 中「有语义中文名」行数</td><td class="bad">158,242</td><td>≤ 100,000</td><td>≤ 30,000</td><td class="ok">≤ 5,000</td></tr>
+<tr><td>2</td><td>C00 中纯数字/符号（合法驻留）</td><td>142,082</td><td colspan="3" class="ok">不作为考核指标，允许长期存在</td></tr>
+<tr><td>3</td><td>单桶最大行数（不含驻留池）</td><td class="bad">515,363</td><td>≤ 300,000</td><td>≤ 100,000</td><td class="ok">≤ 50,000</td></tr>
+<tr><td>4</td><td>高频名称已判定率（≥10 次）</td><td>0%</td><td class="ok">100%</td><td>100%</td><td>100%</td></tr>
+<tr><td>5</td><td>精确名跨 ≥10 桶</td><td class="bad">2,590</td><td class="ok">0</td><td>0</td><td>0</td></tr>
+<tr><td>6</td><td>卷烟散落非 C07 桶</td><td class="bad">22,237</td><td>≤ 5,000</td><td class="ok">0</td><td>0</td></tr>
+<tr><td>7</td><td>C12 药品混入</td><td class="bad">2,041</td><td class="ok">0</td><td>0</td><td>0</td></tr>
+<tr><td>8</td><td>批次快照覆盖率</td><td class="bad">90.2%</td><td class="ok">100%</td><td>100%</td><td>100%</td></tr>
+<tr><td>9</td><td>批次 history 覆盖率</td><td class="warn">88%</td><td class="ok">100%</td><td>100%</td><td>100%</td></tr>
+</table>
+
+<h3>8.3 最终执行顺序</h3>
+<pre><code>【已完成】备份 + 权限 + 回滚链打通
+
+【第 1 步｜1 天】C12 药品拆分（合规刚需）
+  · C12: 1 → 5 叶子
+  · 迁移约 1.2 万行（含 C0101/C0305 的散落）
+
+【第 2 步｜1 天】卷烟归位（22,237 行散落 → C07）
+  · 含 R19 漏掉的 130 行 + 各桶散落的 2.2 万行
+  · 用烟草特征词 + 建议人工抽检 20%
+
+【第 3 步｜2 天】C0409 杂货桶打散
+  · 299,152 行 → 6 个叶子
+
+【第 4 步｜3 天】建三层骨架 + 品牌降级
+  · 先修云烟 222 条错挂
+
+【第 5 步｜1 天】高频名称 AI 判定
+  · 22,609 个「≥10 次」名称，46 批，11.2 小时
+  · 覆盖 1,336,841 行（30.9%）
+
+【第 6 步｜1 周】中频名称 + C00 待处理队列
+  · 114,890 个「≥3 次」名称
+  · C00 中 158,242 行有语义中文名的商品
+
+【第 7 步｜持续】长尾与治理机制
+  · 纯数字/符号进「驻留池」，不设消灭目标
+  · 季度审计：跨桶名称 / 精确名跨桶 / 卷烟散落 / C00 有语义名
+</code></pre>
+
+<h2>九、结论</h2>
+<div class="alert">
+<h3>七轮评审的最终判断</h3>
+<p><strong>方案 v1.0 的三个核心设计全部经过实测验证为正确：</strong></p>
+<ol>
+<li><strong>三层结构 + 只有叶子挂商品</strong> —— 卷烟散落 2.2 万行、药品散落 4 处、C0409 吸走一切，都是因为桶不够细</li>
+<li><strong>C12 从 1 叶子扩到 5</strong> —— 2,041 行药品混在保健食品里，是合规风险</li>
+<li><strong>C0409 打散到 6 叶子</strong> —— 锚点词精度测试的 3 个失败案例中 2.5 个由它导致</li>
+</ol>
+
+<p><strong>需要修正的是四个语义层的东西：</strong></p>
+<ol>
+<li>C00 的目标不是「归零」，是「有语义的行数 ≤ 5,000」</li>
+<li>「其他」桶要拆成「驻留池」和「待处理队列」</li>
+<li>快照机制要制度化为标准流程，不是可选项</li>
+<li>「三源融合」这类描述要与实际证据严格对应，不能夸大</li>
+</ol>
+
+<p><strong>现在可以开始了。</strong>环境四条全部打通：备份 ✓ 权限 ✓ 数据冻结 ✓ 留痕机制已修 ✓。</p>
+<p>建议从<strong>第 1 步 C12 药品拆分</strong>开始——规模最小（1.2 万行）、合规价值最高、能验证整套流程。</p>
+</div>
+
+<hr>
+<p class="small">本轮全部为静态分析，基于已冻结数据快照。治理表分析基于新授予的 SELECT 权限（此前 19 张表完全不可读）。<strong>评审过程只读，未改动任何业务数据</strong>；唯一的写操作是 v7 之前的 <code>GRANT SELECT</code>。<br>
+复算脚本：<code>/tmp/dsh_w*.py</code><br>
+前序报告：v1 评审、v2 勘误、v3 深入、v4 备份回滚、v5 停批后评估、v6 静态深度分析</p>
+
+</body>
+</html>

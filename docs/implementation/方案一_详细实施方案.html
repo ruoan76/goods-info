@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案一 · 商品数据治理详细实施方案（v1.0）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.scope{display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.scope .s{flex:1;min-width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+.scope .s.in{border-left:4px solid var(--teal)}
+.scope .s.out{border-left:4px solid var(--violet)}
+.scope b{display:block;font-size:13px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f0fdfa;color:var(--teal);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+h4{font-size:13px;margin:0 0 6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+pre{background:#1e293b;color:#e2e8f0;border-radius:10px;padding:16px 18px;font-size:11.5px;line-height:1.65;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+pre .k{color:#7dd3fc}pre .c{color:#94a3b8}pre .s{color:#86efac}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:110px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 5px;font-size:16px}
+.layer{display:flex;align-items:stretch;gap:12px;margin-bottom:8px}
+.layer .ln{flex:0 0 150px;border-radius:10px;padding:12px 14px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:center}
+.layer .ln small{font-weight:400;font-size:11px;opacity:.85;margin-top:3px}
+.layer .lt{flex:1;border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:12.5px;background:#fff}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}.layer{flex-direction:column}.layer .ln{flex:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>方案一 · 商品数据治理详细实施方案</h1>
+  <p>把 v3.2 设计转化为可直接执行的工程计划：技术选型 · WBS · 代码级实现 · 测试验收 · 交接</p>
+  <div class="meta"><span>输入：659 万行 → 446 万主档</span><span>版本 v1.0</span><span>5 阶段 / 约 23 工作日</span><span>2026-11-22</span></div>
+</header>
+
+<div class="scope">
+  <div class="s in"><b>本方案覆盖</b>环境与技术选型、5 阶段 WBS 与依赖、七步流水线逐代码实现、分类基线导入与回填、批次管理与重算覆盖、三层测试与 KPI 验收、风险应对、交付交接。</div>
+  <div class="s out"><b>配套文件（设计依据）</b><code>方案一_商品数据治理方案.html</code>（v3.2 设计）、<code>商品主数据治理_表结构.sql</code>（7 表 2 视图 DDL）、<code>商品条码规范.html</code>（准入标准）。本方案不重复设计，只讲"怎么落地执行"。</div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--teal)">5 阶段</div><div class="l">准备→建库→开发→试跑→验收</div></div>
+  <div class="kpi"><div class="n" style="color:var(--blue)">23 工作日</div><div class="l">单人实施估算（不含等待决策）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">7 步</div><div class="l">治理流水线，逐步可单测</div></div>
+  <div class="kpi"><div class="n" style="color:var(--violet)">4–5 GB</div><div class="l">成果库容量，单机可承载</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>实施目标与成功标准</h2>
+<p class="desc">这一节把"做完"定义清楚——什么算实施成功，避免交付争议。</p>
+<h3>1.1 实施目标</h3>
+<table>
+<tr><th style="width:22%">目标</th><th>可验证的终点</th></tr>
+<tr><td>治理成果落库</td><td>两份 CSV（659 万行）经七步流水线处理，产出 <code>mdm_goods</code> 446.3 万条唯一主档，一条码一行</td></tr>
+<tr><td>条码全程合规</td><td>主档内每条 barcode 均通过 GS1 校验位、非 <code>000</code> 前缀、长度 8/13 位；去除 8.79 万无效行</td></tr>
+<tr><td>分类可统计</td><td>分类树（10 大类/144 末级）+ 映射表就位；未分类率由 27.2% 降到 &lt; 5%；两个统计视图可直接查询</td></tr>
+<tr><td>过程可复现</td><td>任一批次可用旧规则版本组合重跑覆盖；批次表记录完整输入/输出/去除/判定统计</td></tr>
+<tr><td>可交接</td><td>11 项交付物移交方案二，trace 血缘结构对齐，方案二可直接续记票数</td></tr>
+</table>
+<h3>1.2 成功标准（上线门禁）</h3>
+<div class="grid3">
+<div class="card"><h4>数据正确</h4><p>主档行数与实测基线 4,463,464 一致（±抽检容差）；校验位 100% 通过；条码唯一率 100%。</p></div>
+<div class="card"><h4>指标达标</h4><p>自动判定覆盖率 ≥ 95%、分类覆盖率 ≥ 95%、来源码映射率 100%、A/B 级占比 ≥ 99%。</p></div>
+<div class="card"><h4>工程可运维</h4><p>全量重跑一次成功、耗时可接受；失败可按批次重跑；无残留中间表囤数据。</p></div>
+</div>
+<div class="note amber"><strong>不含在本次成功标准内</strong>（方案二职责）：门店实际成交价存储与扫码校准、不同码同物（路径 C）归并、分类日常维护、下游分发。本方案只保证把基线治干净、交出去。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>技术选型与环境准备</h2>
+<p class="desc">选型原则：只用在当前环境验证过、单机可承载的组件，不引入未验证的重型框架。</p>
+<h3>2.1 选型与依据（全部实测验证）</h3>
+<table>
+<tr><th style="width:18%">层次</th><th style="width:30%">选型</th><th>依据 / 为什么不选别的</th></tr>
+<tr><td>处理引擎</td><td>Python 3.13 标准库 <code>csv</code> + <code>sqlite3</code> + <code>collections</code></td><td>本机 pip 走代理超时，pandas 无法安装；此前全量分析用标准库流式扫描 659 万行约 1 分钟完成，性能足够。<strong>不引入 pandas / Spark / Flink</strong>——446 万规模用不上，且与已验证路径脱节。</td></tr>
+<tr><td>分组中间态</td><td>SQLite 临时库（落 <code>/tmp</code>，用完删除）</td><td>446 万条码无法全部放进内存 dict 长期驻留；用临时库按 barcode 聚合（每码 ≤ 2 票）稳定可靠。这是<strong>计算临时文件，不是成果库中间表</strong>，不违反"过程不落库"。</td></tr>
+<tr><td>成果存储</td><td>MySQL 8.0 单机 / utf8mb4</td><td>4–5 GB 含索引，单机轻松承载；无需分区、分库分表、冷热分离。直接执行配套 7 表 2 视图 DDL。</td></tr>
+<tr><td>语义判定</td><td>规则 + 品类词典优先；AI 语义判定作为可插拔步骤</td><td>名称平票 56.3 万中 14.5 万由包含关系规则解决；其余 41.9 万走语义。<strong>合规未定论前</strong>，AI 步骤以配置开关降级：低置信进隔离区、不阻塞主流程。</td></tr>
+<tr><td>调度</td><td>命令行脚本 + 批次号参数（后续可挂 cron / 调度平台）</td><td>治理是"按批次运行"的批处理，不是流式服务；先做到可重复执行、可传参，调度平台按实际需要再接。</td></tr>
+</table>
+<h3>2.2 环境清单</h3>
+<table>
+<tr><th style="width:24%">项</th><th>要求</th></tr>
+<tr><td>硬件</td><td>单机 8 核 / 16 GB 内存 / 100 GB 可用磁盘（源 CSV 1.4 GB + 临时库 + 成果库 5 GB + 余量）</td></tr>
+<tr><td>Python</td><td>3.13（用系统自带解释器即可，<code>/Users/tianfch/.workbuddy/binaries/python/versions/3.13.12/bin/python3</code>）；<strong>无需第三方包</strong></td></tr>
+<tr><td>MySQL</td><td>8.0，<code>utf8mb4_0900_ai_ci</code>；建库账号具备 DDL / DML 权限</td></tr>
+<tr><td>源数据</td><td>两份 CSV 保持原样放在只读目录，作为原始快照与回查依据，治理过程不改动</td></tr>
+</table>
+<h3>2.3 目录与产物规范</h3>
+<pre><span class="c"># 实施工作目录（建议，非强制）</span>
+goods_mdm_impl/
+├── config.py              <span class="c"># 路径、阈值、权重、批次号、AI开关</span>
+├── barcode_spec.py        <span class="c"># 校验位函数 + 四级准入（复用规范第3节）</span>
+├── step01_admit.py        <span class="c"># 条码准入</span>
+├── step02_group.py        <span class="c"># 按码分组 → SQLite 临时库</span>
+├── step03_04_govern.py    <span class="c"># 异物判别 + 逐字段投票</span>
+├── step05_06_decide.py    <span class="c"># 分类归一 + 众数落定 + trace</span>
+├── step07_load.py         <span class="c"># 写主档 + 批次 + 隔离区</span>
+├── category_seed.sql      <span class="c"># 分类树 + 映射基线（阶段1导入）</span>
+├── verify.py              <span class="c"># 全量对账 + KPI 采集</span>
+└── data/                  <span class="c"># 源 CSV（只读）+ /tmp 临时库</span></pre>
+<div class="note teal"><strong>配置与代码分离</strong>：阈值（如 AI 置信 0.9 / 0.5）、来源权重、分类映射、规则版本都走 <code>config.py</code> 与数据库配置表，改规则不改代码——这是"用旧版本可重跑"的前提。</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>五阶段 WBS 与依赖</h2>
+<p class="desc">23 个工作日的任务分解。每阶段有明确入口、出口与验收点；阶段 0 的决策不完成，后续不启动。</p>
+<table>
+<tr><th style="width:15%">阶段</th><th style="width:8%">工期</th><th style="width:37%">关键任务（WBS）</th><th style="width:20%">出口产物</th><th>依赖 / 门禁</th></tr>
+<tr><td><span class="tag t-amber">0 准备</span></td><td>3 天</td><td>冻结分类基线；确认 55 卷烟码上卷；确认来源权重；送模合规定论；确认异物溯源责任</td><td>《基线冻结单》+ 配置参数</td><td class="bad">业务拍板（阻断后续）</td></tr>
+<tr><td><span class="tag t-blue">1 建库</span></td><td>2 天</td><td>执行 7 表 2 视图 DDL；导入分类树/映射/来源权重；建目录与批次初始化</td><td>空库 + 基线数据</td><td>阶段 0 完成</td></tr>
+<tr><td><span class="tag t-teal">2 开发</span></td><td>10 天</td><td>七步流水线编码；每步单元测试；小样本（1 万条码）串通</td><td>可执行脚本 + 单测</td><td>阶段 1 完成</td></tr>
+<tr><td><span class="tag t-violet">3 试跑</span></td><td>5 天</td><td>全量 659 万行跑通；KPI 实测；阈值调优；抽检 decision_trace</td><td>首版主档 + 批次报告</td><td>阶段 2 完成</td></tr>
+<tr><td><span class="tag t-gray">4 验收</span></td><td>3 天</td><td>KPI 验收；重算覆盖演练；交付物清单核对；移交方案二</td><td>《验收报告》+ 交接</td><td>KPI 全部达标</td></tr>
+</table>
+<div class="note"><strong>并行与缓冲</strong>：阶段 1 的数据库搭建可与阶段 2 的脚本框架并行（不同人时）。工期按单人实施估；若阶段 0 决策拖延，工期顺延——这是唯一的关键路径风险。</div>
+</section>
+
+<section>
+<h2><span class="no">4</span>阶段 0：准备与基线冻结</h2>
+<p class="desc">本阶段不写代码，只做决策与确认——这些是流水线里"不能由程序替业务决定"的部分。</p>
+<table>
+<tr><th style="width:24%">待确认项</th><th style="width:38%">本方案建议值（可直接采纳）</th><th>确认人 / 出口</th></tr>
+<tr><td>分类基线</td><td>沿用 goods 的 10 大类 / 144 末级，内部生成稳定 <code>category_id</code>，旧 02/03 编码作 <code>external_code</code></td><td>业务负责人签字</td></tr>
+<tr><td>55 卷烟细分码</td><td>ROLLUP 上卷到"卷烟"末级，原细分码保留在映射表 <code>source_code</code> 不丢粒度</td><td>业务负责人签字</td></tr>
+<tr><td>来源权重</td><td><code>goods_csv = 0.9</code>（字段全）、<code>merged_csv = 0.7</code>（池大但稀疏）</td><td>业务负责人签字</td></tr>
+<tr><td>售价语义</td><td>主档 <code>outprice</code> = 参考价（比价/统计基线），非门店权威成交价</td><td>业务负责人签字</td></tr>
+<tr><td>送模合规</td><td>境内/私有化模型、脱敏、DPA 禁训练留存、出境评估——决定 AI 步骤能否启用</td><td>合规/法务书面结论</td></tr>
+<tr><td>异物溯源责任</td><td>隔离区 SLA 的责任人/团队、重新赋码的执行机制</td><td>运营负责人指定</td></tr>
+</table>
+<div class="note red"><strong>阻断规则</strong>：前四项任一未确认 → 破局规则无法定稿、分类口径会漂移，<strong>不得进入阶段 1</strong>。合规未定论 → AI 语义步骤以开关关闭降级（规则能判的照常判、判不了的进隔离区），主流程可继续，但需在验收时标注覆盖率口径。</div>
+</section>
+
+<section>
+<h2><span class="no">5</span>阶段 1：建库与配置</h2>
+<p class="desc">执行配套 DDL，导入分类基线，初始化批次与权重配置。</p>
+<h3>5.1 执行步骤</h3>
+<pre><span class="c"># 1) 建库建表（配套 SQL 可直接执行）</span>
+mysql -u root -p &lt; 商品主数据治理_表结构.sql
+
+<span class="c"># 2) 校验表/视图数量：应得 7 表 + 2 视图</span>
+mysql -u root -p goods_mdm -e "SHOW TABLES;"
+
+<span class="c"># 3) 导入分类树与映射（category_seed.sql，阶段0冻结后生成）</span>
+mysql -u root -p goods_mdm &lt; category_seed.sql
+
+<span class="c"># 4) 确认来源权重默认值已写入</span>
+mysql -u root -p goods_mdm -e "SELECT * FROM sys_source_trust;"</pre>
+<h3>5.2 导入基线核对</h3>
+<table>
+<tr><th style="width:30%">核对项</th><th>期望结果</th></tr>
+<tr><td><code>mdm_category</code> 行数</td><td>大类 10 + 末级 144 + 未分类占位 1 ≈ 155 行；<code>category_path</code> 物化路径完整</td></tr>
+<tr><td><code>mdm_category_map</code> 行数</td><td>覆盖两文件全部来源分类码；55 卷烟细分码为 <code>ROLLUP</code>；<code>01999999</code> 为 <code>UNMAPPED</code></td></tr>
+<tr><td><code>sys_source_trust</code></td><td>2 行：goods_csv 0.9 / merged_csv 0.7</td></tr>
+<tr><td>统计视图</td><td><code>v_goods_category_stat</code> / <code>v_category_quality</code> 可 SELECT（此时为空主档，返回 0 行但不报错）</td></tr>
+</table>
+<div class="note amber"><strong>分类树的生成方式</strong>：从 goods.csv 抽 <code>SORT_ID→SORT_NAME</code>、<code>PARENT_SORT_ID→PARENT_SORT_NAME</code>（此前核验 0 冲突），按 02/03 编码规律生成 <code>category_id</code> 与物化路径；内部锚点用稳定的 Cxx 顺序码，旧编码存 <code>external_code</code>。这段抽取脚本纳入 <code>category_seed.sql</code> 的生成步骤。</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>处理架构：两遍扫描 + 临时分组</h2>
+<p class="desc">七步流水线在物理上分两遍完成，只有最后一步写成果库。</p>
+<div class="layer"><div class="ln" style="background:#64748b">第一遍 · 扫描<small>不写成果库</small></div><div class="lt">读两份 CSV → <strong>步骤 1 条码准入</strong>（无效即丢，只计数）→ <strong>步骤 2 按码分组</strong>写入 SQLite 临时库（每 barcode 聚合 ≤ 2 票）。</div></div>
+<div class="layer"><div class="ln" style="background:#2563eb">第二遍 · 治理<small>内存逐组处理</small></div><div class="lt">从临时库逐组读出 → <strong>步骤 3 异物判别 → 4 投票 → 5 分类归一 → 6 众数落定</strong>，全部在内存完成，生成主档行 + trace + 隔离行。</div></div>
+<div class="layer"><div class="ln" style="background:#0d9488">写出 · 批次<small>唯一落库</small></div><div class="lt"><strong>步骤 7</strong> 批量写 <code>mdm_goods</code> / <code>dq_quarantine</code> / <code>sys_gov_batch</code>；处理完删除 SQLite 临时库。</div></div>
+<div class="note teal"><strong>为什么分两遍</strong>：第一遍把 659 万行压缩成 446 万组（每组最多 2 条），第二遍只处理"组"，内存占用可控。SQLite 临时库是纯计算产物，<code>step07</code> 完成后 <code>os.remove()</code> 删除——成果库里不出现任何中间表，符合精简原则。</div>
+</section>
+
+<section>
+<h2><span class="no">7</span>步骤 1–2 实现：条码准入与按码分组</h2>
+<h3>7.1 步骤 1 · 条码准入</h3>
+<p class="desc">直接复用《商品条码规范 v1.0》第 3 节函数，四级准入：纯数字 → 长度 8/13 → 校验位 → 非 000 前缀。</p>
+<pre><span class="k">def</span> check13(s):
+    d = [int(c) <span class="k">for</span> c <span class="k">in</span> s]
+    t = sum(d[0:12:2]) + 3*sum(d[1:12:2])
+    <span class="k">return</span> (10 - t % 10) % 10 == d[12]
+
+<span class="k">def</span> check8(s):
+    d = [int(c) <span class="k">for</span> c <span class="k">in</span> s]
+    t = 3*sum(d[0:7:2]) + sum(d[1:7:2])
+    <span class="k">return</span> (10 - t % 10) % 10 == d[7]
+
+<span class="k">def</span> admit(bc):                       <span class="c"># 返回 (bool, 去除原因)</span>
+    bc = bc.strip()
+    <span class="k">if not</span> bc.isdigit():  <span class="k">return</span> <span class="k">False</span>, <span class="s">'NON_DIGIT'</span>
+    <span class="k">if</span> len(bc) <span class="k">not in</span> (8, 13): <span class="k">return</span> <span class="k">False</span>, <span class="s">'BAD_LEN'</span>
+    <span class="k">if</span> bc.startswith(<span class="s">'000'</span>): <span class="k">return</span> <span class="k">False</span>, <span class="s">'STORE_CODE'</span>
+    ok = check13(bc) <span class="k">if</span> len(bc)==13 <span class="k">else</span> check8(bc)
+    <span class="k">return</span> (ok, <span class="s">'VALID'</span> <span class="k">if</span> ok <span class="k">else</span> <span class="s">'BAD_CHECK'</span>)</pre>
+<div class="note"><strong>自检门禁</strong>：阶段 2 单测必须先跑 GS1 官方样例 <code>96385074</code>（EAN-8）、<code>6901234567892</code>（EAN-13）均为通过；再用全量核算基线对账——merged 去除 76,812 / goods 去除 11,059，数字不符即停止。</div>
+<h3>7.2 步骤 2 · 按码分组（SQLite 临时库）</h3>
+<pre><span class="c"># 临时库只存治理必需字段，每张源表一次扫描写入</span>
+con.execute(<span class="s">"CREATE TABLE grp(bc TEXT, src TEXT, name TEXT, sort_id TEXT,"</span>
+            <span class="s">" unit TEXT, inprice REAL, outprice REAL)"</span>)
+<span class="k">for</span> row <span class="k">in</span> csv.DictReader(open(path, encoding=<span class="s">'utf-8-sig'</span>)):
+    bc = row[<span class="s">'BARCODE'</span>].strip()
+    ok, reason = admit(bc)
+    batch_cnt[reason] += 1
+    <span class="k">if not</span> ok: <span class="k">continue</span>          <span class="c"># 无效直接丢弃，只计数</span>
+    con.execute(<span class="s">"INSERT INTO grp VALUES(?,?,?,?,?,?,?)"</span>, (
+        bc, src, row.get(<span class="s">'GODS_NAME'</span>), row.get(<span class="s">'SORT_ID'</span>),
+        row.get(<span class="s">'UNIT_NAME'</span>), f(row.get(<span class="s">'INPRICE'</span>)),
+        f(row.get(<span class="s">'OUTPRICE'</span>))))
+con.execute(<span class="s">"CREATE INDEX idx_bc ON grp(bc)"</span>)</pre>
+<div class="note amber"><strong>字段裁剪</strong>：扩展字段（规格/产地/等级/保质期等）空值率 98–100%，<strong>不进临时库、不迁移</strong>。只保留参与决策的 6 个字段，这是"有效为主"的落地点。</div>
+</section>
+
+<section>
+<h2><span class="no">8</span>步骤 3–4 实现：异物判别与逐字段投票</h2>
+<h3>8.1 步骤 3 · 同码异物判别</h3>
+<p class="desc">按条码分组后，组内名称语义无关的是"同码异物"（如鞋垫 vs 海参水饺），不得融合，进隔离区。</p>
+<pre><span class="k">def</span> norm(s):
+    <span class="c"># 归一化：去空格/括号内容/规格数字，转小写</span>
+    <span class="k">return</span> re.sub(<span class="s">r'[\s\(\)（）0-9]+'</span>, <span class="s">''</span>, (s <span class="k">or</span> <span class="s">''</span>)).lower()
+
+<span class="k">def</span> bigram_jaccard(a, b):
+    A = {a[i:i+2] <span class="k">for</span> i <span class="k">in</span> range(len(a)-1)}
+    B = {b[i:i+2] <span class="k">for</span> i <span class="k">in</span> range(len(b)-1)}
+    <span class="k">return</span> len(A&amp;B)/len(A|B) <span class="k">if</span> A|B <span class="k">else</span> 0.0
+
+<span class="c"># 组内仅 2 票：相似度 &lt; 0.2 判疑似异物 → 转 AI/人工语义确认 → 隔离</span>
+<span class="k">if</span> len(group) == 2 <span class="k">and</span> bigram_jaccard(norm(g[0][<span class="s">'name'</span>]),
+                                          norm(g[1][<span class="s">'name'</span>])) &lt; 0.2:
+    quarantine.append(...); <span class="k">continue</span>   <span class="c"># 禁止融合</span></pre>
+<div class="note red"><strong>硬约束</strong>：同码异物是两个真实商品共用一个码，AI 再准也只能"留一删一"。一律进 <code>dq_quarantine</code>（<code>issue_type=SAME_CODE_DIFF_GOODS</code>），走溯源→重新赋码→别名解绑→申诉闭环，设 SLA。<strong>禁止以隔离代替修复</strong>。相似度阈值 0.2 为初值，阶段 3 用抽检调优。</div>
+<h3>8.2 步骤 4 · 逐字段投票</h3>
+<p class="desc">每字段收集候选值与票数（每来源 1 票），流式计数，不落候选明细表。</p>
+<pre><span class="k">def</span> vote(group, field):
+    cands = {}
+    <span class="k">for</span> r <span class="k">in</span> group:
+        v = r.get(field)
+        <span class="k">if</span> v <span class="k">not in</span> (<span class="k">None</span>, <span class="s">''</span>):
+            cands.setdefault(v, []).append(r[<span class="s">'src'</span>])
+    <span class="k">return</span> cands   <span class="c"># {候选值: [来源列表]}，最多 2 票</span></pre>
+</section>
+
+<section>
+<h2><span class="no">9</span>步骤 5–6 实现：分类归一与众数落定</h2>
+<h3>9.1 步骤 5 · 分类归一</h3>
+<pre><span class="k">def</span> classify(field_votes, barcode, trace):
+    <span class="c"># ① 查映射表：来源码 → 统一分类（DIRECT/ROLLUP/FILLBACK/UNMAPPED）</span>
+    mapped = [lookup_map(src, v) <span class="k">for</span> v, srcs <span class="k">in</span> field_votes.items()
+              <span class="k">for</span> src <span class="k">in</span> srcs]
+    <span class="k">if</span> mapped <span class="k">and</span> all(mapped):
+        <span class="k">return</span> adopt_by_trust(mapped, trace)          <span class="c"># 冲突按来源权重</span>
+    <span class="c"># ② 未分类：词典/品牌词优先 → AI 回填（置信 ≥0.9 自动落定）</span>
+    <span class="k">if</span> hit_dictionary(goods_name): <span class="k">return</span> dict_category, <span class="s">'MAPPING'</span>, 1.0
+    cat, conf = ai_fillback(goods_name)  <span class="k">if</span> AI_ENABLED <span class="k">else</span> (<span class="k">None</span>, 0)
+    <span class="k">if</span> conf &gt;= 0.9:  <span class="k">return</span> cat, <span class="s">'AI_FILLBACK'</span>, conf
+    <span class="k">if</span> 0.5 &lt;= conf &lt; 0.9:
+        quarantine.append((barcode, <span class="s">'CATEGORY_LOW_CONF'</span>, ...))  <span class="c"># 不阻塞</span>
+    <span class="k">return</span> UNCLASSIFIED_ID, <span class="s">'UNCLASSIFIED'</span>, conf  <span class="c"># 兜底，看板单列</span></pre>
+<div class="note"><strong>规则优先省成本</strong>：未分类 63.8 万（goods），先用品牌/品类词词典命中（"白酒""挂面""牙膏"等）直接归类，不调模型；只有词典未命中的才走 AI。AI 不可用时全部降为 <code>UNCLASSIFIED</code> + 低置信隔离，不阻塞主流程。</div>
+<h3>9.2 步骤 6 · 众数落定与平票破局</h3>
+<p class="desc">两票一致直接落定；1:1 平票按字段破局链处理（规则编码写进 trace）。</p>
+<table>
+<tr><th style="width:12%">字段</th><th>破局优先级（依次尝试）</th></tr>
+<tr><td>名称</td><td>① <code>TIE_C1_CONTAINS</code> 一方包含另一方取更长（14.5 万）→ ② <code>TIE_C2_TRUST</code> 权重高者 → ③ <code>TIE_C3_SEMANTIC</code> 语义判定（41.9 万）</td></tr>
+<tr><td>售价/进价</td><td>① 排除明显异常（0 / ≥99999 / &gt;1 万）→ ② 排除进价&gt;售价方 → ③ <code>TIE_C2_TRUST</code> → ④ <code>TIE_C4_MEDIAN</code> 取接近<strong>上批次冻结品类</strong>中位数者（首轮跳过此级）</td></tr>
+<tr><td>单位/分类</td><td><code>TIE_C2_TRUST</code> 权重高者；分类还要先经映射归一</td></tr>
+</table>
+<pre><span class="k">def</span> decide(cands, field, trace, prev_median):
+    <span class="k">if</span> len(cands) == 1:
+        v = next(iter(cands)); trace[field] = {<span class="s">'v'</span>: v, <span class="s">'src'</span>: cands[v][0], <span class="s">'rule'</span>: <span class="s">'MODE'</span>}
+        <span class="k">return</span> v
+    <span class="c"># 平票破局</span>
+    vals = list(cands)
+    <span class="k">if</span> field == <span class="s">'GOODS_NAME'</span>:
+        <span class="k">if</span> vals[0] <span class="k">in</span> vals[1]: w, rule = vals[1], <span class="s">'TIE_C1_CONTAINS'</span>
+        <span class="k">elif</span> vals[1] <span class="k">in</span> vals[0]: w, rule = vals[0], <span class="s">'TIE_C1_CONTAINS'</span>
+        <span class="k">else</span>: w, rule = by_trust(cands), <span class="s">'TIE_C2_TRUST'</span>  <span class="c"># 或语义判定</span>
+    <span class="k">elif</span> field <span class="k">in</span> (<span class="s">'OUTPRICE'</span>,<span class="s">'INPRICE'</span>):
+        cleaned = drop_abnormal(cands)                     <span class="c"># 异常 + 倒挂</span>
+        w = by_trust(cleaned) <span class="k">if</span> len(cleaned)==1 <span class="k">else</span> (
+            min(cands, key=lambda x: abs(x-prev_median)) <span class="k">if</span> prev_median <span class="k">else</span> by_trust(cands))
+        rule = <span class="s">'TIE_C4_MEDIAN'</span> <span class="k">if</span> prev_median <span class="k">else</span> <span class="s">'TIE_C2_TRUST'</span>
+    trace[field] = {<span class="s">'v'</span>: w, <span class="s">'votes'</span>: <span class="s">'1:1'</span>, <span class="s">'rule'</span>: rule, <span class="s">'win'</span>: cands[w][0]}
+    <span class="k">return</span> w</pre>
+<div class="note amber"><strong>中位数不循环依赖</strong>：<code>TIE_C4_MEDIAN</code> 用的是<strong>上一冻结批次</strong>的品类中位数（阶段 3 试跑时首轮无上批次则跳过此级、走权重）。绝不用本轮正在裁决的分类算中位数——这是评审指出的循环依赖，实现时必须按批次隔离。</div>
+</section>
+
+<section>
+<h2><span class="no">10</span>步骤 7 实现：写主档与批次管理</h2>
+<h3>10.1 批量写主档</h3>
+<pre><span class="c"># 批量 upsert，按主键 barcode；命名/分类/价格/trace 一次写入</span>
+INSERT_SQL = <span class="s">"""
+INSERT INTO mdm_goods
+ (barcode, goods_name, category_id, category_path, category_source,
+  category_confidence, unit_id, inprice, outprice, quality_grade,
+  decision_trace, governance_batch, status)
+VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'ACTIVE')
+ON DUPLICATE KEY UPDATE
+ goods_name=VALUES(goods_name), outprice=VALUES(outprice),
+ decision_trace=VALUES(decision_trace), version=version+1,
+ governance_batch=VALUES(governance_batch)
+"""</span>
+<span class="c"># 每 5000 行 executemany 提交一次；trace 用 json.dumps 序列化</span></pre>
+<div class="note"><strong>decision_trace 结构</strong>（血缘契约，方案二直接续记）：一致字段 <code>{"v":...,"src":...,"rule":"MODE"}</code>；冲突字段多记 <code>votes/rule/win</code>。全量 trace 约 399–504 字节/条，是容量 4–5 GB 的主因——写库时不要压缩掉这些字段，否则血缘丢失。</div>
+<h3>10.2 批次记录与重算覆盖</h3>
+<pre><span class="c"># 批次开始时插入 RUNNING，结束时回填统计</span>
+INSERT INTO sys_gov_batch (batch_id, batch_type, rule_version, input_rows, started_at)
+VALUES ('GOV-20261122-01','FULL','r3.2+llm-v1+prompt-2+catmap-1',6591245,NOW());
+
+<span class="c"># 结束时回填（覆盖率分子/分母来自步骤6计数）</span>
+UPDATE sys_gov_batch SET
+ valid_rows=6503374, excluded_rows=87871, output_rows=4463464,
+ quarantined_rows=?, recategorized_rows=?,
+ auto_decided_rows=?, ai_decided_rows=?, finished_at=NOW(), status='SUCCESS'
+WHERE batch_id='GOV-20261122-01';</pre>
+<div class="note red"><strong>回滚的准确说法</strong>：出错时用<strong>旧 rule_version 组合重跑一个批次覆盖</strong>（<code>ON DUPLICATE KEY UPDATE</code> 覆盖同名主键）。这是"重算覆盖"，<strong>不是逐字段回滚</strong>——旧值被覆盖后不保留、无法对比改了什么。若需差异对比，回滚时临时生成一份旧主档快照表（非常驻）；下游已消费的数据由方案二变更通知触发刷新。</div>
+</section>
+
+<section>
+<h2><span class="no">11</span>分类专项实施</h2>
+<p class="desc">分类是统计与品类管理的基石，单独强调落地步骤。</p>
+<table>
+<tr><th style="width:20%">环节</th><th style="width:40%">实施动作</th><th>验收</th></tr>
+<tr><td>基线抽取</td><td>从 goods.csv 抽 ID↔名称、ID↔父ID（0 冲突），按 02/03 规律生成 <code>category_id</code> + 物化路径</td><td>10 大类 / 144 末级 / 1 未分类，路径完整</td></tr>
+<tr><td>映射填充</td><td>来源码自动生成 DIRECT；merged 独有 55 卷烟码设 ROLLUP；<code>01999999</code> 设 UNMAPPED</td><td>来源码映射率 100%（每个码都有目标或明确 UNMAPPED）</td></tr>
+<tr><td>冲突裁决</td><td>34.5 万跨文件分类冲突经 <code>TIE_C2_TRUST</code> 落定，依据写 trace</td><td>抽检 trace 可追溯裁决来源与规则</td></tr>
+<tr><td>未分类回填</td><td>词典命中 → AI 回填（≥0.9 自动）→ 低置信隔离 → 兜底 UNCLASSIFIED</td><td>未分类率 27.2% → &lt; 5%</td></tr>
+<tr><td>统计验证</td><td>用 <code>v_goods_category_stat</code> 按 parent_name 聚合，与原始分类分布比对</td><td>视图可出数、口径与基线一致</td></tr>
+</table>
+<div class="note teal"><strong>不追求一次性归零</strong>：首轮把未分类率降到 &lt; 5% 即为达标；剩余疑难由方案二在日常运营中结合新品上报与抽检持续收敛。治理阶段建好映射与回填通道即可。</div>
+</section>
+
+<section>
+<h2><span class="no">12</span>测试方案：三层验证</h2>
+<table>
+<tr><th style="width:16%">层级</th><th style="width:34%">测试内容</th><th style="width:28%">方法</th><th>通过标准</th></tr>
+<tr><td>单元测试</td><td>校验位函数、四级准入、各破局规则、Jaccard、分类映射查找</td><td>GSI 官方样例 + 构造边界用例（000 码、异常长度、倒挂价、包含关系名称）</td><td>全部用例通过；样例输出与预期一致</td></tr>
+<tr><td>集成测试</td><td>抽 1 万条码端到端跑七步，比对 decision_trace 与预期采纳值</td><td>小样本串通，人工核对 100 条 trace 的"采纳值/票数/规则"</td><td>无写库报错；trace 字段完整、规则编码正确</td></tr>
+<tr><td>全量对账</td><td>主档行数、去重数、分类覆盖率与实测基线比对</td><td><code>verify.py</code> 跑全量 SQL 对账（见第 13 节）</td><td>与 4,463,464 等基线一致；KPI 达标</td></tr>
+</table>
+<div class="note amber"><strong>抽检不建标注集</strong>：按"实用为主"决策，不建 1–2 万标注真值集。抽检方式=从主档随机抽 200 条，人工核对 <code>decision_trace</code> 是否与实际采纳值一致、规则编码是否合理，记录在验收报告中。这满足"可验证"而不用囤标注表。</div>
+</section>
+
+<section>
+<h2><span class="no">13</span>KPI 验收与采集 SQL</h2>
+<p class="desc">所有 KPI 都能从已建的表/字段直接采集，不另建统计表。</p>
+<pre><span class="c">-- 主档总览与条码唯一率</span>
+SELECT COUNT(*) AS total,
+       COUNT(DISTINCT barcode) AS unique_bc,
+       SUM(status='ACTIVE') AS active,
+       SUM(quality_grade IN ('A','B')) AS ab
+FROM mdm_goods;
+
+<span class="c">-- 自动判定覆盖率 = auto /(auto+ai)，取自批次表</span>
+SELECT auto_decided_rows/(auto_decided_rows+ai_decided_rows) AS auto_coverage
+FROM sys_gov_batch WHERE batch_id='GOV-20261122-01';
+
+<span class="c">-- 分类覆盖率（v_category_quality 视图，零存储）</span>
+SELECT SUM(goods_count) AS total,
+       SUM(unclassified) AS unclassified,
+       1 - SUM(unclassified)/SUM(goods_count) AS category_coverage
+FROM v_category_quality;
+
+<span class="c">-- 校验位通过率复核（对主档 barcode 全量跑 admit()）</span>
+<span class="c">-- expect 100% ；来源码映射率：SELECT SUM(status='UNMAPPED') ...</span></pre>
+<table>
+<tr><th style="width:32%">指标</th><th style="width:18%">目标</th><th>采集来源</th></tr>
+<tr><td>条码唯一率 / 校验位通过率</td><td class="good">100% / 100%</td><td>主档 COUNT DISTINCT / admit() 复核</td></tr>
+<tr><td>补 0 码去除率</td><td class="good">100%</td><td><code>sys_gov_batch.excluded_rows</code> 明细分类计数</td></tr>
+<tr><td>自动判定覆盖率</td><td class="good">≥ 95%</td><td><code>auto_decided/(auto+ai)</code></td></tr>
+<tr><td>分类覆盖率 / 来源码映射率</td><td class="good">≥ 95% / 100%</td><td><code>v_category_quality</code> / <code>mdm_category_map</code></td></tr>
+<tr><td>A/B 级占比 / 隔离闭环率</td><td class="good">≥ 99% / 100%</td><td>主档 quality_grade / 隔离区 status</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">14</span>风险与应对</h2>
+<table>
+<tr><th style="width:24%">风险</th><th style="width:10%">等级</th><th>应对</th></tr>
+<tr><td>阶段 0 决策拖延（分类/权重/合规）</td><td><span class="tag t-red">高</span></td><td>用本方案建议值作默认，业务可在配置表调整；合规未定则 AI 步骤开关关闭降级，不阻塞主流程</td></tr>
+<tr><td>AI 误判/过度自信</td><td><span class="tag t-amber">中</span></td><td>词典优先、阈值 0.9/0.5 分级；低置信进隔离而非采纳；抽检 200 条核对 trace</td></tr>
+<tr><td>同码异物被错误融合</td><td><span class="tag t-red">高</span></td><td>Jaccard &lt; 0.2 强制隔离、禁止融合；SLA + 溯源责任人在阶段 0 指定</td></tr>
+<tr><td>重算覆盖误操作丢数据</td><td><span class="tag t-amber">中</span></td><td>批次号唯一、先写 RUNNING；重跑前备份主档快照表（非常驻）；演练验证后再上线</td></tr>
+<tr><td>容量/性能超预期</td><td><span class="tag t-gray">低</span></td><td>实测 4–5 GB 单机可承载；批量写 5000 行/批；临时库用完即删</td></tr>
+<tr><td>分类口径漂移</td><td><span class="tag t-amber">中</span></td><td><code>category_id</code> 稳定锚点 + 旧编码 external_code；中位数用上批次冻结值，不用本轮未稳分类</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">15</span>责任分工与交付交接</h2>
+<h3>15.1 简化责任分工</h3>
+<table>
+<tr><th style="width:22%">角色</th><th>职责</th></tr>
+<tr><td>数据工程师（主）</td><td>阶段 1–4 全部实现：建库、七步流水线、试跑调优、对账验收</td></tr>
+<tr><td>业务负责人</td><td>阶段 0 拍板：分类基线、卷烟码、来源权重、售价语义；阶段 4 验收签字</td></tr>
+<tr><td>合规/法务</td><td>阶段 0 出具送模合规结论（决定 AI 步骤是否启用）</td></tr>
+<tr><td>运营负责人</td><td>指定隔离区溯源责任人与 SLA 执行机制</td></tr>
+<tr><td>方案二团队</td><td>阶段 4 接收交付物，承接分类维护、扫码校准、下游分发</td></tr>
+</table>
+<h3>15.2 交付物清单（阶段 4 逐项交接）</h3>
+<ul>
+<li><strong>商品主档 <code>mdm_goods</code></strong>：446 万条，含众数结果、分类（id/path/source/置信度）、参考价、质量等级、decision_trace、版本</li>
+<li><strong>商品条码规范 v1.0</strong>：准入标准与校验位参考实现（录入端与批处理统一判定依据）</li>
+<li><strong>分类树 <code>mdm_category</code> + 映射 <code>mdm_category_map</code></strong>：10 大类/144 末级 + 映射规则</li>
+<li><strong>条码别名 <code>mdm_barcode_alias</code></strong>：仅 BIG_PACK / OLD_CODE 两类</li>
+<li><strong>隔离清单 <code>dq_quarantine</code></strong>：同码异物、D 级、分类低置信，含 SLA 与责任人</li>
+<li><strong>统计视图</strong>：<code>v_goods_category_stat</code> / <code>v_category_quality</code></li>
+<li><strong>治理批次 <code>sys_gov_batch</code> + 来源权重 <code>sys_source_trust</code></strong>：重算覆盖依据</li>
+<li><strong>可执行脚本 + 建库 SQL + 验收报告</strong>：七步脚本、<code>商品主数据治理_表结构.sql</code>、KPI 验收结果</li>
+</ul>
+<div class="note teal"><strong>交接契约</strong>：方案二直接读取/续记 <code>decision_trace</code>（同一 JSON 结构），不另建投票表；回滚靠批次重跑；下游刷新靠变更通知。这与方案二当前设计已对齐，无需再改表结构。</div>
+</section>
+
+<section>
+<h2><span class="no">16</span>实施前提与本期"不做"</h2>
+<div class="grid2">
+<div class="card" style="border-left:4px solid var(--amber)"><h4>启动前提（必须满足）</h4><p>阶段 0 六项确认完成，尤其分类基线、来源权重、售价语义、送模合规；两份 CSV 原文件就位且只读；MySQL 8.0 可用。</p></div>
+<div class="card" style="border-left:4px solid var(--gray)"><h4>本期明确不做（避免蔓延）</h4><p>不建标注真值集、不建字段级审计日志、不建质量规则引擎、不建独立投票表；不做路径 C 跨码归并、不做扫码校准、不做下游分发（均属方案二）。</p></div>
+</div>
+<div class="note red"><strong>范围纪律</strong>：实施中若出现"要不要顺手加个表/加个引擎"的冲动，回到三条精简原则——<strong>无效数据不落地、过程不落库只留结果、不建未来才用的表</strong>。446 万单表规模用不上的复杂度，一律不做；真遇到瓶颈再按实际数据增量建设。</div>
+</section>
+
+<footer>方案一 · 商品数据治理详细实施方案 v1.0 · 依据方案一 v3.2 / 商品条码规范 v1.0 / 表结构 SQL · 2026-11-22</footer>
+
+</div>
+</body>
+</html>

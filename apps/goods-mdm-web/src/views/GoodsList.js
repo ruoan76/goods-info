@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { mountExportPanel, refreshExportTasks } from "../exportPanel.js";
 import { useAppStore } from "../store.js";
 import {
   watch,
@@ -259,7 +260,11 @@ const pe = {
         return e ? e.name + " / " + o.name : o.name;
       }
       async function ee() {
-        var o;
+        if (ee._running) {
+          _.toast("导出任务正在创建，请勿重复点击", "err");
+          return;
+        }
+        ee._running = true;
         try {
           const e = {
             page: 1,
@@ -267,18 +272,15 @@ const pe = {
           };
           c.value.category_id !== "ALL" && (e.category_id = c.value.category_id);
           p.value && (e.q = p.value);
-          const { resp: t } = await goodsApi.export(e),
-            d = await t.blob(),
-            u = t.headers.get("content-disposition") || "",
-            s = document.createElement("a");
-          s.href = URL.createObjectURL(d);
-          s.download =
-            ((o = u.match(/filename="?([^";]+)"?/i)) == null ? void 0 : o[1]) || "goods_export.csv";
-          s.click();
-          URL.revokeObjectURL(s.href);
-          _.toast("导出已开始 · 行为已记入系统日志", "ok");
+          h.value && (e.status = h.value);
+          f.value && (e.price_state = f.value);
+          const r = await goodsApi.exportTask(e);
+          _.toast("已加入后台导出 · 共 " + Number((r && r.total_rows) || 0).toLocaleString() + " 条 · 完成后右下角「导出任务」下载，可关闭页面", "ok");
+          refreshExportTasks();
         } catch (e) {
           _.toast(errorMessage(e), "err");
+        } finally {
+          ee._running = false;
         }
       }
       function te(o) {
@@ -295,6 +297,7 @@ const pe = {
           },
         ),
         onMounted(async () => {
+          mountExportPanel();
           if ((await X(), M.query.category_id)) {
             const o = g.value.find((e) => e.category_id === M.query.category_id);
             o &&

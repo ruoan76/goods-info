@@ -9,6 +9,7 @@ const workspace = [
   { name: "dashboard", title: "工作台" },
   { name: "goods", title: "商品档案" },
   { name: "goods-new", title: "新增商品", write: true },
+  { name: "dqcheck", title: "质量检查" },
 ];
 const administration = [
   { name: "category", title: "分类与属性模板" },

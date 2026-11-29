@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>深入评审 v3 —— 商品分类桶结构优化方案</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1060px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #c0392b;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #c0392b;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#fdecea;}
+  tr:nth-child(even) td{background:#fdfefe;}
+  .ok{color:#1e8449;font-weight:600;} .warn{color:#b9770e;font-weight:600;} .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#fdecea;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#c0392b;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .alert{background:#f9ebea;border:2px solid #c0392b;border-radius:8px;padding:16px 20px;margin:16px 0;}
+  .alert h3{margin-top:0;color:#c0392b;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+  .sev{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;color:#fff;margin-right:6px;font-weight:600;}
+  .s0{background:#7b241c;} .s1{background:#c0392b;} .s2{background:#d68910;} .s3{background:#2874a6;}
+</style>
+</head>
+<body>
+
+<h1>深入评审 v3</h1>
+<p class="small">评审时间：2026-11-24 11:40~11:55 ｜ 对象：《商品分类桶结构优化方案 v1.0》 ｜ 性质：<strong>第三轮，深挖前两轮未触及的层面</strong> ｜ 全部数字为本次实测，与 v1/v2 不一致处已注明</p>
+
+<div class="alert">
+<h3>⚠ 本轮最重要的发现：数据在评审期间变了</h3>
+<p><strong>评审开始到现在（约 2 小时），库里的分类数据被改动了 2 万+ 行。</strong>这意味着前两轮基于 09:33 快照的结论，部分已经过期。</p>
+<table>
+<tr><th>桶</th><th>09:33 快照</th><th>11:55 实测</th><th>变化</th><th>原因</th></tr>
+<tr><td class="bad">C00 未分类</td><td>349,701</td><td class="bad">326,284</td><td class="bad">−23,417</td><td>被 R20B / A2RFIX / R20A 抽走</td></tr>
+<tr><td>C01 食品</td><td>1,097,232</td><td>1,103,587</td><td>+6,355</td><td>主要是 R20B 灌入 5,985</td></tr>
+<tr><td>C06 文具</td><td>520,599</td><td>528,760</td><td>+8,161</td><td>R20B 灌入 1,877 + 其他</td></tr>
+<tr><td>C04 家居</td><td>1,068,387</td><td>1,072,708</td><td>+4,321</td><td>R20B 灌入 1,914+649</td></tr>
+<tr><td>全库</td><td>4,325,381</td><td>4,325,381</td><td class="ok">0</td><td>内部迁移，非新增</td></tr>
+</table>
+<p><strong>直接后果：</strong>任何「按当前桶规模设计容量」的方案，<strong>写完就过期</strong>。这不是评审方法问题，是治理流程问题——<strong>异地并发治理 + 无冻结窗口 = 无法做结构设计</strong>。</p>
+</div>
+
+<h2>一、R20B：一次正在发生的治理事故</h2>
+
+<h3>1.1 它是什么</h3>
+<table>
+<tr><th>项</th><th>值</th></tr>
+<tr><td>批次号</td><td><code>R20B_DETERMINISTIC_20261124</code></td></tr>
+<tr><td>开始/结束</td><td>2026-11-24 11:41:51（<strong>就在本次评审进行中</strong>）</td></tr>
+<tr><td>状态</td><td class="ok">SUCCESS</td></tr>
+<tr><td>改动行数</td><td class="bad">14,395 行，涉及 46 个目标桶</td></tr>
+<tr><td>方法</td><td>三源确定性证据融合：词典强词 + 条码前缀（纯度≥0.8）+ 同名表决（纯度≥0.8）</td></tr>
+</table>
+
+<h3>1.2 三个必须立刻处理的问题</h3>
+
+<h4><span class="sev s1">问题 1</span>14,395 行改分类，审计留痕为 0</h4>
+<table>
+<tr><th>审计表</th><th>R20B 记录数</th></tr>
+<tr><td><code>mdm_goods_history</code></td><td class="bad">0 条</td></tr>
+<tr><td><code>sys_change_log</code></td><td class="bad">0 条（全表仅 35 行，全是手工操作）</td></tr>
+<tr><td><code>decision_trace</code></td><td class="warn">14,395 行有（唯一的补偿）</td></tr>
+</table>
+<div class="danger"><strong>这是同一个问题的第三次重演</strong>：R16–R19 改了 285,339 行无 history，R20B 又改了 14,395 行无 history。<br>
+方案第七章 S5 要改 <strong>4,325,381 行</strong>。如果沿用现在这套写库程序，<strong>等于把 432 万行全部变成不可追溯</strong>。<br>
+<strong>这不是「建议改进」，是「S5 的前置阻断条件」。</strong></div>
+
+<h4><span class="sev s1">问题 2</span>decision_trace 与实际落库不一致 3,415 行（23.7%）</h4>
+<table>
+<tr><th>现象</th><th>数量</th><th>样例</th></tr>
+<tr><td>trace 说 C0102，实际落 C0101</td><td>360</td><td>—</td></tr>
+<tr><td>trace 说 C0103，实际落 C0101</td><td>285</td><td>—</td></tr>
+<tr><td>trace 说 C0101，实际落 C0901</td><td>217</td><td>—</td></tr>
+<tr><td>trace 说 C00，实际落 C0902</td><td>180</td><td>—</td></tr>
+<tr><td class="bad">CATEGORY 字段是 <code>list</code> 不是 <code>dict</code></td><td>11</td><td><code>[{'v': 'C00', 'rule': 'UNCLASSIFIED'}, ...]</code></td></tr>
+</table>
+<p>说明写入逻辑与 trace 生成逻辑<strong>不是同一套判定</strong>，或存在并发覆盖。<strong>trace 是唯一的审计来源，它不可信 = 完全不可追溯。</strong></p>
+
+<h4><span class="sev s1">问题 3</span>6,238 行标记 UNUSABLE，但没有进 C00</h4>
+<table>
+<tr><th>规则</th><th>行数</th><th>实际落点</th></tr>
+<tr><td><code>UNUSABLE_AI_NO_SIGNAL</code></td><td>5,722</td><td class="bad">分散在 C0101/C0407/C0601…</td></tr>
+<tr><td><code>UNUSABLE_AI</code></td><td>516</td><td class="bad">同上</td></tr>
+<tr><td><code>(old=C00 → v=UNUSABLE)</code></td><td>6,238</td><td class="bad">实际 category_id 都不是 C00</td></tr>
+</table>
+<p>批次备注写「quarantined_rows: 1760」，但<strong>标记为 UNUSABLE 的 6,238 行没有一行真的落到 C00</strong>。这意味着「不可用商品」被当成正常商品塞进了各个业务桶——<strong>污染的是下游统计和运营</strong>。</p>
+
+<h2>二、锚点词体系：v2 的乐观估计需要下调</h2>
+
+<h3>2.1 用 v1.0 的完整 25 个叶子跑 C01 全域</h3>
+<table>
+<tr><th>源桶</th><th>总行数</th><th>可归位</th><th>可归位率</th><th>落不进</th></tr>
+<tr><td>C0101 休闲零食</td><td>515,363</td><td>212,651</td><td class="bad">41.3%</td><td>302,712</td></tr>
+<tr><td>C0102 糖果巧克力</td><td>95,549</td><td>46,387</td><td>48.5%</td><td>49,162</td></tr>
+<tr><td>C0103 饼干糕点</td><td>110,136</td><td>75,251</td><td class="ok">68.3%</td><td>34,885</td></tr>
+<tr><td>C0104 坚果蜜饯</td><td>66,715</td><td>48,834</td><td class="ok">73.2%</td><td>17,881</td></tr>
+<tr><td>C0105 方便速食</td><td>107,673</td><td>48,974</td><td class="bad">45.5%</td><td>58,699</td></tr>
+<tr><td>C0106 粮油干货</td><td>105,314</td><td>62,023</td><td>58.9%</td><td>43,291</td></tr>
+<tr><td>C0107 厨房调味</td><td>102,837</td><td>49,836</td><td>48.5%</td><td>53,001</td></tr>
+<tr><th>合计</th><th>1,103,587</th><th>543,956</th><th class="bad">49.3%</th><th class="bad">559,631</th></tr>
+</table>
+<div class="danger"><strong>「其他」桶规模 = 559,631 行，是 5 万指标的 11.2 倍。</strong><br>
+即使按 6 个组拆成 6 个「其他X」，<strong>平均每个 9.3 万，仍超 5 万近一倍</strong>，且「其他X」的 X 无从确定——落不进任何叶子的商品，也落不进任何组。</div>
+
+<h3>2.2 扩词典能救多少？实测只到 37.7%</h3>
+<p>以 C0105 方便速食为例，把 31 词扩到 88 词（加品牌名 + 面食后缀 + 跨组品类）：</p>
+<table>
+<tr><th>词典</th><th>词数</th><th>覆盖</th><th>覆盖率</th></tr>
+<tr><td>v1.0 原样</td><td>31</td><td>24,238</td><td class="bad">22.5%</td></tr>
+<tr><td>扩展后</td><td>88</td><td>40,588</td><td class="warn">37.7%</td></tr>
+<tr><td>提升</td><td>+57</td><td>+16,350</td><td>+15.2pp</td></tr>
+</table>
+<p><strong>但扩词典的边际收益递减明显</strong>：C0105 里剩下的 62% 是「山椒鸡爪 / 正大盐水鸭 / 卤蛋 / 玉米饼 / 云牌榨菜」这类——<strong>它们是食品，但不属于「方便速食」这个叶子</strong>。扩词典解决不了「放错叶子」，只会把错放得更自信。</p>
+
+<h2>三、歧义度：最长匹配规则解决不了跨语义冲突</h2>
+
+<h3>3.1 一个名称同时命中多个叶子</h3>
+<table>
+<tr><th>命中叶子数</th><th>条数</th></tr>
+<tr><td>2 个</td><td>19,167</td></tr>
+<tr><td>3 个</td><td>1,080</td></tr>
+<tr><td>4 个</td><td>24</td></tr>
+<tr><th>合计</th><th>20,271（4.0%）</th></tr>
+</table>
+
+<h3>3.2 最严重的 8 组冲突</h3>
+<table>
+<tr><th>冲突</th><th>条数</th><th>样例</th><th>为什么最长匹配解决不了</th></tr>
+<tr><td class="bad">肉干肉脯 ⇄ 辣味零食</td><td class="bad">2,970</td><td><code>31g香辣味牛肉粒</code></td><td>「牛肉粒」4 字 vs 「香辣」2 字，最长匹配判给肉干；但商品语义更接近辣味零食。两个维度正交。</td></tr>
+<tr><td>膨化薯片 ⇄ 复合调味</td><td>932</td><td><code>啃小丫-花椒锅巴</code></td><td>「锅巴」2 字 vs 「花椒」2 字，等长冲突，规则未定义优先级</td></tr>
+<tr><td>膨化薯片 ⇄ 米面杂粮</td><td>894</td><td><code>糯米锅巴</code></td><td>「锅巴」与「糯米」等长</td></tr>
+<tr><td>膨化薯片 ⇄ 辣味零食</td><td>853</td><td><code>爆辣味火鸡脆片</code></td><td>三个语义叠加</td></tr>
+<tr><td>坚果炒货 ⇄ 即食海苔</td><td>750</td><td><code>海苔花生138g</code></td><td>跨组：C0110 内部两叶子，但都是主料</td></tr>
+<tr><td>饼干曲奇 ⇄ 威化薄脆</td><td>701</td><td><code>无加蔗糖威化饼干</code></td><td>同组内两个叶子语义重叠，本质是分类设计冗余</td></tr>
+<tr><td>肉干肉脯 ⇄ 面包吐司</td><td>654</td><td><code>初元丹麦手撕面包</code></td><td>「手撕」在肉干锚点词里，误伤面包</td></tr>
+<tr><td>坚果炒货 ⇄ 辣味零食</td><td>580</td><td><code>麻辣花生</code></td><td>—</td></tr>
+</table>
+<div class="danger"><strong>这不是「规则不够细」，是「分类维度设计冲突」。</strong><br>
+「辣味」是<strong>口味</strong>（属性），「肉干」是<strong>品类</strong>（分类）。把口味做成类目节点，就必然与所有品类节点交叉。原方案 4.1 节的 P1 原则明说「口味进属性不进类目」，<strong>但自己的叶子列表里就有「辣味零食」——自己的原则自己违反</strong>。</div>
+<p><strong>修复建议：</strong>删掉 C011005「辣味零食」，把「辣」降为口味属性。这样一次性消除 2,970 + 580 + 414 + 853 = <strong>4,817 条冲突</strong>。</p>
+<h2>四、分类决策单元：原方案完全没讨论的根本选择</h2>
+
+<h3>4.1 同一个名称，跨多个桶</h3>
+<table>
+<tr><th>指标</th><th>值</th></tr>
+<tr><td>全库去重名称</td><td>2,568,528</td></tr>
+<tr><td>跨桶名称数</td><td class="warn">97,182（3.8%）</td></tr>
+<tr><td>涉及行数</td><td class="bad">1,461,952（33.8%）</td></tr>
+<tr><td>若强制一名一类，需搬迁</td><td class="bad">494,436 行（11.4%）</td></tr>
+</table>
+
+<h3>4.2 名称集中度分布</h3>
+<table>
+<tr><th>集中度</th><th>名称数</th><th>涉及行数</th></tr>
+<tr><td class="bad">&lt;50%（严重分裂）</td><td>15,806</td><td>358,121</td></tr>
+<tr><td class="warn">50–80%</td><td>36,158</td><td>535,588</td></tr>
+<tr><td>80–95%</td><td>9,035</td><td>305,998</td></tr>
+<tr><td class="ok">≥95%（稳定）</td><td>53,891</td><td>534,817</td></tr>
+</table>
+
+<h3>4.3 极端案例</h3>
+<table>
+<tr><th>名称</th><th>行数</th><th>散布桶数</th><th>主桶占比</th><th>判断</th></tr>
+<tr><td><code>1</code></td><td>18,633</td><td>2</td><td>98.2%（C00）</td><td class="ok">稳定</td></tr>
+<tr><td><code>毛巾</code></td><td>12,675</td><td>2</td><td>99.99%（C1002）</td><td class="warn">15 条散在别处</td></tr>
+<tr><td class="bad"><code>笔</code></td><td>7,780</td><td class="bad">40</td><td>84.7%（C0601）</td><td class="bad">1,188 条散落 39 桶</td></tr>
+<tr><td class="bad"><code>笔袋</code></td><td>7,059</td><td class="bad">34</td><td>94.4%</td><td class="bad">393 条散落</td></tr>
+<tr><td class="bad"><code>玩具</code></td><td>7,035</td><td class="bad">38</td><td>81.4%</td><td class="bad">1,310 条散落</td></tr>
+<tr><td class="bad"><code>酒</code></td><td>6,469</td><td class="bad">36</td><td>82.3%</td><td class="bad">1,142 条散落</td></tr>
+<tr><td class="bad"><code>面包</code></td><td>5,958</td><td class="bad">35</td><td class="bad">49.5%</td><td class="bad">半个桶都对不上</td></tr>
+<tr><td class="bad"><code>水杯</code></td><td>5,853</td><td class="bad">35</td><td class="bad">48.4%</td><td class="bad">同上</td></tr>
+</table>
+
+<h3>4.4 这是原方案完全没有的设计选择</h3>
+<div class="key">
+<p><strong>问题：分类应该绑什么？</strong></p>
+<table>
+<tr><th>选项</th><th>含义</th><th>搬迁量</th><th>行业依据</th></tr>
+<tr><td>A. 绑名称</td><td>一个名称只能一个类目</td><td class="bad">494,436 行</td><td>便于检索、便于运营分析；但同名不同规格会被误合并</td></tr>
+<tr><td>B. 绑条码</td><td>允许同名不同类（不同规格/口味）</td><td class="ok">0</td><td class="ok"><strong>GS1 GPC 惯例</strong>：分类绑 GTIN，一个 GTIN 只能一个 Brick，但同 Brick 可含多 GTIN</td></tr>
+</table>
+<p><strong>方案的 S5 隐含选了 A（按名称归位），但从未说明，也没评估代价。</strong>而 A 意味着要搬 49.4 万行，且「同名不同规格」的合法情况会被强行合并。</p>
+<p><strong>建议：</strong>选 B（条码级），但加一条硬规则——<strong>同一名称若 95% 以上集中在一个桶，则剩余部分必须归位；低于 95% 的，标记为「语义模糊」进人工队列</strong>。这样既尊重 GS1 惯例，又能收敛掉 1,461,952 行中的大部分歧义。</p>
+</div>
+
+<h2>五、C07 卷烟：根因不是「品牌当类目」，是「未知一律塞云烟」</h2>
+
+<h3>5.1 决定性证据</h3>
+<pre><code>mdm_category_map 中 map_type='ROLLUP' 的记录：47 条
+目标桶：只有 1 个 —— C0702 云烟
+
+source_code 样例：03000642, 03000650, 03000664, 03000667, ...
+→ 47 个上游「我们没见过的码」，全部 ROLLUP 到云烟</code></pre>
+<div class="danger"><strong>根因不是「品牌粒度太细」，是「未识别的上游码被当作云烟处理」。</strong><br>
+这解释了为什么云烟桶有 456 行——<strong>它是整个卷烟域的下水道</strong>。<br>
+原方案说「品牌当类目 → 降为属性」，<strong>方向对，但没发现这些桶里装的根本不是这个品牌</strong>。如果只是「降级」，会把 222 条错挂的「云烟」永久固化进 brand 属性。</div>
+
+<h3>5.2 实测错挂比例</h3>
+<table>
+<tr><th>品牌桶</th><th>行数</th><th>商品名不含桶名</th><th>比例</th></tr>
+<tr><td class="bad">云烟</td><td>456</td><td class="bad">222</td><td class="bad">48.7%</td></tr>
+<tr><td>双喜</td><td>183</td><td>7</td><td>3.8%</td></tr>
+<tr><td>七星</td><td>34</td><td>3</td><td>8.8%</td></tr>
+<tr><td>人民大会堂</td><td>48</td><td>1</td><td>2.1%</td></tr>
+<tr><td>南京</td><td>147</td><td>1</td><td>0.7%</td></tr>
+<tr><td>其余 97 个桶</td><td>—</td><td class="ok">0</td><td class="ok">0%</td></tr>
+<tr><th>合计</th><th>5,287</th><th>278</th><th>5.3%</th></tr>
+</table>
+<p><strong>云烟一个桶就占了全部异常的 80%</strong>（222/278）。其余 97 个品牌桶<strong>干净得出奇</strong>——这反过来证明 ROLLUP 规则只污染了云烟。</p>
+
+<h3>5.3 错挂的具体内容（抽样）</h3>
+<table>
+<tr><th>商品名</th><th>真实品牌</th><th>被挂在</th></tr>
+<tr><td><code>遵义软条</code></td><td>遵义</td><td class="bad">云烟</td></tr>
+<tr><td><code>大红鹰软新品盒</code></td><td>大红鹰</td><td class="bad">云烟</td></tr>
+<tr><td><code>石林精品红条</code></td><td>石林</td><td class="bad">云烟</td></tr>
+<tr><td><code>五牛硬盒蓝天地</code></td><td>五牛</td><td class="bad">云烟</td></tr>
+<tr><td><code>甲天下富条</code></td><td>甲天下</td><td class="bad">云烟</td></tr>
+<tr><td><code>丹纳曼(所罗门小雪茄20支)</code></td><td>丹纳曼</td><td class="bad">云烟</td></tr>
+<tr><td><code>北戴河软新烤条</code></td><td>北戴河</td><td class="bad">云烟</td></tr>
+<tr><td><code>红山茶香烟</code></td><td>红山茶</td><td class="bad">云烟</td></tr>
+</table>
+<p class="small">注：<code>6901028xxx</code> 前缀的 200 行全在云烟桶——这个前缀是云南中烟的厂商码，<strong>但云南中烟旗下有云烟/红山茶/石林/大重九等多个品牌</strong>，用厂商码做品牌归并本身就是错的。</p>
+
+<h3>5.4 品牌可回收性验证（正面结论）</h3>
+<table>
+<tr><th>指标</th><th>值</th></tr>
+<tr><td>C07 品牌桶总行</td><td>5,287</td></tr>
+<tr><td>商品名含品牌名</td><td class="ok">5,009（94.7%）</td></tr>
+<tr><td>不含</td><td>278（5.3%）</td></tr>
+</table>
+<p>这意味着<strong>品牌降级为属性是可行的</strong>——94.7% 可直接从商品名提取。剩下 5.3% 用桶名兜底即可。<strong>前提是先修正云烟的 222 条错挂，否则会把错误固化。</strong></p>
+
+<h2>六、存储与运维成本（原方案完全未评估）</h2>
+<table>
+<tr><th>项</th><th>实测</th><th>影响</th></tr>
+<tr><td><code>mdm_goods</code> 表大小</td><td>2,743 MB</td><td>—</td></tr>
+<tr><td>库大小</td><td>2,927 MB</td><td>—</td></tr>
+<tr><td><code>wal_level</code></td><td>replica</td><td>全量 UPDATE 会产生完整 WAL</td></tr>
+<tr><td class="bad">S3 WAL 膨胀估算</td><td class="bad">3.3 ~ 5.5 GB</td><td>—</td></tr>
+<tr><td class="bad">根分区可用</td><td class="bad">12 GB（已用 76%）</td><td>WAL + 新表 + 备份，余量紧张</td></tr>
+<tr><td><code>category_path</code> 索引</td><td class="ok">无</td><td class="ok">好消息：不触发索引重建</td></tr>
+<tr><td>path 长度变化</td><td>12 → 20 字符（+67%）</td><td>表会再涨约 30 MB</td></tr>
+<tr><td>当前连接数 / 上限</td><td>10 / 100</td><td class="ok">充足</td></tr>
+</table>
+<div class="note"><strong>建议：</strong>S3 前必须先清理 WAL（<code>pg_archivecleanup</code> 或 checkpoint），并确认 <code>/data</code> 分区而非根分区存放。当前 PG 数据在根分区 <code>/dev/vda2</code>（50G，用 76%），<strong>风险偏高</strong>。</div>
+
+<h2>七、备份与回滚：S3 的最后一道防线不可靠</h2>
+<table>
+<tr><th>项</th><th>实测</th><th>评估</th></tr>
+<tr><td>备份任务</td><td>root crontab <code>30 2 * * *</code></td><td class="ok">存在</td></tr>
+<tr><td>最近备份</td><td>2026-11-24 02:30</td><td class="bad">距今 9 小时</td></tr>
+<tr><td>保留策略</td><td>7 天</td><td class="ok">合理</td></tr>
+<tr><td>备份大小</td><td>208 MB</td><td>压缩后约为原库 7%</td></tr>
+<tr><td class="bad">恢复演练</td><td class="bad">无记录</td><td class="bad">从未验证能否恢复</td></tr>
+<tr><td class="bad">S3 前补备份</td><td class="bad">未计划</td><td class="bad">将丢失 9~24 小时数据</td></tr>
+</table>
+<div class="danger"><strong>三个必须补的动作：</strong><br>
+① S3 执行前 <strong>手动跑一次 pg_dump</strong>（不能等 02:30 的定时任务）；<br>
+② <strong>做一次恢复演练</strong>——没验证过的备份不算备份；<br>
+③ S3 的 <code>gov_rNN_snapshot</code> 快照表<strong>需要独立于主库存储</strong>，否则主库故障时快照一起丢。</div>
+<h2>八、缺陷总表（三轮累计）</h2>
+<table>
+<tr><th>#</th><th>级别</th><th>缺陷</th><th>发现轮次</th><th>状态</th></tr>
+<tr><td>D1</td><td class="bad">致命</td><td>5 万容量指标不可达（「其他」桶 559,631，超 11.2 倍）</td><td>v1/v3</td><td>未修复</td></tr>
+<tr><td>D2</td><td class="bad">致命</td><td>编码规则自相矛盾 + 前缀歧义</td><td>v1</td><td>未修复</td></tr>
+<tr><td>D3</td><td class="bad">致命</td><td>S3 需重写 432 万行 path，WAL 膨胀 3.3~5.5 GB</td><td>v1/v3</td><td>未修复</td></tr>
+<tr><td>D4</td><td class="bad">致命</td><td>单字锚点词无防护（「辣」32,076 /「糖」24,535）</td><td>v2</td><td>未修复</td></tr>
+<tr><td>D5</td><td class="bad">致命</td><td>AI 工期低估 4 倍（需 12.8 天，且 r15 结果全 5 位不可复用）</td><td>v2</td><td>未修复</td></tr>
+<tr><td>D6</td><td class="bad">致命</td><td class="bad">写库不留痕：R20B 改 14,395 行，history 0 条（新）</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D7</td><td class="bad">致命</td><td class="bad">trace 与实际落库不一致 3,415 行（23.7%）（新）</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D8</td><td class="bad">致命</td><td class="bad">无冻结窗口，评审 2 小时内数据变动 2.3 万行（新）</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D9</td><td class="warn">重要</td><td>分类决策单元（名称 vs 条码）未定义，隐含选名称需搬 49.4 万行</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D10</td><td class="warn">重要</td><td>「辣味零食」把口味做成类目，自违 P1 原则，造成 4,817 条冲突</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D11</td><td class="warn">重要</td><td>C07 根因是 ROLLUP 把 47 个未知码塞云烟，非品牌粒度问题</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D12</td><td class="warn">重要</td><td>6,238 行 UNUSABLE 未进 C00，污染业务桶</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D13</td><td class="warn">重要</td><td>14 个 L1 超实践上限</td><td>v1</td><td>未修复</td></tr>
+<tr><td>D14</td><td class="warn">重要</td><td>烟具两处建叶子（C045006 vs C0700）</td><td>v1</td><td>未修复</td></tr>
+<tr><td>D15</td><td class="warn">重要</td><td>宠物域 1,445 条建 5 叶子</td><td>v1</td><td>未修复</td></tr>
+<tr><td>D16</td><td class="warn">重要</td><td>缺治理机制</td><td>v1</td><td>未修复</td></tr>
+<tr><td>D17</td><td class="warn">重要</td><td>29 个源字段被丢弃，属性体系无数据源</td><td>v1</td><td>未修复</td></tr>
+<tr><td>D18</td><td class="warn">重要</td><td class="bad">备份 9 小时未更新，且从未做恢复演练（新）</td><td>v3</td><td class="bad">新发现</td></tr>
+<tr><td>D19</td><td>一般</td><td>「48 个功能桶」口径未定义</td><td>v1</td><td>未修复</td></tr>
+<tr><td>D20</td><td>一般</td><td>「≈142 叶子」缺推导</td><td>v1</td><td>未修复</td></tr>
+</table>
+
+<h2>九、最终结论</h2>
+
+<div class="alert">
+<h3>经过三轮评审，我的判断变了</h3>
+
+<p><strong>v1 的判断：</strong>方向对，指标错，打回改 v1.1。</p>
+<p><strong>v2 的判断：</strong>指标要分三阶段，方向仍对。</p>
+<p><strong>v3 的判断：<span class="bad">在当前治理状态下，这份方案不可能成功落地——不是方案本身的问题，是环境的问题。</span></strong></p>
+
+<p><strong>三个致命的环境事实：</strong></p>
+<ol>
+<li><strong>数据在动。</strong>评审 2 小时，C00 少了 2.3 万行、C01 多了 6 千行。任何「按现状设计容量」的方案，交付即过期。R15 还在跑、R20B 刚跑完、A2RFIX 卡在 RUNNING。</li>
+<li><strong>写库不留痕。</strong>R20B 改了 14,395 行，history 0 条。S5 要改 432 万行——<strong>用同一套程序改，等于把 432 万行变成不可追溯的黑洞</strong>。而且 trace 本身还有 23.7% 与实际不一致。</li>
+<li><strong>没有回滚保障。</strong>备份停在 9 小时前，从未做过恢复演练，快照表还在主库上。<strong>S3 一旦失败，只能靠运气</strong>。</li>
+</ol>
+
+<p><strong>所以我的建议是：先修环境，再谈结构。</strong></p>
+</div>
+
+<h3>9.1 修正后的路线（比 v2 更保守）</h3>
+<pre><code>第 0 步  冻结与止血                       ← 新增，且不可跳过
+        · 停 r15 / R20B / A2RFIX 等所有写入批次
+        · 建立「结构变更期间禁止并发写入」的硬约束
+        · 补一次 pg_dump + 做一次恢复演练
+
+第 1 步  修审计链                          ← 新增，S5 的前置阻断条件
+        · 建 mdm_goods_history 写入触发器或统一写库函数
+        · 修 decision_trace 与落库不一致的 3,415 行
+        · 验证：任意改动后 history 100% 有记录
+
+第 2 步  回源补齐 29 个源字段              ← 沿用 v2
+第 3 步  治理机制先行                      ← 沿用 v2
+第 4 步  建树 + 品牌降级（先修云烟 222 条）  ← 沿用 v1/v2
+第 5 步  存量节点降级 + 重算 path           ← 原 S3，需窗口期
+第 6 步  锚点词归位（阶段 A，~49%）         ← 沿用 v2
+第 7 步  AI 归位（阶段 B，12.8 天）         ← 沿用 v2
+第 8 步  治理上线 + 收敛（阶段 C）          ← 沿用 v2
+</code></pre>
+
+<h3>9.2 具体建议</h3>
+<table>
+<tr><th>优先级</th><th>动作</th><th>理由</th></tr>
+<tr><td class="bad">立刻</td><td>停掉所有正在写的治理批次（r15 / A2RFIX）</td><td>数据在动，任何设计都会过期</td></tr>
+<tr><td class="bad">立刻</td><td>补一次 pg_dump + 恢复演练</td><td>当前无可用回滚点</td></tr>
+<tr><td class="bad">本周</td><td>修写库留痕（history 触发器）</td><td>S5 的前置阻断条件</td></tr>
+<tr><td class="warn">本周</td><td>修云烟 222 条错挂 + 检视 47 条 ROLLUP 规则</td><td>否则品牌降级会固化错误</td></tr>
+<tr><td class="warn">下周</td><td>方案改 v1.1：删「辣味零食」叶子、改编码规则、容量分三阶段</td><td>设计层面修复</td></tr>
+<tr><td>随后</td><td>回源补齐 29 字段</td><td>属性体系的前提</td></tr>
+</table>
+
+<h3>9.3 一句话</h3>
+<div class="key">
+<p><strong>这份方案在「分类学」上是对的，在「数据工程」上是不合格的。</strong></p>
+<p>它准确诊断了「桶是照抄上游的」，提出了正确的三层结构，也正确地要把品牌降为属性。<strong>但它假设了一个不存在的执行环境</strong>——数据静止、写库留痕、随时可回滚。</p>
+<p>三个假设全都不成立。所以：<strong>先修环境（止血 + 审计 + 备份），再改设计（编码/容量/叶子），最后才谈归位。</strong></p>
+<p>顺序错了，做多少都是白做。</p>
+</div>
+
+<h2>十、附录：本轮实测数据</h2>
+<table>
+<tr><th>指标</th><th>值</th><th>时点</th></tr>
+<tr><td>C01 全域</td><td>1,103,587</td><td>11:55</td></tr>
+<tr><td>C0101</td><td>515,363</td><td>11:55（09:33 为 509,378）</td></tr>
+<tr><td>C00</td><td>326,284</td><td>11:55（09:33 为 349,701）</td></tr>
+<tr><td>全库</td><td>4,325,381</td><td>不变</td></tr>
+<tr><td>C01 按 25 叶可归位</td><td>543,956（49.3%）</td><td>—</td></tr>
+<tr><td>C01 落不进</td><td>559,631（50.7%）</td><td>—</td></tr>
+<tr><td>歧义（多叶命中）</td><td>20,271（4.0%）</td><td>C0101 内</td></tr>
+<tr><td>跨桶同名</td><td>97,182 名 / 1,461,952 行</td><td>全库</td></tr>
+<tr><td>R20B 改动</td><td>14,395 行 / 46 桶</td><td>11:41:51</td></tr>
+<tr><td>R20B history</td><td class="bad">0 条</td><td>—</td></tr>
+<tr><td>R20B trace 不一致</td><td class="bad">3,415（23.7%）</td><td>—</td></tr>
+<tr><td>R20B UNUSABLE 未进 C00</td><td class="bad">6,238</td><td>—</td></tr>
+<tr><td>C07 ROLLUP 规则</td><td>47 条 → 全部指向 C0702</td><td>—</td></tr>
+<tr><td>云烟桶错挂</td><td class="bad">222 / 456（48.7%）</td><td>—</td></tr>
+<tr><td>C07 品牌可从名称回收</td><td class="ok">94.7%</td><td>—</td></tr>
+<tr><td>S3 WAL 膨胀</td><td>3.3 ~ 5.5 GB</td><td>—</td></tr>
+<tr><td>根分区可用</td><td class="bad">12 GB（76% 已用）</td><td>—</td></tr>
+<tr><td>备份最新</td><td class="bad">11-24 02:30（9 小时前）</td><td>—</td></tr>
+<tr><td>恢复演练</td><td class="bad">无</td><td>—</td></tr>
+</table>
+
+<hr>
+<p class="small">本评审全部数据由 <code>goods_mdm</code>（PostgreSQL 14）实时查询，评审过程只读，<strong>未改动任何数据</strong>。<br>
+复算脚本：<code>/tmp/dsh_v1[2-9]*.py</code>、<code>/tmp/dsh_v2*.py</code><br>
+前序报告：<code>docs/reviews/planning/商品分类桶结构优化方案_v1.0_评审报告.html</code>、<code>..._评审复审与勘误_v2.html</code></p>
+
+</body>
+</html>

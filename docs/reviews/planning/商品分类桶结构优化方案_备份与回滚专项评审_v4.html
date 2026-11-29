@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>评审 v4 —— 备份与回滚链专项核查</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1060px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #7b241c;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #7b241c;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  h4{font-size:14.5px;color:#566573;margin-top:18px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#f9ebea;}
+  tr:nth-child(even) td{background:#fdfefe;}
+  .ok{color:#1e8449;font-weight:600;} .warn{color:#b9770e;font-weight:600;} .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#f9ebea;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#7b241c;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .alert{background:#f9ebea;border:2px solid #7b241c;border-radius:8px;padding:16px 20px;margin:16px 0;}
+  .alert h3{margin-top:0;color:#7b241c;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+</style>
+</head>
+<body>
+
+<h1>评审 v4：备份与回滚链专项核查</h1>
+<p class="small">评审时间：2026-11-24 12:07~12:20 ｜ 范围：<strong>只查一件事——S3/S5 失败时能不能回滚</strong> ｜ 全部结论来自实际执行 pg_dump、解包备份、权限查询</p>
+
+<div class="alert">
+<h3>⚠ 结论：当前没有可用的回滚手段</h3>
+<p>上一轮我说「备份停在 9 小时前，需补一次」。这一轮实测后发现：<strong>问题比这严重得多——备份机制本身已经坏了，而且坏了不止一处。</strong></p>
+<div>
+  <span class="metric">每日备份 <b>仍在号称成功</b></span>
+  <span class="metric">实际数据 <b>420 万行有、治理表全缺</b></span>
+  <span class="metric">回滚快照表 <b>12 张全部不可读</b></span>
+  <span class="metric">恢复演练 <b>从未做过</b></span>
+</div>
+</div>
+
+<h2>一、备份机制：三重故障</h2>
+
+<h3>1.1 故障一：完整的 pg_dump 现在必然失败</h3>
+<pre><code>$ pg_dump -h 127.0.0.1 -U goods_app -d goods_mdm &gt; /dev/null
+pg_dump: error: query failed: ERROR:  permission denied for table gov_r16_snapshot
+pg_dump: error: query was: LOCK TABLE public.gov_r16_snapshot IN ACCESS SHARE MODE
+exit=1</code></pre>
+<p><strong>goods_app 对 12 张表没有 SELECT 权限</strong>，而 pg_dump 需要对所有表加 ACCESS SHARE 锁：</p>
+<table>
+<tr><th>表</th><th>属主</th><th>大小</th><th>goods_app 可读</th></tr>
+<tr><td><code>gov_r16_snapshot</code></td><td>postgres</td><td>1.4 MB</td><td class="bad">否</td></tr>
+<tr><td><code>gov_r17_snapshot</code></td><td>postgres</td><td>12 MB</td><td class="bad">否</td></tr>
+<tr><td><code>gov_r18_snapshot</code></td><td>postgres</td><td>9.7 MB</td><td class="bad">否</td></tr>
+<tr><td><code>gov_r19_snapshot</code></td><td>postgres</td><td>23 MB</td><td class="bad">否</td></tr>
+<tr><td><code>gov_r20a_snapshot</code></td><td>postgres</td><td>1.5 MB</td><td class="bad">否</td></tr>
+<tr><td><code>gov_r20b_snapshot</code></td><td>postgres</td><td>2.4 MB</td><td class="bad">否</td></tr>
+<tr><td><code>gov_r20b_pending</code></td><td>postgres</td><td>320 KB</td><td class="bad">否</td></tr>
+<tr><td><code>gov_r20c_review</code></td><td>postgres</td><td>128 KB</td><td class="bad">否</td></tr>
+<tr><td><code>r20b_apply</code></td><td>postgres</td><td>1.8 MB</td><td class="bad">否</td></tr>
+<tr><td><code>r20b_decision</code></td><td>postgres</td><td>12 MB</td><td class="bad">否</td></tr>
+<tr><td><code>r20c_labels</code></td><td>postgres</td><td>96 KB</td><td class="bad">否</td></tr>
+<tr><td><code>tmp_src_goods</code></td><td>postgres</td><td>8 KB</td><td class="bad">否</td></tr>
+</table>
+<p><strong>这 12 张表全部由 <code>postgres</code> 超管创建</strong>，治理脚本以超级用户跑，建表时没授给业务账号。<strong>结果是：备份脚本从这一刻起就再也跑不成功了。</strong></p>
+
+<h3>1.2 故障二：脚本会把失败伪装成成功</h3>
+<pre><code># backup_goods_mdm.sh 第 15 行
+pg_dump -U goods_app -h 127.0.0.1 -d goods_mdm | gzip &gt; "$TMP"
+
+# 第 17-22 行的守卫
+SZ=$(stat -c%s "$TMP")
+if [ "$SZ" -lt 1048576 ]; then ... exit 1; fi</code></pre>
+<p>脚本带了 <code>set -euo pipefail</code>，<strong>理论上管道失败应该中止</strong>。但实测：</p>
+<pre><code>$ bash -c "set -euo pipefail; pg_dump ... | gzip &gt; /tmp/t2.gz; echo SHOULD_NOT_PRINT"
+exit=1                      ← 确实中止了，没有打印
+$ ls -l /tmp/t2.gz
+-rw-rw-r-- 20 bytes        ← 但留下了一个 20 字节的垃圾文件</code></pre>
+<p><strong>实际上 pipefail 是生效的</strong>——这就意味着：<strong>02:30 那次备份运行时，pg_dump 还是能成功的</strong>。反推可得：<strong>这 12 张 gov_* 表是在 02:30 之后创建的</strong>（否则那次备份必然失败）。</p>
+<p>PG 日志印证了这一点：最早一次「权限不足」报错出现在 <code>2026-11-24 09:38:46</code>（<code>permission denied for table gov_r19_snapshot</code>），而 <code>r20b_*</code> 表是 <code>11:40</code> 由 postgres 建的。<strong>治理脚本一直在用超管身份建表，从未授权给业务账号。</strong></p>
+<div class="danger"><strong>这解释了为什么 02:30 的备份是完整的（19 表 / 4,325,381 行），而现在是坏的。</strong><br>
+但同时也意味着：<strong>今天 02:30 之后，备份任务如果再次运行，就会静默失败或留 20 字节垃圾</strong>。而下一次定时是明天 02:30——<strong>中间这 24 小时没有任何可用备份</strong>。</div>
+
+<h3>1.3 故障三：备份内容不覆盖治理痕迹</h3>
+<p>02:30 的备份（唯一可用的那份）包含 <strong>19 张表</strong>，但缺了<strong>全部 12 张治理表</strong>：</p>
+<table>
+<tr><th>类别</th><th>在备份里</th><th>缺失</th></tr>
+<tr><td>主数据</td><td class="ok">mdm_goods / mdm_category / mdm_category_map / mdm_goods_attrs</td><td>—</td></tr>
+<tr><td>审计</td><td class="ok">mdm_goods_history / sys_change_log / ai_decision / dq_quarantine</td><td>—</td></tr>
+<tr><td>系统</td><td class="ok">sys_gov_batch / sys_gov_step / sys_user / sys_unit …</td><td>—</td></tr>
+<tr><td class="bad">回滚快照</td><td class="bad">—</td><td class="bad">gov_r16/r17/r18/r19/r20a/r20b_snapshot</td></tr>
+<tr><td class="bad">治理中间结果</td><td class="bad">—</td><td class="bad">r20b_apply / r20b_decision / r20c_labels / gov_r20b_pending / gov_r20c_review</td></tr>
+</table>
+<p><strong>这是最致命的：</strong>所有治理方案都写着「<code>gov_rNN_snapshot</code> 可回滚」。但<strong>这些快照表既不在备份里，goods_app 也没有权限读</strong>。</p>
+
+<h2>二、回滚链：三重阻断</h2>
+
+<h3>2.1 一个批次想回滚，需要什么</h3>
+<pre><code>1. 读快照表 gov_rNN_snapshot   →  goods_app 无 SELECT 权限  ✗ 阻断
+2. 快照表在备份里可恢复        →  备份不含这 12 张表        ✗ 阻断
+3. 应用程序能执行回滚 SQL      →  需 postgres 超管身份       ✗ 阻断
+4. 有恢复演练证明可行          →  从未做过                   ✗ 阻断</code></pre>
+<div class="danger"><strong>四条全断。</strong>方案里「快照可回滚」这句话，<strong>在当前实现下是一句无法兑现的承诺</strong>。<br>
+如果 S3 改坏 432 万行 <code>category_path</code>，或者 S5 把商品归错位——<strong>没有任何一条路径能退回</strong>。</div>
+
+<h3>2.2 备份的完整性校验（02:30 那份）</h3>
+<table>
+<tr><th>校验项</th><th>结果</th></tr>
+<tr><td>gzip 完整性 <code>gzip -t</code></td><td class="ok">OK</td></tr>
+<tr><td>SQL 结尾标记</td><td class="ok">正常</td></tr>
+<tr><td>mdm_goods 行数</td><td class="ok">4,325,381（与生产库一致）</td></tr>
+<tr><td>mdm_category 行数</td><td class="warn">171（生产库现为 172，多 1 个新类目）</td></tr>
+<tr><td>mdm_goods_history 行数</td><td class="warn">30,205（现为 50,776，少 20,571）</td></tr>
+<tr><td>ai_decision 行数</td><td class="warn">29,122（现为 49,693，少 20,571）</td></tr>
+<tr><td>dq_quarantine 行数</td><td class="ok">138,083（一致）</td></tr>
+</table>
+<p><strong>这份备份本身是有效且一致的</strong>——但它代表的是 <strong>02:30 那一刻</strong>。用它回滚，会丢失 02:30 之后的所有治理成果（20,571 条 history、20,571 条 ai_decision、1 个新类目）。</p>
+
+<h3>2.3 恢复演练无法执行</h3>
+<pre><code>goods_app 有 createdb 权限吗？
+→ rolcreatedb = false</code></pre>
+<p>连建临时库做演练的权限都没有。<strong>「没验证过的备份不算备份」——而这里连验证的权限都没有。</strong></p>
+
+<h2>三、这个问题为什么之前没被发现</h2>
+<table>
+<tr><th>环节</th><th>本应发现</th><th>实际</th></tr>
+<tr><td>备份脚本自身</td><td>pg_dump 失败应 exit 1</td><td class="warn">确实 exit 1，但只在 cron 里静默</td></tr>
+<tr><td>cron 日志</td><td><code>/var/log/goods-mdm/cron.log</code> 应记录失败</td><td class="bad">只有一行「backup ok」，无失败记录</td></tr>
+<tr><td>backup.log</td><td>应有每日成功/失败</td><td class="bad">只有 3 条：22:09（4KB 垃圾）、22:12（208M）、02:30（208M）</td></tr>
+<tr><td>监控告警</td><td>备份失败应告警</td><td class="bad">无任何监控</td></tr>
+<tr><td>方案文档</td><td>应包含备份验证步骤</td><td class="bad">原方案通篇未提备份</td></tr>
+</table>
+<div class="note"><strong>注意 22:09 那条日志</strong>：<code>backup ok: ..._20261123_220919.sql.gz (4.0K)</code>——这是一次<strong>失败备份被记录成 ok</strong>（该文件已不在磁盘上，脚本 mtime 正是 22:12:02，说明修复是在那之后加的）。<strong>历史已经证明过「备份静默失败」会真实发生。</strong>但现在的问题不是文件太小，是 pg_dump 根本跑不通。</div>
+
+<h2>四、修复方案</h2>
+
+<h3>4.1 立刻（今天）</h3>
+<table>
+<tr><th>#</th><th>动作</th><th>命令</th><th>风险</th></tr>
+<tr><td>1</td><td>给 goods_app 授予 12 张表 SELECT</td><td><code>GRANT SELECT ON gov_*, r20b_*, r20c_*, tmp_src_goods TO goods_app;</code></td><td class="ok">只读，无风险</td></tr>
+<tr><td>2</td><td>立即补一次完整备份</td><td><code>pg_dump ... | gzip &gt; /data/backups/goods_mdm_pre_s3_$(date +%s).sql.gz</code></td><td class="ok">低</td></tr>
+<tr><td>2b</td><td>若暂时不能授权，用 <code>--exclude-table</code> 兜底先出一份</td><td>实测可成功：219,898,448 字节 / 19 表</td><td class="warn">缺治理表</td></tr>
+<tr><td>3</td><td>校验新备份</td><td><code>gzip -t</code> + 解包统计 31 张表行数</td><td class="ok">无</td></tr>
+</table>
+
+<h3>4.2 本周</h3>
+<table>
+<tr><th>#</th><th>动作</th><th>说明</th></tr>
+<tr><td>4</td><td>改备份脚本：用 <code>--exclude-table</code> 兜底</td><td>即使权限再出问题，也能产出可用备份（会缺表但主数据完整）</td></tr>
+<tr><td>5</td><td>备份后自动校验并统计行数</td><td>写入 backup.log，异常时退出非零</td></tr>
+<tr><td>6</td><td>建监控告警</td><td>备份失败 / 超过 26 小时无备份 → 告警</td></tr>
+<tr><td>7</td><td>做一次真实恢复演练</td><td>需 DBA 建临时库；<strong>没演练过的备份不算备份</strong></td></tr>
+</table>
+
+<h3>4.3 与方案的关系</h3>
+<div class="key">
+<p><strong>原方案第七章把 S3 标为「0 商品变动，风险极低」，把回滚写成「快照回滚」。</strong></p>
+<p>实测：</p>
+<ul>
+<li>S3 要改 <strong>4,325,381 行 category_path</strong>，不是 0 行；</li>
+<li>回滚快照表 <strong>goods_app 读不了</strong>；</li>
+<li>快照表 <strong>不在备份里</strong>；</li>
+<li>没有恢复演练，<strong>不知道能不能退回去</strong>。</li>
+</ul>
+<p><strong>结论：「快照可回滚」这句话在当前实现下不成立。这是 S3/S5 的硬阻断条件，优先级高于所有设计问题。</strong></p>
+</div>
+
+<h2>五、遗留的写入进程</h2>
+<table>
+<tr><th>批次</th><th>状态</th><th>开始时间</th><th>已改行</th></tr>
+<tr><td><code>GOV-20261123-AI</code></td><td class="bad">RUNNING</td><td>2026-11-23 17:54:39</td><td>9,939</td></tr>
+<tr><td><code>GOV-20261124-A2RFIX</code></td><td class="bad">RUNNING</td><td>2026-11-24 08:57:57</td><td>180</td></tr>
+</table>
+<p>两个批次仍在 RUNNING 状态（最早的一个已挂 18 小时）。同时 <code>codex</code> 进程 1275198 已运行 6 小时 47 分，正是它在驱动这些批次。</p>
+<p><strong>设计工作开始前必须停。</strong>上一轮实测：仅 2 小时内 C00 就少了 23,417 行。</p>
+
+<h2>六、一句话</h2>
+<div class="alert">
+<p><strong>三轮评审查的是「方案对不对」，这一轮查的是「方案错了能不能退回来」。</strong></p>
+<p>答案是<strong>不能</strong>。</p>
+<p>备份脚本对 12 张治理表没有读取权限，<strong>今天 02:30 之后再也产不出完整备份</strong>；回滚快照表既不进备份、业务账号也读不了；连建临时库做恢复演练的权限都没有。</p>
+<p><strong>在这种状态下执行 S3（改 432 万行）或 S5（全量归位），等于在没有安全网的情况下高空作业。</strong></p>
+<p>必须做的顺序：<strong>先给权限 → 补备份 → 做恢复演练 → 才谈改结构。</strong></p>
+</div>
+
+<hr>
+<p class="small">本评审全部结论来自实际执行：<code>pg_dump</code> 试运行、<code>gzip -t</code> 校验、解包统计行数、<code>pg_tables</code>/<code>has_table_privilege</code> 权限查询。<strong>评审过程只读，未改动任何数据。</strong><br>
+复算脚本：<code>/tmp/dsh_v2[5-7].py</code><br>
+前序报告：v1 评审报告、v2 复审勘误、v3 深入评审</p>
+
+</body>
+</html>

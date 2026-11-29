@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品分类准确性优化方案</title>
+<style>
+:root{--ink:#1a2230;--sub:#5a6675;--line:#e2e7ee;--bg:#f7f9fc;--red:#c8382f;--green:#1f8a53;--amber:#b8791a;--blue:#2563b0;--violet:#7c3aed;--card:#fff;--soft:#eef2f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.72 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:36px 26px 90px}
+h1{font-size:28px;margin:0 0 6px;letter-spacing:.3px}
+.lead{color:var(--sub);font-size:14px;margin-bottom:8px}
+.meta{font-size:12.5px;color:var(--sub);margin-bottom:26px}
+h2{font-size:20px;margin:36px 0 14px;padding-bottom:9px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px}
+h4{font-size:14px;margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 21px;margin:13px 0;box-shadow:0 1px 3px rgba(0,0,0,.03)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:5px;color:#fff;margin-right:7px;vertical-align:middle}
+.t-good{background:var(--green)}.t-warn{background:var(--amber)}.t-bad{background:var(--red)}.t-info{background:var(--blue)}.t-v{background:var(--violet)}
+table{border-collapse:collapse;width:100%;margin:11px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}td.num{text-align:right;font-variant-numeric:tabular-nums}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-family:"SF Mono",Menlo,monospace;font-size:12.5px}
+.kpis{display:flex;gap:13px;flex-wrap:wrap;margin:16px 0}
+.kpi{flex:1;min-width:160px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:14px 16px}
+.kpi .v{font-size:24px;font-weight:700}.kpi .l{font-size:12px;color:var(--sub);margin-top:3px;line-height:1.5}
+.note{background:#fff9ec;border-left:4px solid var(--amber);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.goodbox{background:#eefaf3;border-left:4px solid var(--green);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.redbox{background:#fdf0ef;border-left:4px solid var(--red);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.infobox{background:#eef4fc;border-left:4px solid var(--blue);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+ul,ol{margin:8px 0;padding-left:22px}li{margin:5px 0}
+.small{font-size:12.5px;color:var(--sub)}
+.chain{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:12px 0}
+.step{flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--violet);font-weight:700}
+.step .st{font-size:13.5px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11.5px;color:var(--sub);line-height:1.5}
+.arw{align-self:center;color:#aab;font-size:17px;padding:0 6px}
+.phase{border-left:3px solid var(--violet);padding:0 0 4px 18px;margin-left:8px;position:relative}
+.phase:before{content:"";position:absolute;left:-7px;top:3px;width:11px;height:11px;background:var(--violet);border-radius:50%}
+.phase .pt{font-size:14.5px;font-weight:600}.phase .pd{font-size:13px;color:var(--sub);margin-top:3px}
+.phase+.phase{margin-top:20px}
+.lvl{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;color:#fff;font-size:12px;font-weight:700;margin-right:6px}
+.badge-A{background:var(--green)}.badge-B{background:var(--blue)}.badge-C{background:var(--amber)}.badge-D{background:var(--red)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>商品分类准确性优化方案</h1>
+<div class="lead">针对"商品分类不准确"问题的专项优化。以<strong>准确性为第一约束</strong>，在不破坏现有治理基线的前提下，用"语义重分类 + 分层置信 + 可验证可回滚"把分类从"源数据标注忠实继承"升级为"语义校验后可信"。</div>
+<div class="meta">编制：2026-11-22 · 基于成果库 4,325,381 条主档 + 两轮实证分析（宽松/保守词典回检 + 400 例人工核对）· 配套《方案一·数据治理》《方案二·数据管理》阅读</div>
+
+<h2>0. 一句话结论</h2>
+<div class="card">
+<p><b>分类错分不是治理流水线算错，而是源数据标注本身就错。</b>决定性证据：错分样本 90.5% 只在 merged 表单票存在，goods_csv 里根本没有第二条票可纠；merged 的 <code>SORT_ID=03000001</code>（休闲零食）用 55.3 万行、<code>SORT_NAME</code> 全空的"无名称大桶码"兜了整个类目，把白酒、饼干、文具、日化全兜了进去。因此<b>改权重、重跑流水线都解决不了</b>——优化必须换一条路：用商品名称语义做一次独立校验和重分类，把有把握的高置信错分自动纠正，把没把握的分层兜住。</p>
+</div>
+
+<div class="kpis">
+<div class="kpi"><div class="v" style="color:var(--blue)">85.01%</div><div class="l">当前分类覆盖率<br>(MAPPING+词典回填)</div></div>
+<div class="kpi"><div class="v" style="color:var(--red)">14.6%</div><div class="l">可校验商品中疑似错分<br>(保守词典, 5.1万条)</div></div>
+<div class="kpi"><div class="v" style="color:var(--amber)">11.1%</div><div class="l">无语义名称<br>(纯数字/拼音/单字, 48万)</div></div>
+<div class="kpi"><div class="v" style="color:var(--violet)">90.5%</div><div class="l">错分商品仅单票存在<br>(源头错, 无法靠投票纠)</div></div>
+</div>
+
+<h2>1. 问题诊断：为什么分类会不准（三层归因）</h2>
+
+<h3>1.1 根因链：从源数据到主档的失真传导</h3>
+<div class="chain">
+<div class="step"><div class="sn">源头</div><div class="st">大杂烩码</div><div class="sd">merged 用 03000001 兜 55.3 万行，SORT_NAME 全空，无细分语义</div></div><span class="arw">→</span>
+<div class="step"><div class="sn">单票</div><div class="st">无第二票纠错</div><div class="sd">错分样本 90.5% 仅 merged 单票，goods_csv 无记录</div></div><span class="arw">→</span>
+<div class="step"><div class="sn">治理</div><div class="st">忠实采纳 MAPPING</div><div class="sd">流水线按权威映射落库，CATEGORY.src=merged_csv</div></div><span class="arw">→</span>
+<div class="step"><div class="sn">结果</div><div class="st">语义错分</div><div class="sd">白酒→休闲零食、洗发水→生活日用品</div></div>
+</div>
+<div class="redbox"><b>关键判断</b>：这是 <code>rule=MAPPING</code> 的忠实执行结果，不是 bug。治理阶段"不臆断、尊重来源"是对的；但要让分类"准确"，必须在治理之后<b>增加一道独立的语义校验层</b>——这正是本方案要补的能力。</div>
+
+<h3>1.2 实证：两轮回检给出的错分画像</h3>
+<div class="card">
+<p>为避免"拍脑袋估错分率"，做了两轮数据驱动回检：从高置信（≥0.95）、非大桶商品反推"品类词→分类"词典，再回检全库商品名称指向的分类是否一致。</p>
+<table>
+<tr><th>回检口径</th><th>强词数</th><th>可校验商品</th><th>疑似错分</th><th>错分率</th><th>说明</th></tr>
+<tr><td>宽松版（含品牌词/碎片）</td><td class="num">22,828</td><td class="num">1,022,038</td><td class="num">239,317</td><td class="num">23.4%</td><td>高估，含"爱好/年级"等噪声词</td></tr>
+<tr><td><b>保守版（去碎片+黑名单）</b></td><td class="num">13,323</td><td class="num">350,185</td><td class="num">51,039</td><td class="num"><b>14.6%</b></td><td>人工核对 400 例，判据基本为真</td></tr>
+</table>
+<p class="small">真实错分率在 14.6%~23.4% 之间；保守版 5.1 万条是<b>高置信、可自动纠正的下界</b>。注意口径：保守词典只覆盖 35 万商品（短名/品牌名无强词无法校验），所以 5.1 万不是全部错分，而是"机器有把握的那一部分"。</p>
+</div>
+
+<h3>1.3 错分流向：高度集中在两个"超级大桶"</h3>
+<div class="card">
+<table>
+<tr><th>当前分类（错在哪）</th><th class="num">疑似错分</th><th>主要流向（应分到哪）</th></tr>
+<tr><td>C0101 休闲零食</td><td class="num">22,240</td><td>C0102 糖果巧克力 6,872 · C0103 饼干糕点 6,666 · C0201 白酒 1,948 · C0105 方便速食 1,827 · C0902 饮料 1,040</td></tr>
+<tr><td>C0409 生活日用品</td><td class="num">20,259</td><td>C0401 美容洗护 9,349 · C0408 家用小电器 2,475 · C0407 厨具用品 2,073 · C0404 衣物清洁 1,881 · C0904 2,065</td></tr>
+<tr><td>其余末级分类</td><td class="num">8,540</td><td>分散，各分类 &lt;1,000</td></tr>
+</table>
+<div class="infobox"><b>人工核对样例（均已回查原始 CSV 确认是真错分）</b>：<code>御思香五粮陈香 / 洋河特曲 / 二锅头</code>→分在休闲零食（应白酒）；<code>士力架花生夹心巧克力 / 益达口香糖</code>→休闲零食（应糖果巧克力）；<code>奥利奥饼干 / 旺旺雪饼</code>→休闲零食（应饼干糕点）；<code>资生堂Fino洗发水 / 雅诗兰黛精华露</code>→生活日用品（应美容洗护）。判据准确率经抽样验证可靠。</div>
+</div>
+
+<h3>1.4 第二短板：11.1% 商品名无语义，无法靠名称校正</h3>
+<div class="card">
+<table>
+<tr><th>名称质量</th><th class="num">商品数</th><th class="num">占比</th><th>对分类的影响</th></tr>
+<tr><td>有语义（含中文词组）</td><td class="num">3,846,493</td><td class="num">88.9%</td><td>可用语义规则校验/重分类</td></tr>
+<tr><td>纯数字/符号</td><td class="num">181,673</td><td class="num">4.2%</td><td>如 <code>6941410714122</code>，无法语义判断</td></tr>
+<tr><td>纯拼音/英文</td><td class="num">220,225</td><td class="num">5.1%</td><td>如 <code>ghjkh / laobaigan</code>，拼音可音译补救</td></tr>
+<tr><td>单个汉字</td><td class="num">76,990</td><td class="num">1.8%</td><td>如 <code>酒 / 笔 / 0</code>，信息量不足</td></tr>
+</table>
+<p class="small">这 48 万商品是语义校正的"盲区"，需靠条码前缀、拼音转中文、或其它属性字段辅助，无法单靠名称。方案对这一类单独设计兜底，避免误伤。</p>
+</div>
+
+<h2>2. 优化目标与原则</h2>
+<div class="card">
+<div class="two">
+<div>
+<h4>量化目标（可验收）</h4>
+<table>
+<tr><th>指标</th><th>当前</th><th>目标</th></tr>
+<tr><td>高置信错分自动纠正</td><td>0</td><td>≥ 5 万条</td></tr>
+<tr><td>保守回检错分率</td><td>14.6%</td><td>≤ 3%</td></tr>
+<tr><td>分类覆盖率</td><td>85.01%</td><td>≥ 92%</td></tr>
+<tr><td>校正后人工抽检准确率</td><td>—</td><td>≥ 95%</td></tr>
+<tr><td>校正可回滚率</td><td>—</td><td>100%</td></tr>
+</table>
+</div>
+<div>
+<h4>四条硬原则（保证准确性）</h4>
+<ol>
+<li><b>准确率优先于覆盖率</b>：宁可不改，不可改错。低置信的一律不动，进人工/待定区。</li>
+<li><b>每一处改动可追溯</b>：写入 decision_trace，记录旧分类、新分类、判据词、规则、置信度。</li>
+<li><b>全程可回滚</b>：改前备份，改动以独立批次落库，一键还原。</li>
+<li><b>闭环验证</b>：改完必须用同一套回检重新测，错分率不降则回退，不凭感觉宣称成功。</li>
+</ol>
+</div>
+</div>
+<div class="goodbox"><b>边界</b>：本方案只优化"已有分类的语义准确性"和"未分类的收敛"，<b>不碰</b>条码准入、去重、价格裁决等已验收的治理逻辑；不引入向量库/大模型依赖（送模合规未定），以可解释、可验证的规则词典为主，AI 仅作为合规后的可选增强层。</div>
+</div>
+
+<h2>3. 优化方案主体：五层分类置信体系</h2>
+<p class="lead">核心设计：把每个商品的分类结论按"证据强度"分成五级，不同级别采取不同的自动化策略。准确率高的自动改，低的宁可挂着也不乱改。</p>
+
+<table>
+<tr><th style="width:11%">置信级</th><th>判定条件</th><th>处置策略</th><th>预估规模</th></tr>
+<tr><td><span class="lvl badge-A">A</span><b>可信</b></td><td>来源分类与高纯度品类词（purity≥0.95）指向一致；或非大桶、高置信 MAPPING、名称语义与分类吻合</td><td>保持原分类，仅标记 <code>VERIFIED</code></td><td>主体 (~300万)</td></tr>
+<tr><td><span class="lvl badge-B">B</span><b>高置信可纠</b></td><td>名称含强品类词(purity≥0.93, freq≥12, 去碎片)，指向分类 ≠ 当前分类，且当前为大桶(C0101/C0409)</td><td><b>自动重分类</b>，写 trace + 新置信度 0.9</td><td>~4.2万 (两桶)</td></tr>
+<tr><td><span class="lvl badge-C">C</span><b>中置信待确认</b></td><td>品类词纯度 0.85~0.93，或指向分类与当前分类同属一大类（如零食→饼干）、或非大桶但语义不符</td><td>不自动改，进<b>批量确认队列</b>，按词聚合人工批量点头</td><td>~几千~数万</td></tr>
+<tr><td><span class="lvl badge-D">D</span><b>无语义</b></td><td>名称纯数字/拼音/单字（11.1%）</td><td>走 3.4 兜底（拼音转中文/条码前缀/其它属性），仍无果则维持原样并标 <code>LOW_CONF</code></td><td>~48万</td></tr>
+<tr><td><span class="lvl badge-D">U</span><b>未分类</b></td><td>UNCLASSIFIED（14.99%）</td><td>词典命中回填（已做17.1万）+ 语义词扩展 + 合规后 AI</td><td>~64.8万</td></tr>
+</table>
+
+<h3>3.1 关键规则一：大桶语义重分类（B 级自动纠正，主力）</h3>
+<div class="card">
+<p>目标是两个超级大桶 C0101（61万）、C0409（48万）。对桶内每个商品，用高纯度品类词典独立判断"它应该属于哪个末级分类"，与当前分类不一致且证据充分时纠正。</p>
+<table>
+<tr><th>步骤</th><th>规则</th><th>防错设计</th></tr>
+<tr><td>① 建词典</td><td>从高置信(≥0.95)、<b>非大桶</b>商品反推"品类词→分类"，频次≥12、纯度≥0.93；去 n-gram 碎片（短词是长词子串且同类则剔短词）；过泛词黑名单（爱好/年级/正品/包装…）</td><td>用非大桶建词典，避免把大桶的错误固化进词典</td></tr>
+<tr><td>② 判据选取</td><td>商品名命中的强词中，取"频次×纯度"最高者为目标分类</td><td>多词冲突时取最强证据，避免弱词误判</td></tr>
+<tr><td>③ 一致性校验</td><td>目标分类 ≠ 当前分类 <b>且</b> 当前分类是指定大桶 <b>且</b> 目标词纯度≥0.93</td><td>三条件同时满足才自动改，保守</td></tr>
+<tr><td>④ 大类护栏</td><td>食品大类(C01)的商品不得改到家居(C04)等跨大类目标，除非纯度≥0.97且词唯一指向</td><td>防"白胡椒粉"这类跨类误改</td></tr>
+<tr><td>⑤ 落库</td><td>改 category_id/path，category_source=<code>SEMANTIC_FIX</code>，confidence=0.9，trace 追加 <code>{old,new,word,rule,conf}`</td><td>全新来源标识，与原始 MAPPING 区分，便于审计和回滚</td></tr>
+</table>
+<div class="note"><b>为什么只改大桶、不全局改</b>：其余末级分类的错分分散（各 &lt;1000）且很多是"零食 vs 饼干"这类语义边界模糊的同大类问题，自动改风险大于收益。集中在两大桶是性价比与准确率的最优解——它们占了疑似错分的 83%。</div>
+</div>
+
+<h3>3.2 关键规则二：拼音/无语义名称补救（D 级兜底，不误伤）</h3>
+<div class="card">
+<ul>
+<li><b>拼音转中文</b>：<code>laobaigan</code>→"老白干"→白酒。用拼音词典做音译匹配，命中高纯度词才采信，命中多个取最强。</li>
+<li><b>条码前缀辅助</b>：部分品牌条码前缀与品类有稳定关联（如某酒厂前缀），仅在统计显著(样本≥50、纯度≥0.9)时建立"前缀→分类"弱规则，作为拼音之外的补充证据，不单独定案。</li>
+<li><b>其它属性辅助</b>：若商品有规格/产地/等级等字段能帮助判断（如"酒精度"隐含在描述里），纳入证据；否则不动。</li>
+<li><b>仍无果</b>：维持原分类，标 <code>category_confidence=NULL</code> + 质量标记 <code>LOW_CONF</code>，进质量看板长期跟踪，<b>绝不臆断</b>。</li>
+</ul>
+</div>
+
+<h3>3.3 关键规则三：未分类收敛与词典迭代</h3>
+<div class="card">
+<ul>
+<li>现有词典回填 17.1 万（AI_FILLBACK，置信 0.85-0.95）已生效；本轮<b>扩充品类词典</b>（从 13,323 强词扩到覆盖长尾），优先回填 64.8 万未分类中有强词的商品。</li>
+<li>回填仍只作用于 UNCLASSIFIED，<b>不覆盖 MAPPING 分类</b>（保持既有边界）。</li>
+<li>AI 语义分类：送模合规一旦确定，作为 C 级待确认队列的批处理加速器，人工只做抽检与规则训练，不逐条处理。</li>
+</ul>
+</div>
+
+<h2>4. 准确率保障机制（本方案的重中之重）</h2>
+<div class="card">
+<h3>4.1 三段式验证：改前 / 改中 / 改后</h3>
+<table>
+<tr><th>阶段</th><th>动作</th><th>通过标准</th></tr>
+<tr><td>改前</td><td>用保守词典对全库回检，冻结一份"错分基线"清单（含条码、旧分类、判据词）</td><td>基线可复现，抽样人工确认判据为真</td></tr>
+<tr><td>改中</td><td>每条自动纠正同步写 trace；对 A/B/C 级各分层抽样 200 条实时核对</td><td>B 级自动改抽样准确率 ≥ 95%，否则暂停调阈值</td></tr>
+<tr><td>改后</td><td>同一套回检重跑，对比错分率；抽检低置信改动 200 条</td><td>错分率从 14.6% 降到 ≤3%；无新增跨类错误</td></tr>
+</table>
+<div class="redbox"><b>熔断条件</b>：任一抽检批次准确率 &lt; 95%，或出现跨大类误改（食品改到家居等），立即停止、回滚该批次、人工复核规则。准确性红线不可破。</div>
+
+<h3>4.2 可回滚设计</h3>
+<ul>
+<li>改动以<b>独立批次</b>（如 <code>GOV-CATFIX-YYYYMMDD</code>）落库，只新增/更新 <code>category_*</code> 字段与 trace，不触碰价格、名称、条码字段。</li>
+<li>改前备份成果库到 <code>data/goods_mdm_backup_before_catfix.sqlite3</code>。</li>
+<li>每条 trace 记录 old 值 → 可精确"按批次反向还原"，无需全库回退。</li>
+<li>原分类来源 MAPPING 保留在 trace 里，任何时候可追溯"改前是什么、为什么改"。</li>
+</ul>
+
+<h3>4.3 目录与过程管理（延续既有规范）</h3>
+<ul>
+<li>新增脚本统一放 <code>governance/scripts/</code>：词典构建、保守回检、重分类执行、改后验证各一个脚本，职责单一。</li>
+<li>本方案与两轮回检数据 <code>category_accuracy_analysis.json</code>、<code>category_accuracy_conservative.json</code> 归档在 <code>output/</code>，作为决策依据留痕。</li>
+<li>批次信息写入 <code>sys_gov_batch</code> / <code>sys_gov_step</code>，过程台账完整。</li>
+</ul>
+
+<h2>5. 实施路线图（按风险从低到高）</h2>
+<div class="phase">
+<div class="pt">第 0 步 · 冻结基线与备份（半天）</div>
+<div class="pd">备份成果库；跑保守回检冻结错分基线清单；抽样 400 例人工确认判据可靠性。产出：基线报告 + 备份文件。</div>
+</div>
+<div class="phase">
+<div class="pt">第 1 步 · 大桶高置信重分类（核心，1 天）</div>
+<div class="pd">按 3.1 规则，仅对 C0101/C0409 执行 B 级自动纠正（预估 ~4.2 万条）。改中分层抽检，准确率≥95% 才继续。产出：重分类批次 + 抽样核对报告。</div>
+</div>
+<div class="phase">
+<div class="pt">第 2 步 · 改后验证与调参（半天）</div>
+<div class="pd">同一回检重跑，确认错分率降到 ≤3%；抽查是否有跨类误改。不达标则回滚调阈值。产出：改后验证报告（与基线对比）。</div>
+</div>
+<div class="phase">
+<div class="pt">第 3 步 · 未分类收敛 + 无语义兜底（1-2 天）</div>
+<div class="pd">扩充词典回填未分类；拼音转中文补救 D 级；仍无果的标 LOW_CONF 进看板。产出：覆盖率提升报告（目标 ≥92%）。</div>
+</div>
+<div class="phase">
+<div class="pt">第 4 步 · C 级批量确认 + 长效机制（持续）</div>
+<div class="pd">C 级待确认队列按词聚合人工批量裁决；合规确定后接入 AI 加速；把品类词典维护纳入方案二的日常运营。目标：分类准确率长期 ≥95%。</div>
+</div>
+
+<h2>6. 风险与对策</h2>
+<div class="card">
+<table>
+<tr><th>风险</th><th>影响</th><th>对策</th></tr>
+<tr><td>品类词典含品牌词/泛词导致误改</td><td>把对的改错</td><td>黑名单 + 去碎片 + 纯度≥0.93 + 只改大桶 + 大类护栏 + 抽检熔断</td></tr>
+<tr><td>"零食→饼干"同大类边界模糊</td><td>改得不必要</td><td>归为 C 级，不自动改，人工批量确认</td></tr>
+<tr><td>无语义名称无法校正</td><td>分类盲区残留</td><td>拼音/条码前缀/属性兜底；仍无果标 LOW_CONF 跟踪，不臆断</td></tr>
+<tr><td>改后覆盖 MAPPING 权威分类</td><td>破坏治理基线</td><td>回填只作用 UNCLASSIFIED；重分类只作用指定大桶且全程 trace</td></tr>
+<tr><td>无法验证效果</td><td>凭感觉宣称成功</td><td>改前改后用同一回检口径对比，以错分率数字为准</td></tr>
+</table>
+</div>
+
+<h2>7. 待业务确认</h2>
+<div class="card">
+<ul>
+<li><b>大桶细分是否到位</b>：C0101/C0409 对应的目标末级分类（C0102/C0103/C0401 等）语义边界是否清晰，需品类经理确认几个易混分类（如"休闲零食 vs 糖果巧克力 vs 饼干糕点"）的归属口径。</li>
+<li><b>自动改的授权</b>：B 级高置信自动重分类（约 4.2 万条）是否可接受"机器先改、人工抽检"，还是要求全部人工确认后生效。</li>
+<li><b>AI 送模合规</b>：D 级和 C 级若要用 AI 加速，需先明确数据送模合规结论。</li>
+</ul>
+</div>
+
+<div class="goodbox">
+<b>总结</b>：本方案把"分类不准"从一句定性判断，拆成了可量化的错分画像（保守 14.6%、集中两大桶、90.5% 源头单票无法投票纠），并给出一条以准确性为第一约束的优化路径——<b>不重跑、不改权重、不碰已验收逻辑</b>，而是在治理之后增加"语义校验层"：有把握的高置信错分（~5万）自动纠正并全程可追溯可回滚，没把握的分层兜底、宁缺毋滥，最后用同一套回检闭环验证。分类是数据分析与治理的基石，这一步把基石从"忠实继承源数据"升级为"语义校验后可信"。
+</div>
+
+</div>
+</div></body>
+</html>

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据管理系统 · 后端接口设计方案 v1.2（前后端联合修订版）</title>
+<style>
+:root{--primary:#409eff;--success:#67c23a;--warning:#e6a23c;--danger:#f56c6c;--info:#909399;--text:#303133;--text2:#606266;--text3:#909399;--border:#dcdfe6;--bg:#f5f7fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:13.5px;line-height:1.75;color:var(--text);background:var(--bg)}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+.hd{background:#1d2535;color:#fff;border-radius:10px 10px 0 0;padding:32px 40px}
+.hd h1{font-size:22px;font-weight:600;margin-bottom:8px}
+.hd .meta{font-size:12px;color:#9fb3d9;line-height:2}
+.hd .meta b{color:#c6d4f0}
+.body{background:#fff;border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;padding:32px 40px}
+h2{font-size:17px;font-weight:600;margin:36px 0 14px;padding-left:11px;border-left:4px solid var(--primary)}
+h2:first-child{margin-top:0}
+h3{font-size:14.5px;font-weight:600;margin:22px 0 10px;color:#1f2d3d}
+h4{font-size:13px;font-weight:600;margin:14px 0 7px;color:var(--text2)}
+p{margin:9px 0;color:var(--text2)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin:12px 0}
+th,td{text-align:left;padding:8px 10px;border:1px solid var(--border);vertical-align:top}
+th{background:#fafbfc;color:var(--text2);font-weight:600}
+code{font-family:ui-monospace,Menlo,monospace;background:#f5f7fa;border:1px solid #ebeef5;border-radius:3px;padding:1px 5px;font-size:11.5px;color:#c0392b}
+pre{background:#1d2535;color:#c6d4f0;border-radius:6px;padding:14px 18px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.7;overflow-x:auto;margin:10px 0}
+.tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;white-space:nowrap;font-weight:600}
+.t-get{background:#ecf5ff;color:var(--primary)}.t-post{background:#f0f9eb;color:var(--success)}.t-put{background:#fdf6ec;color:var(--warning)}.t-del{background:#fef0f0;color:var(--danger)}
+.t-new{background:#f5f0ff;color:#7c3aed}.t-ok{background:#f0f9eb;color:var(--success)}.t-warn{background:#fdf6ec;color:var(--warning)}.t-info{background:#ecf5ff;color:var(--primary)}
+.note{background:#f4f4f5;border-left:3px solid var(--info);padding:10px 14px;border-radius:4px;font-size:12.5px;color:var(--text2);margin:12px 0}
+.good{background:#f0f9eb;border-left:3px solid var(--success);padding:10px 14px;border-radius:4px;font-size:12.5px;color:#4a7a2a;margin:12px 0}
+.warn{background:#fdf6ec;border-left:3px solid var(--warning);padding:10px 14px;border-radius:4px;font-size:12.5px;color:#8a6d3b;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;color:var(--text2)}
+li{margin:5px 0}
+.kpi{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}
+.kpi .k{background:#f8fafc;border:1px solid var(--border);border-radius:6px;padding:10px 16px;min-width:130px}
+.kpi .k .n{font-size:20px;font-weight:700;color:#1f2d3d}
+.kpi .k .l{font-size:11px;color:var(--text3);margin-top:2px}
+.ep{border:1px solid var(--border);border-radius:6px;margin:14px 0;overflow:hidden}
+.ep .eh{background:#f8fafc;border-bottom:1px solid var(--border);padding:9px 14px;font-size:13px;font-weight:600}
+.ep .eb{padding:12px 16px}
+.foot{text-align:center;color:var(--text3);font-size:11.5px;margin-top:34px;padding-top:18px;border-top:1px dashed var(--border)}
+.mini{font-size:11.5px;color:var(--text3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hd">
+  <h1>商品主数据管理系统 · 后端接口设计方案 v1.0</h1>
+  <div class="meta">
+    版本：<b>v1.2（前后端联合修订版 · 契约基线）</b>　|　设计时间：<b>2026-11-23</b>　|　技术栈：<b>FastAPI 0.162.5 + PostgreSQL 14.23</b><br>
+    设计依据：<b>架构方案 v1.1（Vue3+FastAPI）</b> · <b>方案二 v3.5（管理维护系统定位）</b> · <b>PostgreSQL goods_mdm 实库实测</b> · <b>前端原型 v1.8（交互基线）</b>
+  </div>
+</div>
+<div class="body">
+
+<h2>1. 设计定位与依据</h2>
+<div class="note"><b>本方案是架构方案 v1.1 §3「模块设计」的落地展开</b>，把 5 个 APIRouter 的功能描述细化成可直接编码的 HTTP 契约：路径、方法、权限、请求/响应字段、业务规则、数据库映射与铁律守卫点。架构裁决六项（后端单体 / Vue3 SPA / 离线桥 / 不引 Redis·MQ·容器 / 双账号+JWT 三角色 / 监控从简）全部维持，本方案不改变架构，只细化接口。</div>
+<div class="kpi">
+  <div class="k"><div class="n">6</div><div class="l">接口域（auth+5 Router）</div></div>
+  <div class="k"><div class="n">40</div><div class="l">HTTP 端点（展开后）</div></div>
+  <div class="k"><div class="n">4</div><div class="l">v1.7 驱动新增端点</div></div>
+  <div class="k"><div class="n">3</div><div class="l">数据防线层数</div></div>
+  <div class="k"><div class="n">2</div><div class="l">数据库连接账号</div></div>
+</div>
+<p>架构 v1.1 按功能组规划「约 23 个端点」，本方案把每组内的 HTTP 方法逐一展开为 <b>40 个端点</b>（例如 <code>/admin/users</code> 展开为 GET/POST/PUT 与重置密码）。其中 <b>4 个为前端 v1.7 新交互驱动、架构 v1.1 未列</b>，需回写架构方案 v1.2：</p>
+<table>
+<tr><th style="width:200px">新增端点</th><th>驱动来源</th><th>不新增的后果</th></tr>
+<tr><td><code>PATCH /goods/{barcode}</code> <span class="tag t-new">新增</span></td><td>详情页「点字即改」（名称/进价/售价）在 v1.5~v1.7 已是核心交互，架构原 7 端点无字段级更新入口</td><td>即点即改无接口可落，前端只能走整条 PUT，留痕无法精确到字段</td></tr>
+<tr><td><code>POST /goods/{barcode}/category</code> <span class="tag t-new">新增</span></td><td>v1.7 P1-4 把「点分类可调整」做成真弹窗，需端点支撑分类变更 + 属性模板重校验</td><td>分类调整只能直改库，绕过查重与留痕</td></tr>
+<tr><td><code>POST /goods/import</code> <span class="tag t-new">新增</span></td><td>v1.6 确立 CSV 批量导入为新品引进主通道（架构原只有 <code>/attributes/import</code> 属性回填）</td><td>432 万量级新品无批量入口，只能逐条建档</td></tr>
+<tr><td><code>GET /admin/import-jobs/{job_id}</code> <span class="tag t-new">新增</span></td><td>批量导入需要「失败行清单 + 进度查询」，前端 v1.6 批量 Tab 已承诺该能力</td><td>导入失败无反馈闭环，用户无法重试</td></tr>
+</table>
+<div class="note"><b>v1.1 → v1.2 变更记录（前后端联合评审修订）</b>：依据《前后端联合评审报告 v1.7×v1.1》，① <b>补首页数据空洞</b>——新增 <code>GET /admin/dashboard</code>（4 统计卡 + 待办计数）与 <code>GET /admin/change-log</code>（最近处理时间轴），原首页数字只能硬编码；② <b>补导出能力</b>——新增 <code>GET /goods/export</code> 与 <code>GET /admin/quarantine/export</code>（流式 CSV，Viewer 可用），兑现权限矩阵"三角色可导出"承诺；③ <b>users 端点补 <code>phone</code> 字段</b>并新增 <code>GET /admin/users/{account}/activity</code>（详情抽屉"最近活动"）；④ <b>units 端点补 <code>goods_count</code></b>（前端真实使用数展示，物化聚合不可实时 COUNT）；⑤ 明确 <b>JWT 生产口径</b>：前端角色切换仅原型演示，生产权限一律以 JWT claim 为准；⑥ 固定<b>中英文角色映射</b>：<code>只读=Viewer / 录入员=Operator / 管理员=Steward</code>，请求体只接受英文枚举。端点数 35→40。</div>
+
+<div class="note"><b>v1.0 → v1.1 变更记录（评审修订）</b>：① <b>补 batch_id 规则</b>——<code>mdm_goods_history.batch_id</code> 实测 NOT NULL 无默认值，单条人工变更由 <code>audit()</code> 生成 <code>MAN-时间戳-操作员</code> 独立批次号，否则留痕写入必失败；② <b>错误码表补 3009</b>（乐观锁冲突，正文已引用）；③ <b>补外部码映射 2 端点</b> <code>GET/PUT /categories/{id}/external-map</code>——架构 r_category 原有功能，v1.0 漏列（标「补列」非「新增」，端点数 33→35）；④ <b>权限回退架构口径</b>：<code>/categories/{id}/template</code> GET 与 <code>/admin/units</code> GET 由 Viewer 回退 Steward，模板必填项改随商品详情返回；⑤ 区分 <code>total</code>（筛选精确）与 <code>total_approx</code>（全表近似）；⑥ 区分 <code>category_code_path</code>（实库编码路径）与 <code>category_path</code>（中文展示路径）。</div>
+
+<h2>2. 事实基线：实库现状 vs 目标态</h2>
+<div class="warn"><b>关键差异必须显式处理</b>：架构 v1.1 描述的 <code>sys_change_log</code>、用户表、属性模板表、单位字典表在 goods_mdm 实库中<b>均不存在</b>。接口设计分为「基于现有表」与「依赖 m1 幂等迁移新建」两类，后者未完成前端相关端点不可上线。</div>
+<table>
+<tr><th style="width:200px">对象</th><th style="width:130px">实库现状（实测）</th><th>接口设计处理</th></tr>
+<tr><td><code>mdm_goods</code></td><td>4,325,381 行 / 22 字段 / status 全 ACTIVE</td><td>查询、详情、建档、字段更新直接落表；<b>状态流转需先 ALTER CHECK 增加 INACTIVE/VOIDED 值域</b>（现无 status CHECK，仅 5 条其他 CHECK）</td></tr>
+<tr><td><code>mdm_category</code></td><td>171 节点（162 ACTIVE / 9 DEPRECATED）/ 13 字段</td><td>树查询与模板挂载点现成；<code>attr_template_id</code> 字段存在但<b>模板表待建</b></td></tr>
+<tr><td><code>mdm_goods_history</code></td><td>9 字段，字段级 old/new + rule_code + batch_id；<b>batch_id 为 NOT NULL 且无默认值</b>（实测）</td><td>作为留痕主表可直接用；<code>changed_at</code> 为 timestamptz，其余业务表时间列为 text（接口统一按 ISO 字符串输出）。<b>所有写路径必须显式提供 batch_id</b>：治理流程沿用治理批次号，单条人工变更按下方规则生成独立批次号（铁律 audit() 强制）</td></tr>
+<tr><td><code>mdm_barcode_alias</code></td><td>5 字段，alias/master/type/created_at</td><td>别名反向查重、换码登记直接落表</td></tr>
+<tr><td><code>dq_quarantine</code></td><td>138,083 行全 OPEN / 18 字段</td><td>隔离区只读，<b>必须用 goods_ro 账号</b>执行；不提供写接口</td></tr>
+<tr><td><code>sys_source_trust</code></td><td>6 字段，trust_weight 数值</td><td>「来源可信度」页展示用；<b>接口只输出中文可靠程度，不吐 trust_weight 数字</b>（v1.7 已清理置信度黑话）</td></tr>
+<tr><td><code>sys_change_log</code></td><td><span class="tag t-warn">不存在</span></td><td>m1 迁移新建（JSONB before/after + operator），<b>对 goods_app REVOKE UPDATE/DELETE</b> 实现审计防篡改</td></tr>
+<tr><td>用户 / 角色表</td><td><span class="tag t-warn">不存在</span></td><td>m1 新建，支撑 <code>/admin/users</code> 与 JWT 角色签发</td></tr>
+<tr><td>属性模板 / 单位字典表</td><td><span class="tag t-warn">不存在</span></td><td>m1 新建；单位 22 种编码已存在于 <code>mdm_goods.unit_id</code>，字典表只补名称与排序</td></tr>
+<tr><td>导入任务表</td><td><span class="tag t-warn">不存在</span></td><td>m1 新建，记录批次号、行数、失败明细，支撑进度查询端点</td></tr>
+</table>
+<p class="mini">实测 CHECK 约束 13 条（商品 5 条：grade / price / qscore / source / ver / conf；分类 3 条；别名映射 2 条；AI 裁定 2 条；批次 1 条）——作为第三道数据防线，接口写入前由 service 层铁律先拦截。</p>
+
+<h2>3. 分层与请求链路</h2>
+<pre>浏览器 Vue3 (api/client.js: fetch + JWT Header)
+   │  nginx :8090  ── /           → SPA dist（history 回退）
+   │               ── /api/v1/*  → 反代 127.0.0.1:8000（同源无 CORS）
+   ▼
+FastAPI main.py ── 中间件：请求ID / 异常归一 / JWT 解析
+   ├─ routers/     6 域 APIRouter，仅做参数声明与权限 Depends
+   ├─ services/    业务逻辑 + ironrules 四条铁律守卫（事务内）
+   ├─ dao/         SQL 集中、参数化、psycopg2 连接池
+   └─ core/        auth(JWT) · audit(留痕) · errors · db池
+   ▼
+PostgreSQL 14.23  goods_mdm
+   ├─ goods_app   读写（全业务表；sys_change_log 仅 INSERT）
+   └─ goods_ro    只读（仅隔离区/审计查询）</pre>
+<div class="good"><b>三层数据防线（写路径强制串联）：</b>① pydantic v2 请求模型校验，非法输入 422 拒绝到达 SQL → ② service 层铁律守卫（查重 / 留痕 / 停用不删除 / CHECK 语义前置）→ ③ DB CHECK 13 条 + 主键外键兜底。任何绕过应用层的直连写入仍被第三道拦截。</div>
+
+<h2>4. 统一契约规范</h2>
+<h3>4.1 响应包</h3>
+<p>所有端点统一返回 <code>{code, message, data}</code>。业务拒绝使用 <b>HTTP 200 + 业务码</b>（前端按 code 分支提示），参数校验用 422，服务端异常用 500 + error_id（便于内网排查）：</p>
+<pre>成功   200  {"code":0,"message":"ok","data":{...}}
+业务拒绝 200  {"code":3001,"message":"条码已被占用，不能重复建档","data":null}
+校验失败 422  {"detail":[{"loc":["body","goods_name"],"msg":"field required"}]}
+未认证   401  {"code":2001,"message":"令牌无效或已过期","data":null}
+无权限   403  {"code":2002,"message":"当前角色无此权限","data":null}
+服务端   500  {"code":5000,"message":"服务端异常","data":{"error_id":"E-20261123-0031"}}</pre>
+
+<h3>4.2 分页与排序</h3>
+<ul>
+<li>请求：<code>page</code>（从 1 起，默认 1）、<code>page_size</code>（默认 20，<b>上限 200</b>）、<code>sort_by</code>（白名单：updated_at / goods_name / outprice）、<code>order</code>（asc/desc）</li>
+<li>响应：<code>data:{items:[], total, total_approx, page, page_size, has_more}</code>。<b>区分两种计数语义</b>：<code>total_approx</code> 为全表近似值（<code>pg_class.reltuples</code>，供首页概览卡显示 4,325,381，避免全表扫描）；<code>total</code> 为<b>当前筛选条件的精确计数</b>（带 category_id/q 等条件时按条件 COUNT，结果可缓存 30s 接受秒级延迟）。严禁把全表近似数当作筛选结果 total 返回，否则前端「共 X 条」会随筛选乱跳</li>
+<li>深分页限制：<code>page * page_size &gt; 100000</code> 时返回业务码 4003，引导改用分类树或条码/名称精确查询（档案页已有左树右表，符合业务习惯）</li>
+<li>列表 SQL 必须命中索引：条码走 <code>mdm_goods_pkey</code>，分类走 <code>idx_g_category</code>，批次走 <code>idx_g_batch</code>，等级走 <code>idx_g_grade</code></li>
+</ul>
+
+<h3>4.3 角色与权限映射</h3>
+<table>
+<tr><th style="width:140px">JWT role</th><th style="width:120px">前端角色</th><th>可见端点</th><th style="width:200px">对应前端 v1.7 行为</th></tr>
+<tr><td><code>Viewer</code></td><td>只读（王五）</td><td>商品/分类/属性查询、外部码对照、隔离区查询、导出；<b>不含属性模板与单位字典端点</b></td><td>管理后台菜单隐藏；新增/编辑/补价/停用入口全部隐藏</td></tr>
+<tr><td><code>Operator</code></td><td>录入员（张三）</td><td>Viewer + 查重 / 建档 / 字段更新 / 分类调整 / 属性读写 / 批量导入；模板必填项随商品详情 <code>/goods/{barcode}</code> 一并返回，<b>不需直读 template 端点</b></td><td>可建档改价；<b>停用、作废、管理后台不可见</b>（go 守卫拦截）</td></tr>
+<tr><td><code>Steward</code></td><td>管理员（李四）</td><td>全部 40 端点</td><td>状态流转、分类维护、字典、条码登记、用户管理</td></tr>
+</table>
+<p>权限由 <code>Depends(require_role(...))</code> 在端点级强制，JWT payload 携带角色，<b>后端永不信任前端传来的角色字段</b>（前端 v1.7 已修掉「切角色只换徽标」的穿透问题，后端须同口径）。</p>
+<p class="mini"><b>角色映射固定口径（v1.2）：</b>上表三档一一对应——前端「只读」= JWT <code>Viewer</code>、「录入员」= <code>Operator</code>、「管理员」= <code>Steward</code>。<code>/admin/users</code> 请求体的 <code>role</code> 字段<b>只接受英文枚举</b>（Viewer/Operator/Steward），中文仅用于界面展示，禁止作为存储值。</p>
+<p class="mini"><b>JWT 生产口径（v1.2）：</b>前端原型顶部「角色切换」仅为交互演示（演示不同视角可见内容），<b>生产环境不存在该开关</b>；用户在登录页提交账号密码后由 <code>POST /auth/token</code> 依据 <code>sys_user.role</code> 签发 JWT claim，所有端点一律以 claim 为唯一权限依据。请求头、body、query 中出现的任何 <code>role</code> 字段均不参与鉴权。账号停用后立即拉黑令牌（见 §4.3）。</p>
+
+<h3>4.4 认证、幂等与错误码</h3>
+<ul>
+<li><b>认证</b>：OAuth2 Password Flow，<code>POST /auth/token</code> 换 JWT（HS256，8h 有效）；密码 PBKDF2 存储；登录失败 5 次锁 10 分钟；登出用内存黑名单（重启即清，内部系统可接受）</li>
+<li><b>幂等</b>：所有 POST 写端点强制请求头 <code>X-Idempotency-Key</code>，服务端 24h 内去重；重复请求返回首次结果，不重复建档/留痕</li>
+<li><b>CSRF</b>：JSON-only + JWT Header 模式天然规避；dao 层一律参数化查询，禁字符串拼接</li>
+</ul>
+<table>
+<tr><th style="width:80px">code</th><th style="width:220px">含义</th><th>前端处理</th></tr>
+<tr><td>0</td><td>成功</td><td>渲染 data</td></tr>
+<tr><td>2001 / 2002</td><td>令牌失效 / 无权限</td><td>2001 跳登录；2002 提示并退回工作台</td></tr>
+<tr><td>3001 / 3002</td><td>条码已存在 / 疑似同名</td><td>查重页红/黄双路反馈，禁止或提示后继续（两段式查重）</td></tr>
+<tr><td>3003 / 3004</td><td>条码在禁复用期 / 书号非商品条码</td><td>条码管理页提示，禁止建档</td></tr>
+<tr><td>3005 / 3006</td><td>分类不存在或已停用 / 必填属性缺失</td><td>表单定位到分类或属性字段</td></tr>
+<tr><td>3007 / 3008 / 3009</td><td>状态流转非法 / 分类下有商品不可删 / 数据已被他人修改（乐观锁冲突）</td><td>确认后阻止并展示影响分析；3009 提示刷新并重拉详情</td></tr>
+<tr><td>4001 / 4002 / 4003</td><td>导入文件格式错 / 部分行失败 / 深分页超限</td><td>展示失败清单引导重试；深分页引导用分类树</td></tr>
+<tr><td>5000</td><td>服务端异常</td><td>展示 error_id，联系管理员</td></tr>
+</table>
+
+<h2>5. 端点总览（6 域 40 端点）</h2>
+<table>
+<tr><th style="width:60px">域</th><th style="width:290px">方法与路径</th><th style="width:80px">权限</th><th>说明</th></tr>
+<tr><td rowspan="2">认证</td><td><span class="tag t-post">POST</span> <code>/api/v1/auth/token</code></td><td>公开</td><td>OAuth2 密码流换 JWT</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/auth/logout</code></td><td>任意</td><td>令牌加入黑名单</td></tr>
+<tr><td rowspan="11">商品</td><td><span class="tag t-get">GET</span> <code>/api/v1/goods</code></td><td>Viewer</td><td>分页查询（分类/来源/等级/状态/关键词过滤）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/goods/{barcode}</code></td><td>Viewer</td><td>详情（含字段级历史时间轴 + 该分类属性模板必填项，供录入员填报，无需直读 template 端点）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/goods/check</code></td><td>Operator</td><td>两段式查重（条码命中+同名命中+别名反向）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/goods</code></td><td>Operator</td><td>建档（铁律①②生效点）</td></tr>
+<tr><td><span class="tag t-put">PATCH</span> <code>/api/v1/goods/{barcode}</code> <span class="tag t-new">新</span></td><td>Operator</td><td>字段级更新（即点即改，逐字段留痕）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/goods/{barcode}/category</code> <span class="tag t-new">新</span></td><td>Operator</td><td>调整分类（重校验属性模板）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/goods/{barcode}/status</code></td><td>Steward</td><td>状态流转（合法性表 + VOIDED 联动禁复用）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/goods/{barcode}/attrs</code></td><td>Operator</td><td>属性读取</td></tr>
+<tr><td><span class="tag t-put">PUT</span> <code>/api/v1/goods/{barcode}/attrs</code></td><td>Operator</td><td>属性写入（按模板必填校验）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/goods/import</code> <span class="tag t-new">新</span></td><td>Operator</td><td>CSV 新品批量导入（500 行/批事务）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/goods/export</code> <span class="tag t-new">新</span></td><td>Viewer</td><td>流式 CSV 导出（复用查询过滤，字段白名单）</td></tr>
+<tr><td rowspan="7">分类</td><td><span class="tag t-get">GET</span> <code>/api/v1/categories/tree</code></td><td>Viewer</td><td>171 节点全量（前端缓存 5min）</td></tr>
+<tr><td><span class="tag t-put">PUT</span> <code>/api/v1/categories/{id}</code></td><td>Steward</td><td>分类节点维护（改名/排序/启停）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/categories/{id}/impact</code></td><td>Steward</td><td>调整影响分析（有商品数、子分类数）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/categories/{id}/template</code></td><td>Steward</td><td>属性模板读取（v1.1 回退架构口径）</td></tr>
+<tr><td><span class="tag t-put">PUT</span> <code>/api/v1/categories/{id}/template</code></td><td>Steward</td><td>属性模板 JSONB 写入</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/categories/{id}/external-map</code> <span class="tag t-info">补列</span></td><td>Viewer</td><td>外部编码对照查询（架构原有、v1.0 漏列）</td></tr>
+<tr><td><span class="tag t-put">PUT</span> <code>/api/v1/categories/{id}/external-map</code> <span class="tag t-info">补列</span></td><td>Steward</td><td>外部编码映射维护（落 mdm_category_map）</td></tr>
+<tr><td rowspan="3">属性</td><td><span class="tag t-get">GET</span> <code>/api/v1/attributes</code></td><td>Viewer</td><td>属性定义批量查询</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/attributes/{id}</code></td><td>Viewer</td><td>属性定义明细</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/attributes/import</code></td><td>Operator</td><td>CSV 属性批量回填（multipart，500 行/批）</td></tr>
+<tr><td rowspan="3">条码</td><td><span class="tag t-post">POST</span> <code>/api/v1/barcodes/validate</code></td><td>Operator</td><td>准入校验（EAN-8/13 格式 + 禁复用期 + 别名反向 + 书号识别）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/barcodes/alias</code></td><td>Steward</td><td>多包装别名归并</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/barcodes/reassign</code></td><td>Steward</td><td>换码登记（旧码 90 天禁复用）</td></tr>
+<tr><td rowspan="14">管理后台</td><td><span class="tag t-get">GET</span> <code>/api/v1/admin/dashboard</code> <span class="tag t-new">新</span></td><td>Viewer</td><td>首页统计卡 + 待办计数（v1.2 补）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/change-log</code> <span class="tag t-new">新</span></td><td>Viewer</td><td>最近处理时间轴（读 sys_change_log，v1.2 补）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/units</code></td><td>Steward</td><td>单位字典列表（22 种编码，含 goods_count，v1.2 补）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/admin/units</code></td><td>Steward</td><td>新增单位</td></tr>
+<tr><td><span class="tag t-put">PUT</span> <code>/api/v1/admin/units/{code}</code></td><td>Steward</td><td>编辑单位名称/排序/启停</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/sources</code></td><td>Viewer</td><td>来源可靠程度（不返回置信度数字）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/quarantine</code></td><td>Viewer</td><td>隔离区只读，<b>goods_ro 执行</b></td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/quarantine/export</code> <span class="tag t-new">新</span></td><td>Viewer</td><td>治理清单导出（只读，goods_ro，v1.2 补）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/users</code></td><td>Steward</td><td>用户列表（账号/姓名/角色/状态过滤）</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/admin/users</code></td><td>Steward</td><td>新增用户（生成初始密码）</td></tr>
+<tr><td><span class="tag t-put">PUT</span> <code>/api/v1/admin/users/{account}</code></td><td>Steward</td><td>编辑/改角色/启停</td></tr>
+<tr><td><span class="tag t-post">POST</span> <code>/api/v1/admin/users/{account}/reset-password</code></td><td>Steward</td><td>重置密码（下次登录强制改）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/users/{account}/activity</code> <span class="tag t-new">新</span></td><td>Steward</td><td>用户最近活动记录（读 sys_change_log，v1.2 补）</td></tr>
+<tr><td><span class="tag t-get">GET</span> <code>/api/v1/admin/import-jobs/{job_id}</code> <span class="tag t-new">新</span></td><td>Operator</td><td>导入进度与失败行清单</td></tr>
+</table>
+
+<h2>6. 核心端点详细定义</h2>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/goods</code> · 商品分页查询 · Viewer</div><div class="eb">
+<h4>请求参数（query）</h4>
+<table>
+<tr><th style="width:130px">参数</th><th style="width:100px">类型</th><th>说明与真实值域</th></tr>
+<tr><td>category_id</td><td>string</td><td>分类编码，支持 L1/L2；前端左树节点传入，如 <code>C0203</code>。C00 未分类可查（197,059 条）</td></tr>
+<tr><td>q</td><td>string</td><td>条码精确匹配或商品名称模糊匹配（ILIKE），对应档案页查询框</td></tr>
+<tr><td>source</td><td>string</td><td>真实值域：<code>MAPPING / AI_FILLBACK / SEMANTIC_FIX / UNCLASSIFIED</code>（DB CHECK 约束）</td></tr>
+<tr><td>grade</td><td>string</td><td>真实值域：<code>A / B / C / D</code>（DB CHECK 约束）</td></tr>
+<tr><td>status</td><td>string</td><td>当前实库全 ACTIVE；流转能力上线后开放 <code>ACTIVE / INACTIVE / VOIDED</code></td></tr>
+<tr><td>price_state</td><td>string</td><td><code>all / priced / unpriced</code>，对应「价格待补 53,574」筛选（inprice 或 outprice 为 0/NULL）</td></tr>
+<tr><td>page / page_size / sort_by / order</td><td>—</td><td>见 §4.2 分页规范</td></tr>
+</table>
+<h4>响应 data</h4>
+<pre>{"total":31088,"total_approx":4325381,"page":1,"page_size":20,"has_more":true,
+ "items":[{"barcode":"6901035623162",
+           "goods_name":"青岛啤酒经典1903-9度258毫升*6*4复古装箱啤",
+           "category_id":"C0203","category_code_path":"/C02/C0203/","category_path":"酒类 / 啤酒",
+           "unit_id":"000007","unit_name":"箱",
+           "inprice":130.000000,"outprice":220.000000,
+           "quality_grade":"A","status":"ACTIVE","version":3,
+           "updated_at":"2026-11-23T09:12:00+08:00"}]}</pre>
+<p class="mini">DB 映射：<code>mdm_goods.category_path</code> 实库存<b>编码路径</b>（如 <code>/C02/C0203/</code>），原样输出为 <code>category_code_path</code>；<code>category_path</code> 是联 <code>mdm_category</code> 拼装的<b>中文展示路径</b>（「酒类 / 啤酒」），两个字段并存不可混淆。单位名来自 m1 新建的 <code>sys_unit</code>。金额 NUMERIC(16,6) 序列化为字符串或定点数，前端按 ¥ 格式化，禁止 float 直接运算。</p>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/goods/export</code> · 商品导出 · Viewer · <span class="tag t-new">v1.2 新增</span></div><div class="eb">
+<p>兑现前端首页/档案页/权限矩阵承诺的「导出数据」。请求 query <b>完全复用 <code>GET /goods</code> 的全部过滤参数</b>（<code>category_id / q / source / grade / status / price_state</code>），不传则导出全部；响应为 <code>text/csv; charset=utf-8</code> 流式下载（StreamingResponse，逐批 5000 行，不整表载入内存）。</p>
+<pre>GET /api/v1/goods/export?category_id=C0203&amp;price_state=unpriced
+→ HTTP 200  Content-Type: text/csv; charset=utf-8
+  Content-Disposition: attachment; filename="goods_C0203_20261123.csv"
+  条码,商品名称,分类,单位,进价,售价,等级,状态,更新时间
+  6901035621144,"青岛啤酒经典10度500毫升...","酒类 / 啤酒","箱",0.000000,,B,ACTIVE,2026-11-23T...</pre>
+<ul>
+<li><b>字段白名单</b>：仅上列 9 列，禁止把 <code>source_system / attr_json</code> 等内部字段导出；为空的价格输出空串而非 0</li>
+<li><b>权限</b>：Viewer 即可导出（与前端权限矩阵「三角色全 ✓」一致）；审计写 <code>sys_change_log</code>（action=EXPORT，记录过滤条件与行数，不记录每行内容）</li>
+<li><b>上限</b>：单次导出 20 万行；超出返回 4004「导出范围过大，请缩小筛选条件」，避免 432 万全量拖垮服务</li>
+</ul>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/admin/dashboard</code> · 首页统计概览 · Viewer · <span class="tag t-new">v1.2 新增</span></div><div class="eb">
+<p>直接喂前端 <code>s-home</code> 顶部 4 张统计卡与 3 项待办，替代原硬编码数字。响应：</p>
+<pre>{"goods_total":4325381,"goods_total_approx":true,
+ "category_l1":13,"category_l2_active":149,
+ "price_pending":53574,"unclassified":197059,
+ "quarantine_conflict":138083,
+ "updated_at":"2026-11-23T20:45:00+08:00"}</pre>
+<ul>
+<li><code>goods_total</code> 用 <code>pg_class.reltuples</code> 近似并标记 <code>goods_total_approx=true</code>（避免 432 万 COUNT 全扫）；<code>price_pending / unclassified / quarantine_conflict</code> 三个待办数<b>必须精确</b>（分别走 <code>price_state=unpriced</code>、<code>category_id=C00</code>、<code>dq_quarantine.status=OPEN</code> 的索引计数）</li>
+<li>前端缓存 60 秒；管理端写操作完成后由前端主动失效缓存重拉，保证「填一个少一个」的数值即时变化</li>
+<li>隔离区计数走 <b>goods_ro</b> 连接池，与其他统计同请求内可并行查</li>
+</ul>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/admin/change-log</code> · 最近处理 · Viewer · <span class="tag t-new">v1.2 新增</span></div><div class="eb">
+<p>直接喂前端首页「最近处理」时间轴。请求 <code>?limit=10&amp;operator=</code>（operator 可选，用户详情抽屉复用此端点按人过滤）。响应：</p>
+<pre>{"items":[
+ {"id":88123,"operator":"zhangsan","action":"FIELD_EDIT",
+  "target":"6901035623162","target_name":"青岛啤酒经典1903…装箱啤",
+  "field":"outprice","old_value":"218.000000","new_value":"220.000000",
+  "changed_at":"2026-11-23T09:12:00+08:00"},
+ {"id":88122,"operator":"zhangsan","action":"CREATE","target":"6902029011069",...}],"total":88123}</pre>
+<ul>
+<li>读 m1 新建的 <code>sys_change_log</code>，按 <code>changed_at DESC</code> 取前 N 条，<code>limit</code> 上限 50</li>
+<li><b>只读端点</b>，不提供任何写/删路径；DB 层 goods_app 对该表仅 INSERT 已 REVOKE UPDATE/DELETE（见 §8）</li>
+<li>前端每条展示「商品名 + 动作 + 前后值 + 时间 + 操作人」，与原型文案一致</li>
+</ul>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-post">POST</span> <code>/api/v1/goods/check</code> · 两段式查重 · Operator</div><div class="eb">
+<h4>请求 body</h4>
+<pre>{"barcode":"6901035623162","goods_name":"青岛啤酒经典1903装箱啤"}</pre>
+<h4>响应 data（三路结果）</h4>
+<pre>{"barcode_hit":{"hit":true,"barcode":"6901035623162",
+                "goods_name":"青岛啤酒经典1903…装箱啤","status":"ACTIVE"},
+ "name_hit":{"hit":true,"similar_count":6,"sample":["青岛啤酒经典10度500毫升*12…"]},
+ "alias_reverse":{"hit":false},
+ "verdict":"BLOCK","reason":"条码已被占用，不能重复建档"}</pre>
+<p><code>verdict</code> 三态：<code>PASS</code>（两路均无命中，可建档）/ <code>WARN</code>（仅同名命中，提示人工核对后可继续）/ <code>BLOCK</code>（条码命中或别名反向命中，禁止建档）。与前端 v1.6 两段式查重的红/黄/绿三态反馈一一对应。</p>
+<p class="mini">铁律①生效点；同名判定阈值 40.6% 同名多码基数下必须人工确认，不做自动合并。对应架构端点已存在。</p>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-post">POST</span> <code>/api/v1/goods</code> · 建档 · Operator · 铁律①②生效点</div><div class="eb">
+<pre>请求 {"barcode":"6931234567890","goods_name":"新品名称",
+      "category_id":"C0203","unit_id":"000007",
+      "inprice":100,"outprice":150,"attrs":{"净含量":"500ml"}}
+响应 {"barcode":"6931234567890","version":1,"status":"ACTIVE"}</pre>
+<ul>
+<li>写入前强制调用 <code>/goods/check</code> 同一套守卫，<code>verdict=BLOCK</code> 直接拒绝（业务码 3001），不接受跳过</li>
+<li>条码建档后<b>不可修改</b>（DB 主键 + service 校验）；唯一变更通道是 Steward 的 <code>/barcodes/reassign</code></li>
+<li>三道防线：pydantic 校验 → 铁律守卫 → DB CHECK（金额非负、等级值域、版本≥1）</li>
+<li>同事务写 <code>mdm_goods</code> + <code>mdm_goods_history</code>（rule_code=CREATE）+ <code>sys_change_log</code></li>
+</ul>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-put">PATCH</span> <code>/api/v1/goods/{barcode}</code> · 字段即点即改 <span class="tag t-new">新增</span> · Operator</div><div class="eb">
+<pre>请求 {"field":"outprice","new_value":"220.00","reason":"价格调整"}
+响应 {"barcode":"6901035623162","field":"outprice",
+      "old_value":"218.00","new_value":"220.00","version":4}</pre>
+<ul>
+<li><code>field</code> 白名单：<code>goods_name / inprice / outprice / unit_id</code>；条码、分类、状态<b>不允许</b>走此端点（分别走 reassign / category / status）</li>
+<li>每次调用只改一个字段，逐字段写 <code>mdm_goods_history</code>（old/new + rule_code=FIELD_EDIT + operator），对应前端「点字变输入框、回车保存、自动记历史」</li>
+<li><b>batch_id 填充规则（必填，DB NOT NULL 无默认值）</b>：单条人工变更由 <code>audit()</code> 生成独立批次号，格式 <code>MAN-YYYYMMDDHHMMSS-&lt;operator&gt;</code>（如 <code>MAN-20261123091200-zhangsan</code>）；治理流程写入沿用其治理 batch_id，两类可在历史时间轴上区分。该规则在铁律守卫 <code>audit(record_change, batch_id=None)</code> 中实现——未传时自动生成 MAN 批次，service 层无法绕过</li>
+<li>乐观锁：带 <code>version</code> 字段做 CAS，版本不一致返回 3009「数据已被他人修改，请刷新」</li>
+</ul>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-post">POST</span> <code>/api/v1/goods/{barcode}/status</code> · 状态流转 · Steward</div><div class="eb">
+<pre>请求 {"to_status":"VOIDED","reason":"条码录入错误，作废重建"}
+响应 {"barcode":"6901035623162","from":"ACTIVE","to":"VOIDED"}</pre>
+<ul>
+<li>合法性表：<code>ACTIVE → INACTIVE</code>（停用可恢复）、<code>INACTIVE → ACTIVE</code>（恢复）、<code>ACTIVE/INACTIVE → VOIDED</code>（不可逆）；其他流转返回 3007</li>
+<li><b>停用不删除</b>：记录永久保留；VOIDED 联动写 <code>mdm_barcode_alias</code> 登记 90 天禁复用期（前端作废提示「条码 90 天内不能复用」）</li>
+<li>留痕同 PATCH：写 <code>mdm_goods_history</code> 时由 <code>audit()</code> 自动生成 MAN 批次号（NOT NULL 必填）</li>
+<li>前置：m1 迁移需 ALTER <code>mdm_goods.status</code> 增加 INACTIVE/VOIDED 值域约束（现表无 status CHECK，改动风险低）</li>
+</ul>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/categories/tree</code> · 分类全量树 · Viewer</div><div class="eb">
+<pre>响应 {"tree":[{"category_id":"C02","name":"酒类","level":1,"count":370595,
+   "children":[{"category_id":"C0203","name":"啤酒","level":2,"count":31088,
+                "is_leaf":1,"template_id":null,"status":"ACTIVE"}]}],
+ "total_nodes":171,"active_nodes":162,"updated_at":"..."}</pre>
+<p>直接对应前端 v1.7 左树右表：13 大类 / 149 启用小类 / C00 占位（197,059，接口标记 <code>is_placeholder=true</code>，前端显示灰底「占位」徽标，禁止往里建档）。前端缓存 5 分钟，管理端改树后由 <code>PUT /categories/{id}</code> 返回新版本号触发刷新。商品数与实库逐条对账（合计 4,325,381）。</p>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> / <span class="tag t-put">PUT</span> <code>/api/v1/categories/{id}/external-map</code> · 外部编码对照 <span class="tag t-info">架构原有，v1.1 补列</span></div><div class="eb">
+<pre>GET  → {"category_id":"C0203","category_name":"啤酒","mappings":[
+         {"source_system":"LX","source_code":"03000103","source_name":"啤酒",
+          "map_type":"DIRECT","confidence":0.98,"row_count":31088,"status":"ACTIVE"}],
+       "total":349}
+PUT  body {"mappings":[{"source_system":"LX","source_code":"03000103",...}]}
+     → {"category_id":"C0203","updated":1}</pre>
+<p>落 <code>mdm_category_map</code>（实测 349 条映射、2 个来源系统，现成表无需迁移）。<b>权限</b>：GET Viewer / PUT Steward。前端分类页「外部编码对照」按钮由 toast 占位改为调用本端点展示真实映射；维护入口仅管理员可见。写入走 <code>audit()</code> 留痕，confidence 由系统规则生成、不接受前端传入（防篡改）。</p>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/admin/quarantine</code> · 隔离区只读 · Viewer · <b>goods_ro 账号</b></div><div class="eb">
+<p>路径以架构 v1.1 原文为准为 <code>GET /api/v1/admin/quarantine</code>。dao 层<b>强制切换 goods_ro 连接池</b>，SQL 层再 REVOKE 写权限，双保险。返回 138,083 条 OPEN 记录（实测问题类型 <code>SAME_CODE_DIFF_GOODS</code> 即前端「一码多品」，与前端 138,083 数字口径完全一致），支持按 issue_type / batch_id 过滤与分页；<b>不提供任何写端点</b>——数据治理裁决属独立流程，不在本系统范围（方案二 v3.5 边界）。</p>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/admin/quarantine/export</code> · 治理清单导出 · Viewer · <b>goods_ro 账号</b> · <span class="tag t-new">v1.2 新增</span></div><div class="eb">
+<p>对应前端治理页「导出待处理清单，交给数据治理流程处理」。复用隔离区同样过滤条件的流式 CSV 导出：字段固定为 <code>条码 / 问题类型 / 涉及商品数 / 状态 / 发现时间</code>，上限 20 万行；dao 层同样强制 goods_ro，SQL 层无写权限。<b>仅导出数据，不做任何裁决</b>——处理结论由治理流程回流后自动解锁，本系统只读。</p>
+</div></div>
+
+<div class="ep"><div class="eh"><span class="tag t-get">GET</span> <code>/api/v1/admin/users</code> + 用户管理端点组 · Steward</div><div class="eb">
+<pre>GET  /admin/users?q=&role=&status=  → {items:[{account,name,role,status,
+                                        dept,phone,last_login,permission_codes:[]}],total}
+POST /admin/users  → {account:"wang.liu",initial_password:"..."}（首次登录强制改）
+                     body: {account,name,role,dept,phone}（role 仅英文枚举，phone 为 v1.2 补）
+PUT  /admin/users/{account}  → {account,role:"Steward",status:"停用"}
+POST /admin/users/{account}/reset-password → {initial_password:"..."}
+GET  /admin/users/{account}/activity → {items:[{date:"2026-11-23",event:"密码被重置"}],total}</pre>
+<p>与前端 v1.7 用户管理闭环一一对应：统计卡（全部/正常/管理员/停用）由列表聚合、真查询过滤、详情抽屉权限清单由 <code>permission_codes</code> 渲染、启停与改角色即时生效（JWT 角色随下次请求刷新，在线会话不等）。所有操作写 <code>sys_change_log</code>，账号停用时立即失效令牌。</p>
+<p><b>v1.2 补齐两处字段裂缝（联合评审 P1-1）：</b>① <code>phone</code> 字段——前端新增/编辑表单有电话输入（6 处引用），v1.1 响应省略导致保存后丢失，现纳入 list/get/create/update 全链路；② <code>GET /admin/users/{account}/activity</code>——前端详情抽屉「最近活动」此前无数据来源，现复用 <code>/admin/change-log?operator=&lt;account&gt;</code> 按操作人过滤返回，同一张 <code>sys_change_log</code> 表，<b>不新建表</b>。</p>
+</div></div>
+
+<h2>7. 数据层映射与迁移前置</h2>
+<table>
+<tr><th style="width:190px">端点/功能</th><th style="width:230px">依赖表</th><th>m1 迁移动作</th></tr>
+<tr><td>商品查询/建档/改字段</td><td><code>mdm_goods</code>(22 字段) · <code>mdm_goods_history</code>(9 字段)</td><td>无需建表；<b>ALTER status 值域</b>以支持状态流转</td></tr>
+<tr><td>查重/换码/别名</td><td><code>mdm_goods</code> · <code>mdm_barcode_alias</code>(5 字段)</td><td>无需建表</td></tr>
+<tr><td>分类树/影响分析</td><td><code>mdm_category</code>(13 字段)</td><td>无需建表</td></tr>
+<tr><td>外部编码对照（v1.1 补列）</td><td><code>mdm_category_map</code>(10 字段，实测 349 条 / 2 来源系统)</td><td>无需建表，现成数据；GET Viewer / PUT Steward</td></tr>
+<tr><td>属性模板读写</td><td><code>mdm_category.attr_template_id</code></td><td><span class="tag t-warn">新建</span> <code>sys_attr_template</code>（JSONB 模板定义）</td></tr>
+<tr><td>用户与角色</td><td>—</td><td><span class="tag t-warn">新建</span> <code>sys_user</code> + <code>sys_role</code>，PBKDF2 密码</td></tr>
+<tr><td>单位字典</td><td><code>mdm_goods.unit_id</code>（22 种编码）</td><td><span class="tag t-warn">新建</span> <code>sys_unit</code>（编码→名称→排序，名称待业务确认）；<b>v1.2 补 <code>goods_count</code> 字段</b>——前端展示真实使用数（000007→1,694,410 等），须在 m1 预聚合/冗余计数，禁止实时 COUNT 432 万表，导入任务结束时刷新</td></tr>
+<tr><td>首页统计与变更日志（v1.2 新增）</td><td><code>pg_class.reltuples</code> + <code>dq_quarantine</code>(goods_ro) + <code>sys_change_log</code></td><td><span class="tag t-warn">新建</span> <code>sys_change_log</code>（复用写操作留痕表，dashboard/change-log/activity 只读它，无需额外建表）</td></tr>
+<tr><td>所有写操作留痕</td><td>—</td><td><span class="tag t-warn">新建</span> <code>sys_change_log</code>（JSONB before/after + operator）；<b>goods_app REVOKE UPDATE/DELETE</b></td></tr>
+<tr><td>批量导入进度</td><td>—</td><td><span class="tag t-warn">新建</span> <code>sys_import_job</code>（batch_id / 行数 / 失败明细 JSONB）</td></tr>
+<tr><td>隔离区只读</td><td><code>dq_quarantine</code>(18 字段, 138,083 行)</td><td>无需建表；goods_ro 只读授权</td></tr>
+</table>
+<div class="note"><b>迁移顺序：</b>先 m1_init.sql 幂等建 5 张新表 + 授权 + status 值域扩展 → 铁律守卫单元测试全绿 → 再启 40 端点契约测试。未完成迁移前，仅商品查询/查重/建档/分类树/隔离区查询可上线（依赖表已存在）。<b>v1.2 新增的 5 端点前置</b>：<code>dashboard / change-log / users activity</code> 依赖 <code>sys_change_log</code>（m1 建），<code>goods/export</code> 与 <code>quarantine/export</code> 不依赖新表可先上。</div>
+
+<h2>8. 非功能与安全设计</h2>
+<ul>
+<li><b>性能</b>：432 万单表分页依赖 4 个现有索引；分类树 171 节点整体返回（前端缓存 5min）；近似计数避免 COUNT(*) 全扫；深分页上限 10 万条</li>
+<li><b>批量</b>：CSV 500 行/批事务，单批失败整体回滚并输出失败行清单；对应前端批量导入「下载模板→上传校验→500 行/批→失败清单」四步</li>
+<li><b>并发</b>：乐观锁 version CAS（商品/分类表已有 version 字段）；幂等键防重复提交</li>
+<li><b>审计不可篡改</b>：sys_change_log 对 goods_app 只授 INSERT，UPDATE/DELETE 被 DB REVOKE；写入与业务同事务，service 层无法绕过</li>
+<li><b>时间格式</b>：业务表 created_at/updated_at 为 text，统一按 ISO 8601 字符串输出；历史表 changed_at 为 timestamptz，输出带 +08:00 偏移</li>
+<li><b>监控从简</b>（架构裁决⑥）：不引 Prometheus/ELK；FastAPI 中间件记录请求 ID、耗时、状态码到日志即可；错误 ID 与日志关联</li>
+<li><b>导出安全</b>（v1.2）：导出端点只走字段白名单，不输出内部字段；单次上限 20 万行；导出行为本身记入 <code>sys_change_log</code>（仅记过滤条件与行数，不记逐行内容）；隔离区导出强制 goods_ro</li>
+<li><b>演进挂载点</b>：门店上报／扫码校准（附录 B，m2）新增 ingest Router 与 <code>scan_price_event</code> 表，复用 service+铁律，本 40 端点主链路不动</li>
+</ul>
+
+<h2>9. 前端 v1.8 交互 → 端点对照</h2>
+<table>
+<tr><th style="width:210px">前端交互</th><th style="width:300px">端点</th><th>契约要点</th></tr>
+<tr><td><b>首页 4 统计卡 + 最近处理</b>（v1.8 实接）</td><td><code>GET /admin/dashboard</code> + <code>GET /admin/change-log</code></td><td>v1.2 新增；统计近似/精确标记分明，操作人时间轴按 changed_at 倒序</td></tr>
+<tr><td><b>导出数据 / 导出清单</b>（v1.8 实接）</td><td><code>GET /goods/export</code> + <code>GET /admin/quarantine/export</code></td><td>v1.2 新增；Viewer 可用，字段白名单，20 万行上限</td></tr>
+<tr><td><b>用户详情「最近活动」</b>（v1.8 实接）</td><td><code>GET /admin/users/{account}/activity</code></td><td>v1.2 新增；复用 change-log 按 operator 过滤</td></tr>
+<tr><td><b>单位字典「使用商品数」</b>（v1.8 实接）</td><td><code>GET /admin/units</code> 的 <code>goods_count</code></td><td>v1.2 补字段；物化聚合，不实时 COUNT</td></tr>
+<tr><td>分类页「外部编码对照」</td><td><code>GET/PUT /categories/{id}/external-map</code></td><td>v1.1 补列端点，v1.8 前端实接</td></tr>
+<tr><td>分类「影响分析」/ 编辑分类</td><td><code>POST /categories/{id}/impact</code> / <code>PUT /categories/{id}</code></td><td>v1.8 由 toast 改为实接</td></tr>
+<tr><td>条码准入校验 / 换码</td><td><code>POST /barcodes/validate</code> / <code>POST /barcodes/reassign</code></td><td>v1.8 由 toast 改为实接，旧码 90 天禁复用</td></tr>
+<tr><td>单位新增 / 编辑</td><td><code>POST /admin/units</code> / <code>PUT /admin/units/{code}</code></td><td>v1.8 由 toast 改为实接，名称待业务确认</td></tr>
+<tr><td>左树选分类 → 右表联动</td><td><code>GET /categories/tree</code> + <code>GET /goods?category_id=</code></td><td>树带真实商品数；选中节点 id 直接作过滤参数</td></tr>
+<tr><td>详情页点名称/价格即改</td><td><code>PATCH /goods/{barcode}</code></td><td>单字段 + version CAS + 逐字段留痕</td></tr>
+<tr><td>点分类弹窗调整</td><td><code>POST /goods/{barcode}/category</code></td><td>重校验属性模板；留痕</td></tr>
+<tr><td>新增页两段式查重</td><td><code>POST /goods/check</code></td><td>三路反馈 verdict 三态</td></tr>
+<tr><td>首页待办「价格待补 53,574」</td><td><code>GET /goods?price_state=unpriced</code> + <code>PATCH 价格</code></td><td>补价即改售价，留痕</td></tr>
+<tr><td>首页待办「一码多品 138,083」</td><td><code>GET /admin/quarantine</code>（goods_ro）</td><td>只读查询，管理员可见</td></tr>
+<tr><td>批量导入 CSV Tab</td><td><code>POST /goods/import</code> + <code>GET /admin/import-jobs/{id}</code></td><td>500 行/批 + 失败清单</td></tr>
+<tr><td>用户管理查询/抽屉/启停/重置密码</td><td><code>/admin/users</code> 端点组</td><td>权限由后端按 JWT 角色强制</td></tr>
+<tr><td>三档角色切换与菜单隐藏</td><td><code>/auth/token</code> .role + <code>Depends(require_role)</code></td><td>后端不信任前端角色字段，补上 v1.7 之前的权限穿透</td></tr>
+</table>
+
+<div class="good"><b>交付判定：</b>本方案 40 端点全部有明确路径、权限、请求/响应、DB 映射与铁律守卫点；4 个前端 v1.7 驱动新增端点 + v1.2 的 5 个联合评审新增端点共 9 个需回写架构 v1.2，2 个外部码映射端点为架构原有补列；5 张待建表、status 值域扩展、<code>audit()</code> 的 MAN 批次号规则为上线前置。v1.1 已修完首轮评审 6 项问题；<b>v1.2 已修完前后端联合评审全部 9 项</b>（P0×2 / P1×4 / P2×3，其中 P1-3/P1-4 的前端接线由前端 v1.8 承担）。可作为 D2~D6「FastAPI 骨架 + 5 Router 全量」与前端 v1.8 联合开发的接口契约基线，与 FastAPI 自动生成的 <code>/docs</code> OpenAPI 文档互为校验。</div>
+
+<div class="foot">设计方法：架构方案 v1.1 端点展开 + goods_mdm 实库 schema/约束/值域实测 + 前端 v1.7 交互逐项回溯 · 所有字段与枚举均取自实库，非推测</div>
+</div>
+</div>
+</body>
+</html>

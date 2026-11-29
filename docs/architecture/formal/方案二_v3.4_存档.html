@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案二 · 商品主数据管理维护系统方案 v3.4</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.scope{display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.scope .s{flex:1;min-width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+.scope .s.in{border-left:4px solid var(--violet)}
+.scope .s.out{border-left:4px solid var(--teal)}
+.scope b{display:block;font-size:13px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f5f3ff;color:var(--violet);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.good{color:var(--teal);font-weight:600}.bad{color:var(--red);font-weight:600}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:150px;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 6px 6px 0;font-size:12px}
+.step b{display:block;font-size:13px;margin-bottom:3px;color:#374151}
+.foot{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>方案二 · 商品主数据管理维护系统方案</h1>
+  <p>核心目标：提供商品主数据的管理维护系统 —— 以管理功能为中心，让封版主档可查、可改、可控、可追溯</p>
+  <div class="meta">
+    <span>版本 v3.4（管理功能版）</span>
+    <span>2026-11-23</span>
+    <span>管理对象：PostgreSQL 14 · goods_mdm · 4,325,381 行主档</span>
+    <span>承接：方案一治理交付（已封版）</span>
+  </div>
+</header>
+
+<div class="scope">
+  <div class="s in"><b>本方案负责（管理功能）</b>商品档案管理（查重/建档/维护/状态流转）→ 分类树管理 → 属性模板配置 → 条码别名管理 → 字典码表 → 变更留痕与追溯 → 查询导出。系统交付物是"人 + 界面 + 库"的维护闭环</div>
+  <div class="s out"><b>不在本方案（边界）</b>数据质量治理与考核（覆盖率/一致性/错分修复 → 方案一及运营侧）；隔离区裁决流程；扫码价格校准、门店价、API 对外分发（附录 B 演进项）</div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n">4,325,381</div><div class="l">管理对象：主档行（barcode 唯一）</div></div>
+  <div class="kpi"><div class="n">10 表 + 4 视图</div><div class="l">系统承接的 PG 数据资产</div></div>
+  <div class="kpi"><div class="n">5 大功能域</div><div class="l">商品/分类/属性/条码/基础</div></div>
+  <div class="kpi"><div class="n">3 张新表</div><div class="l">功能落库增量（属性/流水/单位字典）</div></div>
+</div>
+
+<section>
+  <h2><span class="no">1</span>修订说明（v1.0 → v3.4）</h2>
+  <p class="desc">两轮修订：v3.3 对齐 PG 实库基线；v3.4 按定位收敛 —— 管理功能是重点，数据质量内容剥离</p>
+  <table>
+    <tr><th style="width:26%">修订项</th><th style="width:44%">内容</th><th>依据</th></tr>
+    <tr><td><b>定位收敛</b></td><td>核心目标 = <b>管理维护系统</b>。原 v1.0 的价格机制、扫码校准、门店上报、API 分发移入附录 B；<b>数据质量指标与考核、隔离区裁决流程剥离</b>（归治理/运营侧），本方案只保留"新增必查重、变更必留痕"两项机制支撑</td><td>项目定位确认（2026-11-23）</td></tr>
+    <tr><td><b>基线对齐</b></td><td>446万→主档 4,325,381；未分类 27.2%→4.6%；10/144 类→13 L1/158 L2；倒挂 1.9%→0；MySQL→PostgreSQL 14；goods_id→barcode 口径</td><td>PG 实库核查</td></tr>
+    <tr><td><b>功能聚焦</b></td><td>新增 §3 系统功能架构（5 大功能域 / 18 项功能），替代原"质量运营指标"章节的核心地位</td><td>管理功能是重点</td></tr>
+    <tr><td><b>建设收敛</b></td><td>四期大建设 → 一期最小可用：3 张新表 + 既有表启用 + 维护功能闭环</td><td>封版主档、低频维护的现实</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="no">2</span>系统承接的数据资产（PG 现状）</h2>
+  <p class="desc">管理功能全部建立在以下既有资产上，不需要重复建设</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>核心表（10 张，全部就位）</h4>
+      <ul>
+        <li><code>mdm_goods</code>：主档，barcode PK，17 列（名称/分类/单位/参考价/等级/trace/状态）</li>
+        <li><code>mdm_category</code>：171 类（13 L1/158 L2），物化路径 + external_code 全填</li>
+        <li><code>mdm_barcode_alias</code>：别名表（就绪待启用）</li>
+        <li><code>dq_quarantine</code>：冲突隔离（治理侧管理，本方案只提供查询入口）</li>
+        <li><code>sys_gov_batch / sys_gov_step</code>：治理批次台账（只读）</li>
+        <li><code>sys_field_dict / sys_data_catalog / sys_source_trust</code>：字典与资产目录</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>视图与防线（4 视图 + DDL 约束）</h4>
+      <ul>
+        <li><code>v_goods_category_stat</code>：分类统计宽表 —— 分类管理的影响分析数据源</li>
+        <li><code>v_category_quality / v_gov_process / v_catalog_lineage</code>：质量与过程视图（治理侧消费）</li>
+        <li>DDL 防线：PK×10、UNIQUE×4、CHECK×12、NOT NULL×66 —— 非法写入被库直接拒绝，管理功能无需重复校验值域</li>
+        <li>血缘：<code>decision_trace</code> 留痕 100%（均值 321B），管理界面可直接展示"每个值为什么是这个"</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">3</span>系统功能架构（核心章节）</h2>
+  <p class="desc">5 大功能域 · 18 项功能 · 每项标注依赖的数据表</p>
+  <h3>3.1 商品管理域（最重）</h3>
+  <table>
+    <tr><th style="width:20%">功能</th><th style="width:50%">功能说明</th><th>依赖表</th></tr>
+    <tr><td>主档查询</td><td>按 barcode/名称/分类/等级/状态组合查询；详情页展示全字段 + decision_trace 血缘（每个采纳值、来源、票数可视化）</td><td>mdm_goods</td></tr>
+    <tr><td><b>查重建档</b></td><td>新增必先查重：barcode 命中 → 直接复用主档（提示已存在）；未命中 → 准入校验（条码 8/13 位、名称/分类/单位必填）后建档，默认 ACTIVE</td><td>mdm_goods</td></tr>
+    <tr><td>档案维护</td><td>单条编辑 + 批量导入导出（CSV 模板）；名称/单位/参考价可改，barcode 不可改</td><td>mdm_goods</td></tr>
+    <tr><td>状态流转</td><td>ACTIVE → INACTIVE（停用，保留历史）→ VOIDED（作废，条码限期禁复用）；流转原因必填</td><td>mdm_goods.status</td></tr>
+    <tr><td>变更留痕</td><td>所有字段修改自动写流水（旧值→新值/操作人/原因/时间）；界面可按条码回放变更史</td><td>sys_change_log（新建）</td></tr>
+  </table>
+  <h3>3.2 分类管理域</h3>
+  <table>
+    <tr><th style="width:20%">功能</th><th style="width:50%">功能说明</th><th>依赖表</th></tr>
+    <tr><td>类目树管理</td><td>树形展示（13 L1/158 L2）、新增/改名/停用类目；新增落叶子节点，路径物化自动同步</td><td>mdm_category</td></tr>
+    <tr><td>调整影响分析</td><td>动类目先看挂载量（C0101 71 万+ 的大类目调整需二次确认）；合并/迁移类目自动批量更新商品挂载并留痕</td><td>v_goods_category_stat</td></tr>
+    <tr><td>外部码映射</td><td>external_code（171/171 已填）与下游旧编码对照维护</td><td>mdm_category.external_code</td></tr>
+    <tr><td>未分类占位管理</td><td>C00 占位规约固化：商品未归类时挂 C00；归类操作即改挂叶子 + 更新 trace</td><td>mdm_category(C00)</td></tr>
+  </table>
+  <h3>3.3 属性管理域</h3>
+  <table>
+    <tr><th style="width:20%">功能</th><th style="width:50%">功能说明</th><th>依赖表</th></tr>
+    <tr><td>模板配置</td><td>按类目配置属性模板（必填/选填 attr_key 清单），挂载到 mdm_category.attr_template_id；首批建议食品零食/酒类/日用品 3–5 个品类</td><td>mdm_category + 模板定义</td></tr>
+    <tr><td>属性维护</td><td>商品详情页按模板展示属性表单（KV 存储）；必填缺失在建档/变更时拦截</td><td>goods_attribute（新建）</td></tr>
+    <tr><td>批量回填</td><td>按模板批量导入属性（CSV），写 source 标记人工/导入</td><td>goods_attribute</td></tr>
+  </table>
+  <h3>3.4 条码管理域</h3>
+  <table>
+    <tr><th style="width:20%">功能</th><th style="width:50%">功能说明</th><th>依赖表</th></tr>
+    <tr><td>别名归并</td><td>一物多码登记：alias_barcode → master_barcode，类型 BIG_PACK/OLD_CODE/DIFF_PACK；查询别名自动指向主档</td><td>mdm_barcode_alias（启用）</td></tr>
+    <tr><td>换码登记</td><td>重大变更换码：生成新主档 + 旧码登记别名 + 限期禁复用</td><td>mdm_barcode_alias</td></tr>
+    <tr><td>准入规则</td><td>8 位 EAN-8 合法放行（现有 29,411 条）；禁用码/回收码校验</td><td>mdm_goods</td></tr>
+  </table>
+  <h3>3.5 基础服务域</h3>
+  <table>
+    <tr><th style="width:20%">功能</th><th style="width:50%">功能说明</th><th>依赖表</th></tr>
+    <tr><td>单位字典</td><td>unit_id（22 个编码）语义维护，让单位可读；新建商品从字典选择</td><td>sys_unit_dict（新建）</td></tr>
+    <tr><td>来源可信度配置</td><td>goods_csv 0.9 / merged_csv 0.7 权重查看与调整</td><td>sys_source_trust</td></tr>
+    <tr><td>隔离区查询入口</td><td>只读展示隔离区记录（裁决流程归治理侧，本方案仅提供查询）</td><td>dq_quarantine（只读）</td></tr>
+    <tr><td>权限与操作人</td><td>维护操作分角色（品类 Owner 审批大类目调整/作废，Steward 日常维护）；操作人写入变更流水</td><td>sys_change_log</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="no">4</span>数据模型：功能落库增量（3 新表 + 2 启用 + 1 修正）</h2>
+  <p class="desc">除以下清单外不再新增任何表</p>
+  <h3>4.1 新建表（支撑管理功能）</h3>
+  <table>
+    <tr><th style="width:24%">表</th><th style="width:42%">结构</th><th>支撑功能</th></tr>
+    <tr><td><code>goods_attribute</code></td><td>(barcode, attr_key, attr_value, source, updated_at)，PK(barcode, attr_key)</td><td>属性维护/模板校验/批量回填</td></tr>
+    <tr><td><code>sys_change_log</code></td><td>(change_id, table_name, pk_value, field_name, old_value, new_value, operator, reason, created_at)</td><td>变更留痕/变更史回放/操作审计</td></tr>
+    <tr><td><code>sys_unit_dict</code></td><td>(unit_id PK, unit_name, sort_order, status)</td><td>单位字典维护</td></tr>
+  </table>
+  <h3>4.2 启用既有表（不新建）</h3>
+  <ul>
+    <li><code>mdm_barcode_alias</code>：结构已就绪，直接作为条码管理域的落库表</li>
+    <li><code>mdm_goods.status</code>：扩展值域 ACTIVE/INACTIVE/VOIDED（CHECK 约束同步更新），支撑状态流转功能</li>
+  </ul>
+  <h3>4.3 一次性数据修正</h3>
+  <ul>
+    <li><code>attr_template_id</code> 10 行空字符串 → NULL（SQLite 遗留占位）</li>
+    <li>治理批次状态值域已统一 SUCCESS（已完成）</li>
+  </ul>
+  <div class="note">明确<b>不建</b>：门店价格表、促销价表、scan_price_event（附录 B 演进）；goods_id 维度表（统一 barcode 口径）；质量考核类表（归治理/运营侧）。</div>
+</section>
+
+<section>
+  <h2><span class="no">5</span>商品生命周期（功能流程视角）</h2>
+  <p class="desc">生命周期即状态机的实现路径 —— 系统功能把它固化下来</p>
+  <div class="flow">
+    <div class="step"><b>01 查重建档</b>系统强制先查 mdm_goods；命中复用，未命中走准入校验建档</div>
+    <div class="step"><b>02 生效</b>分类落叶子 + 属性模板校验 + 单位字典选择 → ACTIVE</div>
+    <div class="step"><b>03 维护</b>字段变更写 sys_change_log；分类调整同步物化路径</div>
+    <div class="step"><b>04 停用</b>status=INACTIVE，不删除；停用商品不参与新订货（下游约定）</div>
+    <div class="step"><b>05 作废/换码</b>status=VOIDED + 条码限期禁复用；换码场景旧码登记别名</div>
+  </div>
+  <div class="note red">制度铁律（系统强校验，不靠自觉）：任何渠道新增商品必须先查重；barcode 建档后不可修改；同码冲突记录只进隔离区、不直接入库。</div>
+</section>
+
+<section>
+  <h2><span class="no">6</span>实施路线（功能交付优先）</h2>
+  <p class="desc">一期把"日常维护要用"的功能全部交付；二期按业务节奏专项启动</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>一期 · 维护系统最小可用（建议 2–4 周）</h4>
+      <ul>
+        <li>建 3 张新表 + status 值域扩展 + 遗留修正（空串清理）</li>
+        <li>商品管理域 5 项功能全量交付（查重建档/维护/状态流转/留痕/查询）</li>
+        <li>分类管理域 4 项（树管理/影响分析/外部码/C00 规约）</li>
+        <li>基础服务域：单位字典 + 变更流水查询</li>
+        <li>验收标准：新增必查重、变更必留痕、停用不删除、作废条码禁复用 —— 四条铁律系统可验证</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>二期 · 按专项独立启动</h4>
+      <ul>
+        <li>属性模板首批配置（3–5 品类）+ 属性维护上线</li>
+        <li>别名表启用：同名多码（约 41%）归并专项</li>
+        <li>权限体系细化（Owner/Steward 角色）</li>
+        <li>附录 B 演进项按业务确认后另行立项</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">7</span>边界与协作（v3.4 明确）</h2>
+  <p class="desc">管理功能与数据质量的分工界面</p>
+  <table>
+    <tr><th style="width:34%">事项</th><th style="width:22%">归属</th><th>协作方式</th></tr>
+    <tr><td>分类覆盖率/一致性/错分修复（R13+）</td><td><span class="tag t-gray">治理/运营侧</span></td><td>方案一及运营脚本负责；结果写回主档</td></tr>
+    <tr><td>隔离区 13.8 万裁决流程</td><td><span class="tag t-gray">治理/运营侧</span></td><td>本方案提供只读查询入口；裁决写回由运营侧执行</td></tr>
+    <tr><td>质量指标看板与考核</td><td><span class="tag t-gray">治理/运营侧</span></td><td>消费现有 4 视图</td></tr>
+    <tr><td>新增查重/变更留痕/状态流转</td><td><span class="tag t-violet">本方案</span></td><td>系统强校验，是防反弹的机制支撑</td></tr>
+    <tr><td>属性完整率提升</td><td><span class="tag t-blue">协作</span></td><td>本方案提供模板配置+属性维护功能；回填策略由运营侧定</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="no">8</span>附录 A：已裁断不做（避免反复）</h2>
+  <table>
+    <tr><th style="width:36%">项</th><th>裁断理由</th></tr>
+    <tr><td>数据字典全量补全（9 表 0 登记）</td><td>元数据无新消费者，按需登记</td></tr>
+    <tr><td>goods_name 索引</td><td>无交互查询场景，流式扫描足够</td></tr>
+    <tr><td>mdm_goods 加外键 FK</td><td>写入面小，CHECK 防线已够</td></tr>
+    <tr><td>批流双链路 / 向量库 / 死信队列 / 灰度</td><td>433 万行单库用不上</td></tr>
+    <tr><td>零价标记 / unit_id 全量语义补全</td><td>等业务确认字段是否继续消费</td></tr>
+    <tr><td>质量考核体系</td><td>剥离至治理/运营侧（v3.4）</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="no">9</span>附录 B：演进项（价格闭环 / API，移出核心）</h2>
+  <p class="desc">参考价（outprice）定位为比价/统计基线。以下内容在业务确认真实成交数据流入后另行立项：</p>
+  <ul>
+    <li>scan_price_event + 门店实际价表，与主档参考价分离；成交价投票校准参考价（偏差阈值待定）</li>
+    <li>商品查询 API、变更订阅、下游批量下发</li>
+    <li>触发条件：业务书面确认数据流入 + 校准阈值 + 下游系统清单</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="no">10</span>待业务确认（v3.4）</h2>
+  <table>
+    <tr><th style="width:40%">事项</th><th>说明</th></tr>
+    <tr><td>属性模板首批品类清单</td><td>建议按 v_goods_category_stat TOP 品类选 3–5 个试点</td></tr>
+    <tr><td>unit_id 22 个编码语义</td><td>需业务给出对照表，否则字典只能建空壳</td></tr>
+    <tr><td>分类是否扩 3 级</td><td>影响模板设计；可维持 2 级按需扩展</td></tr>
+    <tr><td>维护角色分工</td><td>品类 Owner 名单与审批范围（大类目调整/作废）</td></tr>
+    <tr><td>附录 B 触发条件</td><td>是否有真实成交数据流入</td></tr>
+  </table>
+</section>
+
+<p class="foot">方案二 · 商品主数据管理维护系统方案 v3.4 · 基线与 PostgreSQL goods_mdm 实库一致（2026-11-23 核查）· 与《方案一 · 商品数据治理方案》配套阅读</p>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>《商品分类桶结构优化方案 v1.0》评审报告 —— 结合行业标准与互联网参考</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1060px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #c0392b;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #c0392b;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#fdecea;}
+  tr:nth-child(even) td{background:#fdfefe;}
+  .ok{color:#1e8449;font-weight:600;} .warn{color:#b9770e;font-weight:600;} .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#fdecea;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#c0392b;}
+  .metric.g{background:#eaf7ee;} .metric.g b{color:#1e8449;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .cite{background:#eaf2f8;border-left:4px solid #2980b9;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+  .sev{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;color:#fff;margin-right:6px;font-weight:600;}
+  .s1{background:#c0392b;} .s2{background:#d68910;} .s3{background:#2874a6;} .s4{background:#7f8c8d;}
+  .verdict{background:#fff;border:2px solid #c0392b;border-radius:8px;padding:18px 22px;margin:16px 0;}
+  .verdict h3{margin-top:0;color:#c0392b;}
+  .arrow{color:#c0392b;font-weight:700;}
+  blockquote{border-left:3px solid #bdc3c7;margin:10px 0;padding:6px 14px;color:#566573;font-size:13.5px;background:#fbfcfc;}
+</style>
+</head>
+<body>
+
+<h1>《商品分类桶结构优化方案 v1.0》评审报告</h1>
+<p class="small">评审时间：2026-11-24 ｜ 被评审对象：<code>docs/architecture/formal/商品分类桶结构优化方案_v1.0.html</code> ｜ 评审方式：<strong>数据复核 + 行业标准对标（GS1 GPC / UNSPSC / GB/T 7635 / T/CCFAGS 039-2023）+ 落地可行性验证</strong> ｜ 全部结论均由 <code>goods_mdm</code> 实测复算</p>
+
+<div class="verdict">
+<h3>评审结论：方向正确，<span class="bad">但不可按原稿执行</span></h3>
+<div>
+  <span class="metric">致命缺陷 <b>3 项</b></span>
+  <span class="metric">重要缺陷 <b>5 项</b></span>
+  <span class="metric">一般问题 <b>6 项</b></span>
+  <span class="metric g">方向性判断 <b>正确</b></span>
+</div>
+<p>方案对「现状是照抄上游 POS、桶没为放置设计过」的诊断<strong>完全成立</strong>，且与国际主流做法（分类树 + 属性层分离）一致。<strong>但核心的「单桶 ≤ 5 万行」目标在原稿的锚点词体系下无法达成</strong>——实测最大残差桶达 <strong>385,170 行</strong>，比现状 C0101 只降 24%。此外编码规则自相矛盾、S3「0 商品变动」的判断是错的、两处类目语义冲突未处理。</p>
+<p><strong>建议：采纳结构方向（三层 + 属性分离），否决容量指标与编码方案，重做为 v1.1 后再评审。</strong></p>
+</div>
+
+<h2>一、行业对标：方案方向与国际标准的一致性检验</h2>
+
+<h3>1.1 主流分类标准的层级数，与方案「三层」的对照</h3>
+<table>
+<tr><th>体系</th><th>层级</th><th>层数</th><th>与方案的关系</th></tr>
+<tr><td><strong>GS1 GPC</strong>（全球产品分类）</td><td>Segment → Family → Class → <strong>Brick</strong>（+ Attribute）</td><td>4 层（其中前 3 层仅用于导航到 Brick）</td><td class="warn">方案的三层 = GPC 的 Segment/Family/Brick 简化版，<strong>方向一致</strong>；GPC 同样把 Attribute 放在层级之外</td></tr>
+<tr><td><strong>UNSPSC</strong>（联合国标准产品与服务代码）</td><td>Segment → Family → Class → Commodity</td><td>4 层（8 位数字，每层 2 位，可扩展第 5 层）</td><td class="warn">方案的三层少一级；UNSPSC 的 <strong>«Segment→Family→Class» 三级恰好是导航层</strong>，Commodity 才是挂载层</td></tr>
+<tr><td><strong>GB/T 7635.1-2002</strong>（全国主要产品分类与代码）</td><td>四层 8 位数字码，每层 2 位</td><td>4 层</td><td class="warn">国标同样是 4 层；方案 <strong>«域→组→品类» 3 层偏少一级</strong></td></tr>
+<tr><td><strong>T/CCFAGS 039-2023</strong>（便利店商品分类，中国连锁经营协会）</td><td>大分类 / 中分类 / 小分类</td><td>3 层 + 单品</td><td class="ok"><strong>与本方案完全吻合</strong>：大→中→小 + 单品（SKU 走属性/编码）</td></tr>
+<tr><td><strong>中国商超实践</strong></td><td>大分类 / 中分类 / 小分类 / 单品</td><td>4 层（含单品）</td><td class="ok">与方案吻合；行业经验是「大分类最好不要超过 10 种」</td></tr>
+<tr><td><strong>跨境电商实践</strong>（淘宝等）</td><td>十大类 → 一级 → 二级 → 叶子类目（+ 属性）</td><td>4 层 + 属性</td><td class="warn">方案比主流少一层，但叶子层鲁棒性靠属性补</td></tr>
+</table>
+
+<div class="cite"><strong>结论 1：三层结构本身是对的，但已经是行业下限。</strong>GS1 GPC 与 UNSPSC 都是四层，且明确「前几层只用于导航，最末层（Brick / Commodity）才挂商品」——这与方案「只有 L3 挂商品」一致。<strong>不过方案的「三层」应理解为「三层 + 属性层」，而非「只有三层」</strong>。<br>
+参考：<a href="https://www.gs1.org/docs/gpc/GPC_Development_Implementation.pdf">GS1 GPC Development &amp; Implementation Guide</a>（四层 Segment/Family/Class/Brick）、<a href="https://en.wikipedia.org/wiki/UNSPSC">UNSPSC</a>（Segment/Family/Class/Commodity）、<a href="https://www.ccfa.org.cn/portal/cn/xiangxi.jsp?id=444592">T/CCFAGS 039-2023 便利店商品分类</a>（大/中/小分类）。</div>
+
+<h3>1.2 行业对「分类深度」的经验法则</h3>
+<table>
+<tr><th>来源</th><th>经验法则</th><th>对本方案的含义</th></tr>
+<tr><td>PIM 行业实践（AtroPIM）</td><td>「<strong>层级控制在 3~4 层</strong>。更深的树会带来维护债，同时让用户和搜索引擎困惑」</td><td class="ok">方案三层符合下限</td></tr>
+<tr><td>同上</td><td>「<strong>第 5、6 层几乎从不奏效</strong>，那些情况应该用属性 + 过滤器处理，而不是层级」</td><td class="ok">支持方案「品牌走属性」</td></tr>
+<tr><td>同上</td><td>「<strong>不要把属性值做成类目节点</strong>：如「高扭矩冲击扳手」这种把属性塞进结构的做法，在 4 万 SKU 规模下会产生几百个半冗余叶子」</td><td class="bad">方案里「月饼礼盒」「辣味零食」这类命名已经踩线，属性味过重</td></tr>
+<tr><td>同上</td><td>「<strong>命名按买家搜索词，不按内部组织结构</strong>；避免在类目名里用品牌」</td><td class="bad">方案 C011005「辣味零食」是口味（属性）不是品类；C012004「月饼礼盒」是包装形式</td></tr>
+<tr><td>MicroPIM</td><td>「<strong>按品类定义属性集</strong>，而非一套通用 schema；共享属性（品牌、重量、产地）放全局层」</td><td class="ok">与方案第六章一致</td></tr>
+<tr><td>中国商超实践</td><td>「<strong>大分类的划分最好不要超过 10 种</strong>，这样比较容易管理」</td><td class="bad">方案 14 个 L1，<strong>超出实践上限</strong>（虽然可辩解说便利店与商超不同）</td></tr>
+</table>
+<div class="cite">参考：<a href="https://www.atropim.com/en/blog/product-taxonomy-best-practices">Product Taxonomy: Best Practices That Actually Work</a>、<a href="https://micropim.net/blog/sku-management-scale">SKU Management at Scale</a>。</div>
+
+<h3>1.3 对标结论：方案的三个判断是对的</h3>
+<table>
+<tr><th>方案的判断</th><th>行业依据</th><th>评级</th></tr>
+<tr><td>分类树与属性必须分离（P1 原则）</td><td>GS1 GPC 把 Attribute 放层级之外；AtroPIM「Separate taxonomy structure from attribute assignment」；ECLASS 是纯属性分类标准</td><td class="ok">✔ 完全正确</td></tr>
+<tr><td>品牌必须降为属性（C07 102 桶）</td><td>AtroPIM「避免在类目名里用品牌名」；UNSPSC 的 Commodity 层不含品牌</td><td class="ok">✔ 完全正确</td></tr>
+<tr><td>只有叶子节点能挂商品</td><td>UNSPSC 只有 Commodity 是挂载层；GPC 只有 Brick 是挂载层</td><td class="ok">✔ 完全正确</td></tr>
+</table>
+<h2>二、致命缺陷（必须修复，否则不可执行）</h2>
+
+<h3><span class="sev s1">致命 1</span>「单桶 ≤ 5 万行」的核心指标，在方案的锚点词体系下自相矛盾</h3>
+<p>方案第七章验收标准第 2 条写「单桶最大行数 ≤ 50,000」，但方案自己在第四章就把每条叶子的锚点词列出来了。我用<strong>方案原样的锚点词</strong>去实测每个叶子的残差：</p>
+<table>
+<tr><th>组</th><th>该组总行数</th><th>锚点词能判定的</th><th class="bad">「其他」残差</th><th>残差占该组</th></tr>
+<tr><td>C0110 休闲零食组</td><td>509,378</td><td>166,519</td><td class="bad">385,170</td><td class="bad">75.6%</td></tr>
+<tr><td>C0120 烘焙糕点组</td><td>110,116</td><td>66,659</td><td>43,457</td><td>39.5%</td></tr>
+<tr><td>C0130 糖果巧克力组</td><td>95,524</td><td>32,314</td><td>63,210</td><td class="bad">66.2%</td></tr>
+<tr><td>C0104 坚果蜜饯</td><td>66,690</td><td>37,083</td><td>29,607</td><td>44.4%</td></tr>
+<tr><td>C0140 方便速食组</td><td>107,516</td><td>36,342</td><td>71,174</td><td class="bad">66.2%</td></tr>
+<tr><td>C0150 粮油干货组</td><td>105,261</td><td>37,020</td><td>68,241</td><td class="bad">64.8%</td></tr>
+<tr><td>C0160 厨房调味组</td><td>102,747</td><td>33,613</td><td>69,134</td><td class="bad">67.3%</td></tr>
+</table>
+<div class="danger"><strong>致命点：C0110 休闲零食组的「其他零食」单桶就是 385,170 行，比现状 C0101（509,378）只降 24.4%。</strong>方案承诺的「单桶 ≤ 5 万」在这个锚点词体系下<strong>完全不成立</strong>。即使把词典从 30 词扩到 150+ 词，覆盖率也只能从 28% 提到 76%，残差仍有 38.5 万。<br><br>
+方案的错在于：<strong>把「其他」当成一个可以承接残差的叶子</strong>，但残差本身就是最大的桶。任何设计里「其他」都必须被拆到 5 万以下，否则等于没拆。</div>
+<p><strong>我的复核偏差说明：</strong>我在上一轮答复里说「锚点词覆盖 40.4%，剩下 59.6% 落不进任何叶子」——这个 40.4% 是<strong>用 30 个核心词</strong>测的，属于低估。换更大词典后实测 76.0%。但无论 40% 还是 76%，结论都一样：<strong>残差桶 38.5 万，远超 5 万指标</strong>。这是我之前论证方式的瑕疵，但不影响结论。</p>
+
+<h3><span class="sev s1">致命 2</span>编码规则自相矛盾，且会产生前缀歧义</h3>
+<p>方案 5.1 声明：</p>
+<pre><code>L1 域      C{两位}               → 3 位，如 C01
+L2 组      C{两位}{两位}          → 5 位，如 C0110
+L3 品类    C{两位}{两位}{三位}    → 8 位，如 C011001</code></pre>
+<p>但方案第四章树形图里实际写的是：</p>
+<table>
+<tr><th>写法</th><th>实际长度</th><th>声明长度</th><th>冲突</th></tr>
+<tr><td><code>C011001 膨化薯片</code></td><td class="bad">7 位</td><td>8 位</td><td class="bad">✗ 差 1 位</td></tr>
+<tr><td><code>C012001 饼干曲奇</code></td><td class="bad">7 位</td><td>8 位</td><td class="bad">✗</td></tr>
+<tr><td><code>C041001 洗发护发</code></td><td class="bad">7 位</td><td>8 位</td><td class="bad">✗</td></tr>
+<tr><td><code>C045006 烟具打火</code></td><td class="bad">7 位</td><td>8 位</td><td class="bad">✗</td></tr>
+</table>
+<p>更严重的是<strong>前缀歧义</strong>：L2 组 <code>C0110</code> 是 L3 <code>C011001</code> 的字符串前缀。任何用 <code>LIKE 'C0110%'</code> 做的查询<strong>会同时命中下级叶子</strong>。现有系统里 <code>goods.py</code> 已经在用 <code>category_path</code> 做层级判断，如果新 ID 有前缀歧义，所有前缀统计都会算错。</p>
+<div class="danger"><strong>修复建议：</strong>① 统一用 8 位定长（L3 = <code>C01100001</code> 或 <code>C0110-001</code> 带分隔符），L1/L2 补零到同长度；② 或者干脆放弃「编码承载层级」的思路，改用无层级语义的代理键（如 <code>CAT-000123</code>），层级只存在 <code>parent_id</code> 里——这也是现代 PIM 的通行做法，避免层级变更时编码失效。</div>
+
+<h3><span class="sev s1">致命 3</span>S3「0 商品变动」的判断是错的</h3>
+<p>方案第七章把 S3（存量节点降级）标为「0 商品变动」，理由是「ID 未变，商品仍挂在原 ID 上」。<strong>这只对了一半。</strong></p>
+<table>
+<tr><th>字段</th><th>是否随层级变更</th><th>实测</th></tr>
+<tr><td><code>mdm_goods.category_id</code></td><td class="ok">不变</td><td>ID 保留，确实不动</td></tr>
+<tr><td><code>mdm_goods.category_path</code></td><td class="bad">必变</td><td class="bad">4,325,381 行全部非空，且 100% 与类目表 path 一致 → 层级一变就要全量重写</td></tr>
+</table>
+<div class="danger"><strong>4,325,381 行的 <code>category_path</code> 全量 UPDATE，需要单独评估</strong>：耗时（预计 400+ 万行 → 10~30 分钟）、锁表影响（管理系统在跑，gunicorn 2 worker 会阻塞）、以及中途失败的回滚方案。这绝不是一个「零风险」步骤。</div>
+
+<h2>三、重要缺陷</h2>
+
+<h3><span class="sev s2">重要 4</span>目标 L1 数量 14 个，超出中国零售实践上限</h3>
+<p>现行 13 个 L1，方案要加到 14 个（+宠物），可选再加 15 个（+运动户外）。而中国商超/便利店实践的通行经验是<strong>「大分类最好不要超过 10 种」</strong>。</p>
+<table>
+<tr><th>对象</th><th>L1 数量</th><th>对标</th></tr>
+<tr><td>本方案</td><td class="bad">14（可到 15）</td><td>超出实践上限 40%</td></tr>
+<tr><td>T/CCFAGS 039-2023 便利店标准</td><td>大分类</td><td>通常 6~10 个</td></tr>
+<tr><td>中国商超实践</td><td class="ok">≤ 10</td><td>—</td></tr>
+<tr><td>GS1 GPC</td><td>约 40 个 Segment</td><td>但 GPC 服务全行业（含工业品），非零售专用</td></tr>
+</table>
+<p><strong>建议：</strong>把 C08 虚拟物品（0 行）、C12 健康用品（8,646 行）、C13 宠物（新增，1,445 行）三个小域<strong>合并到 C04 家居用品或 C05 母婴</strong>，L1 压到 10~11 个。域不是越细越好，细了反而让「放哪个域」成为新的判断题。</p>
+
+<h3><span class="sev s2">重要 5</span>两处类目语义冲突未处理</h3>
+<table>
+<tr><th>冲突</th><th>方案写法</th><th>实测问题</th></tr>
+<tr><td>烟具归属</td><td>C045006「烟具打火」（家居→日用百货）预计 15,000</td><td class="bad">现有 C0700「烟具配件」已有 4,404 行（打火机/烟灰缸/烟嘴/烟弹），C0409 里还散着 55 行烟具词。<strong>同一个语义在两处建叶子</strong>，归位时必然二义</td></tr>
+<tr><td>C0409 的处置自相矛盾</td><td>第四章说「C0409 是杂货桶，必须打散到 C0450 下 6 个叶子」；第七章 S3 映射表却把 C0409 当作一个整体</td><td class="bad">如果打散，C0409 本身应该废弃；如果保留，就不该拆。方案两处口径不一致</td></tr>
+</table>
+
+<h3><span class="sev s2">重要 6</span>新增 C13 宠物域的规模论证不足</h3>
+<table>
+<tr><th>口径</th><th>条数</th><th>结论</th></tr>
+<tr><td>C00 未分类中命中宠物词</td><td>168</td><td rowspan="2">合计约 1,445 条，<strong>建 5 个叶子 → 平均每叶子 289 行</strong>，远低于方案自己定的「单叶子 ≥ 2 万行」下限</td></tr>
+<tr><td>其它桶中散落的宠物词</td><td>1,275</td></tr>
+<tr><td>方案方案第四章写的</td><td class="bad">未给出测算</td></tr>
+</table>
+<p><strong>建议：</strong>要么把宠物作为 C04 家居下的 1~2 个叶子（而非独立域 5 个叶子），要么按方案自己的原则「低于 2 万考虑合并」直接挂靠。用「监管刚性」当理由没问题，但那是建<strong>叶子</strong>的理由，不是建<strong>域</strong>的理由。</p>
+
+<h3><span class="sev s2">重要 7</span>迁移缺治理机制（这是国际实践里最重要的一条）</h3>
+<div class="cite">AtroPIM 原文：「<strong>Most taxonomy problems are not design failures. They are governance failures</strong> that started with a reasonable structure and then grew unchecked.」<br>同一篇还写：「Taxonomy without governance degrades fast. <strong>Define ownership and a change process from day one.</strong>」</div>
+<p>方案通篇讲「怎么改」，<strong>完全没有讲「改完之后怎么防止再退化」</strong>——谁有权新增叶子？新增叶子需要什么评审？多久审计一次桶规模？</p>
+<p>这不是形式主义。回看这个项目的历史：C07 的 102 个品牌桶<strong>不是一天建成的</strong>，是持续 20 年「谁想加就加」累积出来的。如果新树不设治理，三年后会长出同样的问题。</p>
+<p><strong>建议 v1.1 补一章「长效治理」：</strong>① 叶子新增需品类负责人 + 数据治理双签；② 单桶超 5 万自动告警；③ 每季度审计一次「无商品叶子」和「无锚点叶子」；④ 类目变更全量留痕（当前 <code>mdm_category</code> 只有 <code>version</code> 字段，没有历史表）。</p>
+
+<h3><span class="sev s2">重要 8</span>属性体系只有设计，没有迁移路径</h3>
+<p>方案第六章给出了 8 个域的属性模板设计，但<strong>没有回答最关键的问题：现有 4,325,381 行商品的属性从哪来？</strong></p>
+<table>
+<tr><th>属性</th><th>数据源</th><th>可行性</th></tr>
+<tr><td>品牌（卷烟）</td><td class="ok">可从 102 个品牌桶的类目名反推，<strong>这是唯一现成可得的</strong></td><td class="ok">高</td></tr>
+<tr><td>净含量 / 规格</td><td>需从商品名 <code>500ml</code> / <code>250g</code> 正则提取</td><td class="warn">中，覆盖率估计 50~60%</td></tr>
+<tr><td>保质期 / 产地 / 口味</td><td class="bad">源 CSV 字段里有（<code>SHELF_LIFE</code> / <code>ORG_PLACE</code> / <code>GODS_GRADE</code>），但当前 <code>mdm_goods</code> 表<strong>没有这些列</strong></td><td class="bad">需回到源文件重新抽取</td></tr>
+<tr><td>批准文号 / 剂型（药品）</td><td class="bad">源数据完全没有</td><td class="bad">无法获取</td></tr>
+</table>
+<div class="note"><strong>关键发现：</strong>源 CSV 有 35 个字段（含 <code>SHELF_LIFE</code>、<code>ORG_PLACE</code>、<code>GODS_GRADE</code>、<code>GODS_SPEC</code>、<code>ITEM_WEIGHT</code>、<code>ITEM_SIZE</code>），但 <code>mdm_goods</code> 表<strong>只保留了 17 列</strong>，其余 18 个字段在治理过程中被丢弃了。<strong>属性体系要落地，第一步是回源补齐这些字段，而不是建模板。</strong>方案把顺序搞反了。</div>
+<h2>四、一般问题</h2>
+
+<h3><span class="sev s3">一般 9</span>「功能叶子桶 48 个」口径需明确</h3>
+<p>方案多处写「48 个功能桶」，但实测有几种口径：</p>
+<table>
+<tr><th>口径</th><th>数值</th></tr>
+<tr><td>ACTIVE L2 且非 C07 下（含 C00 的 9 个僵尸）</td><td>47</td></tr>
+<tr><td>C07 下 ACTIVE L2（品牌桶 + C0700）</td><td>103</td></tr>
+<tr><td>ACTIVE L2 合计</td><td>150</td></tr>
+<tr><td>DEPRECATED L2</td><td>9</td></tr>
+<tr><td>L2 总数</td><td>159</td></tr>
+</table>
+<p>「48」是怎么算出来的？我的推算是 <strong>159 − 102 品牌 − 9 僵尸 = 48</strong>，但这把 <strong>C0700 烟具配件</strong>也算作功能桶放进了 C07 的 102 里（实际 C07 下是 103 个 ACTIVE）。建议 v1.1 明确定义并在附录给出可复算的 SQL。</p>
+
+<h3><span class="sev s3">一般 10</span>「≈142 个叶子」的推导缺过程</h3>
+<p>方案第四章给出各域「目标叶子数」，加起来约 142。但<strong>没有说明每个域是怎么算出这个数的</strong>。我用两种口径反推：</p>
+<table>
+<tr><th>口径</th><th>推导</th><th>结果</th></tr>
+<tr><td>按行数 / 5 万</td><td>4,325,381 ÷ 50,000</td><td class="ok">87 个</td></tr>
+<tr><td>按去重名称 / 5 万</td><td>2,569,761 ÷ 50,000</td><td class="ok">51 个</td></tr>
+<tr><td>方案给出的</td><td>—</td><td class="bad">142 个</td></tr>
+</table>
+<p><strong>142 既不是按行数也不是按名称算出来的</strong>，看起来是按「业务领域经验」拍的。这本身没问题（业务经验确实重要），但需要说明推导依据，否则无法验证。</p>
+
+<h3><span class="sev s3">一般 11</span>「锚点词覆盖率」的基准不确定</h3>
+<p>方案第四章的警示框写「只有 40.4% 命中，59.6% 落不进」。这个数字有两个问题：</p>
+<ol>
+<li><strong>基准是 30 个核心词</strong>，不是方案实际设计的全部锚点词。换成方案第 4.3 节列出的完整锚点词后实测 76.0%。</li>
+<li><strong>基准含不含出桶的 9,706 条不明确</strong>。C01 当前 1,097,232，出桶后 1,087,526，分母差 0.9%。</li>
+</ol>
+<p>这个数字是方案终极结论「新树建好 ≠ 商品自动归位」的主要论据，<strong>必须精确</strong>。好在这个结论本身成立（即使 76% 覆盖，残差仍 38.5 万）。</p>
+
+<h3><span class="sev s3">一般 12</span>残差桶的构成未分层</h3>
+<p>方案把 38.5 万残差统称「短名、拼音、错字、品牌型号」，但我实测拆开是这样：</p>
+<table>
+<tr><th>类型</th><th>条数</th><th>占残差</th><th>可救性</th></tr>
+<tr><td>3-7 字中文名</td><td>217,200</td><td>56.4%</td><td class="ok">可救——只是缺品类词</td></tr>
+<tr><td>8 字以上中文长名</td><td>72,615</td><td>18.9%</td><td class="ok">可救——需 AI 或分词</td></tr>
+<tr><td>1-2 字中文短名</td><td>56,118</td><td>14.6%</td><td class="warn">部分可救（<code>茶</code>、<code>牛蛙</code>）</td></tr>
+<tr><td>非中文（拼音/英文）</td><td>38,854</td><td>10.1%</td><td class="warn">拼音可转，缩写不可判</td></tr>
+<tr><td>空 / 符号 / 纯数字</td><td>383</td><td>0.1%</td><td class="bad">不可判</td></tr>
+</table>
+<p><strong>真正不可判的只有约 1.5 万（4%）</strong>，其余 96% 是可判定的——这反而说明「靠 AI 归位」是可行路径，比方案的判断更乐观。<strong>但这条对方案是有利的修正，应该写进 v1.1。</strong></p>
+
+<h3><span class="sev s3">一般 13</span>风险表遗漏最大风险：源字段缺失</h3>
+<p>方案 8.2 节列了 6 条风险，<strong>没提「属性体系无数据源」</strong>。这是所有风险里唯一可能导致「属性体系建了也是空表」的问题——而当前 <code>sys_attr_template</code> 和 <code>mdm_goods_attrs</code> 都是 0 行，正是因为没数据。</p>
+
+<h3><span class="sev s3">一般 14</span>与我上一轮方案的衔接处理不干净</h3>
+<p>方案第九章说「食品出桶 9,706 条应降级为 S5 的子步骤」。这个判断对，但<strong>没有说清楚</strong>：</p>
+<ul>
+<li>出桶方案里「先转 C00」——但新结构里 C00 是「状态」不是「类目」，转过去放哪？</li>
+<li>出桶方案的目标 C0402/C0401/C0405 等在新结构里可能已改名或降级，映射关系未给。</li>
+<li>两份方案的时间顺序、依赖关系、废弃关系没有明确的一句话结论。</li>
+</ul>
+
+<h2>五、评审结论与修改建议</h2>
+
+<h3>5.1 逐项判定</h3>
+<table>
+<tr><th>#</th><th>评审项</th><th>方案原判</th><th>评审意见</th><th>处理</th></tr>
+<tr><td>1</td><td>现状诊断（照抄上游 POS）</td><td>照抄</td><td class="ok">实测复现无误，SQL 可复算</td><td class="ok">保留</td></tr>
+<tr><td>2</td><td>三层结构（域/组/品类）</td><td>建议三层</td><td class="ok">符合 T/CCFAGS 039-2023；略微少于 GS1 GPC/UNSPSC 的四层，可接受</td><td class="ok">保留，补「+属性层」表述</td></tr>
+<tr><td>3</td><td>品牌降为属性</td><td>降级</td><td class="ok">与国际实践一致</td><td class="ok">保留</td></tr>
+<tr><td>4</td><td>单桶 ≤ 5 万</td><td>硬指标</td><td class="bad">与自身锚点词体系矛盾，残差桶 38.5 万</td><td class="bad">改为「含其他桶在内全部 ≤ 8 万」并给出拆分方案</td></tr>
+<tr><td>5</td><td>≈142 个叶子</td><td>目标数</td><td class="warn">缺推导过程，与行数口径对不上</td><td class="warn">补推导，或改为区间 90~150</td></tr>
+<tr><td>6</td><td>编码规则</td><td>L1/L2/L3 变长</td><td class="bad">声明 8 位实际写 7 位；且 C0110 是 C011001 前缀</td><td class="bad">改定长或改代理键</td></tr>
+<tr><td>7</td><td>14 个 L1</td><td>14 域</td><td class="warn">超出「大分类≤10」实践上限</td><td class="warn">压到 10~11</td></tr>
+<tr><td>8</td><td>C13 宠物域</td><td>新建 5 叶子</td><td class="warn">仅 1,445 条，均 289 行/叶子</td><td class="warn">降为 C04 下 1~2 叶子</td></tr>
+<tr><td>9</td><td>C045006 烟具打火</td><td>15,000 行</td><td class="bad">与 C0700 烟具配件 4,404 语义重叠</td><td class="bad">统一到 C0700</td></tr>
+<tr><td>10</td><td>S3「0 商品变动」</td><td>零风险</td><td class="bad">category_path 需全量重写 432 万行</td><td class="bad">改为「中等风险，需窗口期」</td></tr>
+<tr><td>11</td><td>属性模板设计</td><td>8 域模板</td><td class="ok">设计合理</td><td class="warn">补数据来源与回源计划</td></tr>
+<tr><td>12</td><td>迁移五步</td><td>S1~S5</td><td class="ok">顺序合理</td><td class="warn">S3 风险重估</td></tr>
+<tr><td>13</td><td>验收 10 条</td><td>10 项</td><td class="warn">第 2/3 条与第 4 章矛盾</td><td class="bad">重定阈值</td></tr>
+<tr><td>14</td><td>治理机制</td><td class="bad">缺失</td><td class="bad">国际实践强调治理是首位</td><td class="bad">新增一章</td></tr>
+<tr><td>15</td><td>与既有方案衔接</td><td>降级为子步骤</td><td class="warn">结论对，细节未给</td><td class="warn">补映射表</td></tr>
+</table>
+
+<h3>5.2 必须修改的优先级</h3>
+<table>
+<tr><th>优先级</th><th>修改项</th><th>工作量</th></tr>
+<tr><td class="bad">P0 阻塞</td><td>① 重定容量指标 + 给出残差桶拆分方案；② 编码规则改定长或代理键；③ S3 风险重估并给回滚方案</td><td>2~3 天</td></tr>
+<tr><td class="warn">P1 重要</td><td>④ L1 压到 10~11；⑤ 修烟具/C0409 两处语义冲突；⑥ 宠物降级为叶子；⑦ 补「长效治理」一章</td><td>2 天</td></tr>
+<tr><td>P2 完善</td><td>⑧ 属性体系补数据来源与回源计划；⑨ 残差构成分层；⑩ 补 142 的推导过程；⑪ 明确与出桶方案衔接</td><td>1~2 天</td></tr>
+</table>
+
+<h2>六、对路线的修正建议</h2>
+
+<div class="key">
+<p><strong>原方案路线：</strong>建树（S1-S3）→ 品牌降级（S4）→ 商品归位（S5）</p>
+<p><strong>建议修正为：</strong></p>
+<pre><code>第 0 步  回源补齐源字段（29 个被丢弃的字段）      ← 新增，属性体系的前提
+第 1 步  治理机制先行（叶子新增评审 / 桶规模告警） ← 新增，防止再退化
+第 2 步  建树 + 品牌降级（原 S1-S4）              ← 不变
+第 3 步  商品归位（原 S5）                        ← 不变，但先做残差拆分验证
+</code></pre>
+<p>理由：<strong>属性体系没有数据源，建了也是空表</strong>（当前 sys_attr_template 和 mdm_goods_attrs 都是 0 行就是这个问题的体现）。回源补齐是纯增量操作，风险最低，却能让后续所有工作有数据支撑。</p>
+</div>
+
+<h2>七、参考来源</h2>
+<table>
+<tr><th>来源</th><th>用途</th><th>链接</th></tr>
+<tr><td>GS1 GPC Development &amp; Implementation Guide</td><td>四层 Segment/Family/Class/Brick 结构，Attribute 在层级之外</td><td><a href="https://www.gs1.org/docs/gpc/GPC_Development_Implementation.pdf">gs1.org</a></td></tr>
+<tr><td>GS1 GPC Schema Principles</td><td>「层级应易于理解/跟随且均衡，以利于检索」</td><td><a href="https://support.gs1.org/support/solutions/articles/43000734220-what-are-the-gpc-schema-principles-">support.gs1.org</a></td></tr>
+<tr><td>UNSPSC（维基百科）</td><td>Segment/Family/Class/Commodity 四层，8 位数字码</td><td><a href="https://en.wikipedia.org/wiki/UNSPSC">wikipedia</a></td></tr>
+<tr><td>GB/T 7635.1-2002 全国主要产品分类与代码</td><td>四层 8 位数字码，每层 2 位</td><td><a href="https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=3135B1C8BDB4B22078F63F466F236C00">国家标准全文公开系统</a></td></tr>
+<tr><td>T/CCFAGS 039-2023 便利店商品分类</td><td>中国连锁经营协会团体标准，大/中/小分类</td><td><a href="https://www.ccfa.org.cn/portal/cn/xiangxi.jsp?id=444592&amp;type=34">中国连锁经营协会</a></td></tr>
+<tr><td>Product Taxonomy: Best Practices That Actually Work（AtroPIM）</td><td>3~4 层经验法则；分类与属性分离；避免属性值变类目；治理是首要问题</td><td><a href="https://www.atropim.com/en/blog/product-taxonomy-best-practices">atropim.com</a></td></tr>
+<tr><td>SKU Management at Scale（MicroPIM）</td><td>按品类定义属性集，共享属性放全局层</td><td><a href="https://micropim.net/blog/sku-management-scale">micropim.net</a></td></tr>
+<tr><td>ECLASS（维基百科）</td><td>纯属性（特征）分类标准，类目结构 + 标准化属性</td><td><a href="https://en.wikipedia.org/wiki/ECl@ss">wikipedia</a></td></tr>
+</table>
+<p class="small">注：检索过程受网络限制，部分中文来源（知乎、百度文库、道客巴巴）返回 403 无法全文获取，仅采用了可访问的摘要信息。GS1 官网文档页返回 403，四层结构描述取自 GS1 荷兰分会公开 PDF 与 GS1 支持站点摘要。</p>
+
+<h2>八、一句话结论</h2>
+<div class="danger">
+<p><strong>这份方案的价值在于「诊断」，不在于「处方」。</strong></p>
+<p>诊断部分（现状是照抄上游 POS、品牌当类目、层次断层、属性缺失）完全成立，且与国际实践的判断一致，可以照单全收。</p>
+<p>处方部分（三层树的具体划分、5 万容量指标、编码规则、142 个叶子）<strong>存在一个致命的自相矛盾</strong>：承诺单桶 ≤ 5 万，但其锚点词实测残差达 38.5 万。<strong>其余问题都是可以修的正常设计问题。</strong></p>
+<p><strong>建议：方向采纳，指标和编码打回重做，补治理章和回源计划后出 v1.1。</strong></p>
+</div>
+
+<hr>
+<p class="small">本评审全部数据由 <code>goods_mdm</code>（PostgreSQL 14）实时复算，未引用被评审方案中的数字。评审过程只读，<strong>未改动任何数据</strong>。<br>
+复算脚本：<code>/tmp/dsh_rev*.py</code>（临时，未归档）<br>
+被评审对象：<code>docs/architecture/formal/商品分类桶结构优化方案_v1.0.html</code></p>
+
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商品分类三维度检查报告（第三轮 · AI判读版）</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:960px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.7;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #3498db;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:36px;border-left:4px solid #3498db;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:14px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;}
+  th{background:#eaf2f8;}
+  .ok{color:#1e8449;font-weight:600;}
+  .bad{color:#c0392b;font-weight:600;}
+  .warn{color:#b9770e;font-weight:600;}
+  .card{background:#fff;border:1px solid #d5dbdb;border-radius:8px;padding:16px 20px;margin:12px 0;}
+  .metric{display:inline-block;background:#eaf2f8;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#2c6e9e;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:10px 0;}
+  .danger{background:#fdedec;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:10px 0;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:13px;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+</style>
+</head>
+<body>
+
+<h1>商品分类三维度检查报告（第三轮 · AI 判读版）</h1>
+<p class="small">检查时间：2026-11-23 ｜ 数据范围：主档 4,325,381 条（已分类 4,129,605）｜ 方式：只读审计 + AI 大样本逐条判读 + AI 判词量化预览 ｜ 前序：R8（6.3万）、R9（7.8万）修复后</p>
+
+<h2>一、总体结论</h2>
+<div>
+  <span class="metric">一致性 8 项对账 <b>全绿 ✔</b></span>
+  <span class="metric">保守回检 <b>3.229%</b>（词典口径）</span>
+  <span class="metric">AI 判读加权错分率 <b>≈14.3%</b>（折算 ≈59 万条）</span>
+  <span class="metric">AI 判词可立即修复 <b>≈3.3 万条</b></span>
+</div>
+<div class="note"><b>与上轮对比：</b>R9 修复成效可验证——C0409 桶内错分率 46%→32%、C1001 服饰 0 错分、成熟桶（酒/纸尿裤/数码/茶叶/家纺）近零错分。但 C0101 零食桶在 50 条大样本下暴露出 30% 错分率（上轮 15% 系小样本低估），全量口径错分率与上轮（13.1%）基本持平。剩余错分呈"长尾杂项"形态，规则判词仅能覆盖其中约 6%，需要 AI 名称级终审才能大幅收敛。</div>
+
+<h2>二、一致性 —— 8 项对账全绿 ✔</h2>
+<table>
+<tr><th>检查项</th><th>结果</th><th>说明</th></tr>
+<tr><td>category_path 结构与 category_id 匹配</td><td class="ok">0 异常</td><td>全部为 /父类/自身/ 格式</td></tr>
+<tr><td>category_id 合法性</td><td class="ok">0 异常</td><td>无空值、无非法值</td></tr>
+<tr><td>D 级 ↔ C00 ↔ UNCLASSIFIED 三方对齐</td><td class="ok">195,776 精确对齐</td><td>零漂移</td></tr>
+<tr><td>置信度字段约定</td><td class="ok">0 异常</td><td>UNCLASSIFIED 置信为空、已分类置信&gt;0</td></tr>
+<tr><td>僵尸/废弃分类残留</td><td class="ok">0 条</td><td>C0001-C0009、C08 均已清空</td></tr>
+<tr><td>等级分布</td><td>A 3,136,317 / B 827,002 / C 166,286 / D 195,776</td><td>A 占 72.5%</td></tr>
+<tr><td>大桶规模</td><td>C0101 609,085 / C0601 414,462 / C0409 323,703</td><td>C0409 较 R9 前 -19%</td></tr>
+<tr><td>C1003 箱包纯净度</td><td class="ok">2,011 条全为真箱包</td><td>R8 后保持</td></tr>
+</table>
+
+<h2>三、准确性 —— AI 大样本逐条判读（395 条，44 桶按比例）</h2>
+<p>本轮由 AI 对 395 条样本逐条"看名识品"判读（非规则词典），按桶条数加权：</p>
+<table>
+<tr><th>指标</th><th>数值</th><th>说明</th></tr>
+<tr><td>未加权桶平均错分率</td><td class="bad">13.9%</td><td>55/395 明显错</td></tr>
+<tr><td>按桶大小加权错分率</td><td class="bad">14.3%</td><td>折算 ≈59 万条</td></tr>
+<tr><td>含边缘争议</td><td class="warn">29.8%</td><td>边缘 58 条（口径可辩护项）</td></tr>
+<tr><td>保守回检（规则词典口径）</td><td class="warn">3.229%</td><td>仅覆盖有强判词的可校验子集（39.4 万条），呈词典漂移</td></tr>
+</table>
+<div class="note"><b>两口径差异的解释：</b>保守回检只能测"名称命中强判词"的错分（占全量 9.5%）；AI 判读可测全部。59 万条错分中，AI 判词仅能定位约 3.3 万条——其余为无稳定判词的长尾杂项。</div>
+
+<h3>错分贡献 TOP8（加权折算）</h3>
+<table>
+<tr><th>桶</th><th>折算错分</th><th>桶内错分率</th><th>典型错位样例</th></tr>
+<tr><td>C0101 休闲零食</td><td class="bad">≈182,700</td><td class="bad">30%</td><td>五彩果蔬直面/杂粮礼盒/高粱米（→粮油）、香瓜子/花生米/腰果（→炒货）、老干烘（→茶叶）、红糖（→调味）、儿童霜（→日化）、黑蚯蚓鱼饵、迷你衣柜、小夜灯</td></tr>
+<tr><td>C0409 生活日用品</td><td class="bad">≈104,400</td><td class="bad">32%</td><td>炒锅（→厨具）、医用外科口罩（→防护）、护理膏/美肌皂/洗衣皂露（→日化）、蓝牙音箱（→数码）、儿童响椅（→玩具）、汉堡山楂/陈桥小菜（→食品）、风油精/冷敷凝胶（→药品/D）</td></tr>
+<tr><td>C0408 家电</td><td class="bad">≈57,400</td><td class="bad">55%</td><td>数据线/充电线/快充/充电宝/毫安（→数码配件），插排插座正确</td></tr>
+<tr><td>C0405 清洁洗护</td><td class="warn">≈22,400</td><td class="warn">29%</td><td>绵羊油滋养膏（→日化）、方巾纸（→纸品）</td></tr>
+<tr><td>C0105 方便速食</td><td class="warn">≈21,800</td><td class="warn">20%</td><td>金锣肉粒多火腿肠（→肉制品）、榨菜（→酱菜）</td></tr>
+<tr><td>C0102 糖果</td><td class="warn">≈19,400</td><td class="warn">20%</td><td>枇杷秋梨膏（→保健）、跳绳/摩天轮（→玩具，存疑）</td></tr>
+<tr><td>C0104 炒货膨化</td><td class="warn">≈19,100</td><td class="warn">33%</td><td>干拌碗面（→方便速食）、吸管糖（→糖果）</td></tr>
+<tr><td>C0401 美容洗护</td><td class="warn">≈17,700</td><td class="warn">7%</td><td>曲美卫生巾（→个人护理）、皂粉（→衣物清洁）；整体已高度纯净</td></tr>
+</table>
+<p><b>零错分桶（本轮抽样全对）：</b>C1001 服饰（22/22，R9 成效）、C0107 调味（11/11）、C0903 茶叶（5/5）、C1101 数码（4/4）、C1002 家纺、C0503 纸尿裤、C1201 保健食品、C0306 冷冻、C0204 米酒、C1003 箱包。</p>
+
+<h2>四、合理性 —— R9 修复验证与新模式发现</h2>
+<div class="card">
+<h3>✔ R9 修复模式零复发</h3>
+<p>袜子/垃圾袋/尿裤/洗衣液/洗护/裤类/面条（C0105 内）/卫生巾等 R8+R9 已修复模式，在本轮抽样中全部位于正确桶内。C0409 杂项词表残留仅 ≈321 条边缘变体。</p>
+<h3>🔴 新发现模式（AI 判词预览量化，只读）</h3>
+<table>
+<tr><th>#</th><th>模式</th><th>命中量</th><th>目标桶</th><th>置信</th></tr>
+<tr><td>1</td><td>C0409 口罩滞留（一次性/医用外科/PM2.5）</td><td class="bad">9,145</td><td>C0403 个人防护</td><td>高</td></tr>
+<tr><td>2</td><td>C0101 炒货坚果滞留（瓜子/花生米/腰果等，需排除"瓜子酥/花生酥"类零食）</td><td class="bad">16,264（真错估 ≈1.2 万）</td><td>C0104</td><td>高（带排除词）</td></tr>
+<tr><td>3</td><td>C0101 面条米面杂粮滞留（需排除"锅巴/米脆/燕麦脆"类零食）</td><td>8,425（真错估 ≈5,000）</td><td>C0106</td><td>中高（带排除词）</td></tr>
+<tr><td>4</td><td>C0408 数码配件滞留（数据线/充电线/快充/毫安/充电宝）</td><td>2,415</td><td>C1101</td><td>高</td></tr>
+<tr><td>5</td><td>C0406 牙刷滞留（万根牙刷等）</td><td>3,102</td><td>C0401</td><td>高</td></tr>
+<tr><td>6</td><td>C0101 茶叶滞留（立顿红茶/茉莉花茶等）</td><td>1,437</td><td>C0903</td><td>高</td></tr>
+<tr><td>7</td><td>C0404 服饰滞留（T恤/衬衫/上衣等）</td><td>1,089</td><td>C1001</td><td>高</td></tr>
+<tr><td>8</td><td>茶叶散布全库（C0903 之外：龙井/毛尖/铁观音/普洱/正山小种）</td><td>1,202</td><td>C0903</td><td>高</td></tr>
+<tr><td>9</td><td>C0901 饮料滞留（果汁/山楂汁/汽水）</td><td>914</td><td>C0902</td><td>高</td></tr>
+<tr><td>10</td><td>C0101 糖类/干货/奶贝滞留（红糖/白糖/银耳/粉丝/奶贝）</td><td>≈4,700</td><td>C0106/C0107/C0901</td><td>中高</td></tr>
+<tr><td>11</td><td>C0409 残留：厨具 838 / 洗衣皂 318 / 数码 498 / 风油精类 433 / 山楂食品 160 / 爬行垫 20 / 渔具 28</td><td>≈2,300</td><td>C0407/C0405/C1101/D 等</td><td>高</td></tr>
+<tr><td>12</td><td>零散：C0402 折纸 637 / C0603 内存卡 153 / C0401 卫生巾 145 / C0202 罐头 28 / C0104 方便面 66</td><td>≈1,000</td><td>各自归属</td><td>高</td></tr>
+</table>
+<p><b>AI 判词可立即修复合计 ≈3.3 万条</b>（占加权错分 59 万的 ≈6%）。</p>
+<h3>🟡 口径决策项（非错分，待业务确认）</h3>
+<ul>
+<li><b>杯壶双桶：</b>太空杯/水晶杯/运动壶在 C0409，保温杯在 C0407——建议统一（杯壶→C0407 或保留 C0409 口径）</li>
+<li><b>电池归属：</b>纽扣电池在 C0408（家电）vs C1102（五金）——需统一</li>
+<li><b>玩具礼品化：</b>贴纸/捏捏乐滞留文具/零食桶——建议→C0505</li>
+<li><b>图书无类目：</b>文学馆/教辅/阅读类滞留 C0601/C0602——长期建议新增图书类目</li>
+</ul>
+</div>
+
+<h2>五、下一步建议（R10）—— 充分发挥 AI 能力的两级方案</h2>
+<table>
+<tr><th>层级</th><th>内容</th><th>预估修复</th><th>前置条件</th></tr>
+<tr><td><b>P1 判词批量</b></td><td>按第四节 12 项新模式生成封闭判词规则（含排除词 + 熔断），走 R8/R9 同款流程：预览→核对→落库→抽验</td><td>≈3.3 万条</td><td>无，可立即执行</td></tr>
+<tr><td><b>P2 AI 名称级终审</b></td><td>对 C0101/C0409/C0408/C0105/C0102/C0104 六大残留桶的无判词长尾，复用 R7 名称级终审模式：AI 逐条裁定 → 五步类人判断 → 高置信落库 / 低置信保持</td><td>≈20-40 万条（长尾主体）</td><td>AI 送模合规确认（此前 R7 已验证流程可行，准确率 94.2%）</td></tr>
+<tr><td><b>P3 口径决策</b></td><td>杯壶/电池/图书类目/玩具礼品四项口径统一</td><td>视决策而定</td><td>业务确认</td></tr>
+</table>
+<div class="note"><b>预期效果：</b>P1+P2 后全量错分率可从 14.3% 降至 <b>2%-4%</b>；P3 后可达 1.5% 以下。所有修复沿用既有保障：快照备份 + trace 留痕（RULE_FIX_R10x）+ 等级联动 + 熔断回滚 + 同词典净改善验证。</div>
+
+<h2>六、审计物料归档</h2>
+<ul>
+<li>抽样明细（395 条）：governance/output/r10_sample400.json</li>
+<li>AI 判词预览量化：governance/output/r10_preview_result.json</li>
+<li>本报告：governance/output/商品分类三维度检查报告第三轮_AI判读_20261123.html（副本归档至 docs/implementation）</li>
+<li>本轮全程只读，未改动任何数据</li>
+</ul>
+
+</body>
+</html>

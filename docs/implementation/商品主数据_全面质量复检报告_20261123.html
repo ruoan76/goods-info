@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商品主数据 · 全面数据质量复检报告（2026-11-23）</title>
+<style>
+:root{--ink:#1f2430;--sub:#5a6472;--line:#e3e7ee;--bg:#f5f7fa;--card:#ffffff;
+--ok:#0e9f6e;--warn:#c27803;--bad:#d0342c;--info:#2563eb;--okbg:#e6f7f0;--warnbg:#fdf3e2;--badbg:#fbeaea;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.7;font-size:15px}
+.wrap{max-width:1080px;margin:0 auto;padding:36px 24px 80px}
+h1{font-size:26px;margin-bottom:6px}
+h2{font-size:20px;margin:40px 0 14px;padding-left:12px;border-left:4px solid var(--info)}
+h3{font-size:16px;margin:22px 0 10px}
+.meta{color:var(--sub);font-size:13px;margin-bottom:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;margin:12px 0;background:var(--card);font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:#eef2f7;font-weight:600;white-space:nowrap}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.p-ok{background:var(--okbg);color:var(--ok)}
+.p-warn{background:var(--warnbg);color:var(--warn)}
+.p-bad{background:var(--badbg);color:var(--bad)}
+.p-info{background:#e8effd;color:var(--info)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+.kpi .v{font-size:22px;font-weight:700}
+.kpi .l{font-size:12px;color:var(--sub);margin-top:2px}
+code{background:#eef2f7;border-radius:4px;padding:1px 6px;font-size:13px}
+.small{font-size:13px;color:var(--sub)}
+.footer{margin-top:48px;color:var(--sub);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>商品主数据 · 全面数据质量复检报告</h1>
+<div class="meta">复检日期：2026-11-23 ｜ 对象：output/goods_mdm.sqlite3（4,325,381 条主档）+ dq_quarantine（138,083 条隔离）｜ 方式：11 组全量扫描 + 快照交叉核对 + 微修复 2 项</div>
+
+<h2>一、总体结论</h2>
+<div class="card">
+<p><b>结论：核心质量全绿，可以支撑数据分析使用；遗留 4 项中低风险事项已量化并给出建议。</b></p>
+<p style="margin-top:8px">本轮复检覆盖条码、分类、价格、字段完整性、决策血缘、隔离区、分类树、质量等级共 11 个维度，并对全部改动与改前快照做了逐条交叉核对。两项结构矛盾（残留 A 级未分类、C00 末级标记）当场修复并留备份。</p>
+</div>
+<div class="grid">
+<div class="kpi"><div class="v">0</div><div class="l">条码校验位失败</div></div>
+<div class="kpi"><div class="v">0</div><div class="l">重复条码组</div></div>
+<div class="kpi"><div class="v">0</div><div class="l">价格倒挂 / 负价</div></div>
+<div class="kpi"><div class="v">93.47%</div><div class="l">分类覆盖率</div></div>
+<div class="kpi"><div class="v">4.05%</div><div class="l">保守回检错分率</div></div>
+<div class="kpi"><div class="v">100%</div><div class="l">血缘可回滚核对</div></div>
+</div>
+
+<h2>二、分维度结果</h2>
+
+<h3>1. 条码质量 <span class="pill p-ok">通过</span></h3>
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>判定</th></tr>
+<tr><td>校验位复验（EAN-13/EAN-8 全量）</td><td class="num">4,325,381 全过，失败 0</td><td>✅</td></tr>
+<tr><td>重复条码组</td><td class="num">0</td><td>✅ 主键唯一化有效</td></tr>
+<tr><td>长度分布</td><td class="num">13 位 4,295,970 ／ 8 位（原生 EAN-8）29,411</td><td>✅ 符合条码规范</td></tr>
+<tr><td>空条码</td><td class="num">0</td><td>✅</td></tr>
+</table>
+
+<h3>2. 分类质量 <span class="pill p-ok">通过</span>（含 1 项结构性修复）</h3>
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>判定</th></tr>
+<tr><td>category_id 为空 / 不在分类树</td><td class="num">0 / 0</td><td>✅</td></tr>
+<tr><td>category_path 与分类树不一致</td><td class="num">0</td><td>✅</td></tr>
+<tr><td>挂在已废弃分类（僵尸类）</td><td class="num">0</td><td>✅</td></tr>
+<tr><td>孤儿分类（parent 不存在）</td><td class="num">0</td><td>✅</td></tr>
+<tr><td>置信度超出 [0,1]</td><td class="num">0</td><td>✅</td></tr>
+<tr><td>C00 未分类占位</td><td class="num">282,654（6.53%）</td><td>⚠️ 与覆盖率口径一致，见遗留 F4</td></tr>
+<tr><td>保守回检错分率（最新复测）</td><td class="num">4.05%（15,132 / 373,546 可校验）</td><td>⚠️ 未达 3% 目标，残留在 C0101(1,648) / C0409(1,536)</td></tr>
+<tr><td>"末级却含子节点"结构矛盾</td><td class="num">1 处（C00）→ <b>已修复</b></td><td>🔧 C00 为兜底容器，is_leaf 已改 0</td></tr>
+</table>
+<p class="small">来源分布：MAPPING 3,271,525 ｜ SEMANTIC_FIX 240,928 ｜ AI_FILLBACK 530,274 ｜ UNCLASSIFIED 282,654。新分类承接：服饰鞋帽 C1001、家居纺织 C1002、数码配件 C1101、保健食品 C1201、烟具配件 C0700 等合计约 27.8 万条。</p>
+
+<h3>3. 价格质量 <span class="pill p-ok">通过</span></h3>
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>判定</th></tr>
+<tr><td>进价&gt;售价 倒挂（正售价）</td><td class="num">0</td><td>✅ 倒挂治理有效</td></tr>
+<tr><td>负价</td><td class="num">0</td><td>✅</td></tr>
+<tr><td>极端值（&gt;10 万）</td><td class="num">0</td><td>✅</td></tr>
+<tr><td>进价缺失/为 0</td><td class="num">200,961（4.65%）</td><td>⚠️ 源数据缺失，见 F7</td></tr>
+<tr><td>售价缺失/为 0</td><td class="num">127,961（2.96%）</td><td>⚠️ 源数据缺失，见 F7</td></tr>
+</table>
+
+<h3>4. 字段完整性 <span class="pill p-ok">通过</span></h3>
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>判定</th></tr>
+<tr><td>商品名为空</td><td class="num">12 条</td><td>⚠️ 均有条码有价格（多为卷烟类源缺名），见 F5</td></tr>
+<tr><td>单位为空</td><td class="num">0</td><td>✅</td></tr>
+<tr><td>状态/等级分布</td><td class="num">ACTIVE 100%；A 3,254,104 ／ B 904,803 ／ C 166,474</td><td>✅（C 级含 15.6 万 MAPPING 多维冲突，属如实标注）</td></tr>
+</table>
+
+<h3>5. 决策血缘与可回滚性 <span class="pill p-ok">通过</span></h3>
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>判定</th></tr>
+<tr><td>decision_trace JSON 可解析</td><td class="num">4,325,381 / 4,325,381（100%）</td><td>✅</td></tr>
+<tr><td>SEMANTIC_FIX 的 trace.old 与改前快照逐条比对</td><td class="num">800 / 800 抽检全符</td><td>✅</td></tr>
+<tr><td>AI_FILLBACK 的 trace.old 与改前快照逐条比对</td><td class="num">500 / 500 抽检全符</td><td>✅</td></tr>
+<tr><td>与快照的净差异</td><td class="num">608,414 条（= 本轮授权改动总量，多一条少一条均可对账）</td><td>✅</td></tr>
+<tr><td>快照↔主档 双向缺失</td><td class="num">0 / 0</td><td>✅</td></tr>
+<tr><td>TRACE_REPAIR 诚实标注</td><td class="num">163,101 条（早期回填血缘缺口，已注明以快照回滚为准）</td><td>✅ 无瞒报</td></tr>
+</table>
+
+<h3>6. 隔离区 <span class="pill p-info">待专家处理（正常）</span></h3>
+<table>
+<tr><th>检查项</th><th class="num">结果</th><th>判定</th></tr>
+<tr><td>隔离条码与主档重叠</td><td class="num">0</td><td>✅ 边界干净</td></tr>
+<tr><td>类型构成</td><td class="num">SAME_CODE_DIFF_GOODS 138,083（一码多品冲突）</td><td>✅ 单一明确类型</td></tr>
+<tr><td>SLA / Owner</td><td class="num">138,083 条全部设定（截止 2026-11-29，未过期）</td><td>✅</td></tr>
+<tr><td>处置记录 decision</td><td class="num">全部为空（OPEN）</td><td>⚠️ 见 F6：需在 SLA 内组织专家裁定</td></tr>
+</table>
+
+<h3>7. 视图与架构 <span class="pill p-ok">通过</span></h3>
+<p>v_goods_category_stat、v_category_quality、v_gov_process、v_catalog_lineage 四个视图全部可查询；sys_gov_batch / sys_gov_step 过程登记完整；mdm_barcode_alias 当前为空表（别名机制未被使用，符合当前流程）。</p>
+
+<h2>三、本轮当场修复（2 项，均已备份留痕）</h2>
+<table>
+<tr><th>#</th><th>问题</th><th>根因</th><th>修复</th></tr>
+<tr><td>F1</td><td>534 条 UNCLASSIFIED 商品质量等级为 A，与规则"未分类→B 可用待补全"矛盾</td><td>Step1 废弃 9 个僵尸分类（C0001–C0009）转未分类时未重算等级，原 A 级被带入</td><td>统一改为 B 级；原值备份 <code>data/grade_fix_backup_20261123.sqlite3</code>（534 条）</td></tr>
+<tr><td>F2</td><td>C00"未分类"标记为末级却挂有 9 个子节点（废弃僵尸）</td><td>C00 是兜底容器，不应为末级</td><td>is_leaf 改 0；复验"末级含子节点"= 0</td></tr>
+</table>
+
+<h2>四、遗留事项与建议（4 项）</h2>
+<table>
+<tr><th>#</th><th>事项</th><th class="num">规模</th><th>建议</th></tr>
+<tr><td>F3</td><td>质量等级未随分类优化重算：SEMANTIC_FIX 大多沿用治理时点的 A 级、AI_FILLBACK 沿用 B 级</td><td class="num">约 77 万条等级为"治理时点快照"</td><td>需先定口径：等级代表"记录完整度"（现状，建议保持并写入口径说明）或"当前综合质量"（需重算）。<b>建议保持现口径</b>，等级变化仅在字段补录时更新</td></tr>
+<tr><td>F4</td><td>大桶内残留源标注错误：如"俞兆林男拖"→生活日用品 809 条、"雅邦粉饼"→生活日用品/零食 31 条（均来自 MAPPING 源标注）</td><td class="num">保守回检错分 15,132 条（4.05%）</td><td>追加一轮"桶内锚点词"修正（机制与已授权方案一致，仅扩大词表），预计可再降 1–2 个百分点；剩余为弱信号，交 AI 逐条判断</td></tr>
+<tr><td>F5</td><td>12 条商品名为空（有条码、有价格）</td><td class="num">12 条</td><td>从源表别名/原始 CSV 复查补名；无法补则人工命名</td></tr>
+<tr><td>F6</td><td>隔离区 138,083 条全部 OPEN、无处置记录</td><td class="num">138,083 条，SLA 2026-11-29</td><td>SLA 到期前组织专家按批次裁定（采纳 A 档/B 档/双保留拆码），建议优先处理高频条码</td></tr>
+</table>
+<p class="small">另有两项长期待办维持不变：①来源权重方向（goods_csv=0.9 与 merged=0.7 的先后）待业务确认；②价格缺失约 20 万/12.8 万条属源数据缺失，建议后续采购补录而非治理补造。</p>
+
+<h2>五、复检方法与可复现性</h2>
+<div class="card">
+<p>全部检查为只读 SQL/Python 扫描，两个微修复有独立备份；错分率复测沿用已发布的保守词典口径（纯度≥0.93、去碎片、泛词黑名单），结果存于 <code>output/category_accuracy_conservative_final.json</code>。任何一条改动均可凭 barcode 从 <code>data/category_snapshot_before_catfix.sqlite3</code> 与 <code>data/grade_fix_backup_20261123.sqlite3</code> 精确还原。</p>
+</div>
+
+<div class="footer">商品主数据治理项目 · 第 5 次全面质量复检 ｜ 生成：2026-11-23 ｜ 成果库版本：GOV-20261122-01（分类优化后）</div>
+</div>
+</body>
+</html>

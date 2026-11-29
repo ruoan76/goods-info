@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品信息目录数据分析报告</title>
+<style>
+:root{--bg:#f6f7f9;--card:#ffffff;--ink:#1f2329;--muted:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 72px}
+header{margin-bottom:28px}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.4px}
+.sub{color:var(--muted);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 34px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.kpi .n{font-size:27px;font-weight:700;letter-spacing:-.5px;color:var(--blue)}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 26px;margin-bottom:18px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+h2{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+h2:before{content:"";width:4px;height:17px;background:var(--blue);border-radius:3px;display:inline-block}
+.desc{color:var(--muted);font-size:13px;margin:0 0 18px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.bad{color:var(--red);font-weight:600}
+.warn{color:var(--amber);font-weight:600}
+.good{color:var(--teal);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.barrow{display:grid;grid-template-columns:130px 1fr 78px;gap:10px;align-items:center;font-size:12px;margin-bottom:9px}
+.barrow .name{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:9px;background:var(--soft);border-radius:6px;overflow:hidden}
+.fill{height:100%;border-radius:6px;background:var(--blue)}
+.fill.teal{background:var(--teal)}.fill.amber{background:var(--amber)}.fill.red{background:var(--red)}.fill.violet{background:var(--violet)}
+.barrow .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.venn{display:flex;align-items:center;justify-content:center;gap:0;margin:12px 0 4px}
+.circle{width:220px;height:220px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--muted);position:relative}
+.circle.a{background:rgba(37,99,235,.10);border:2px solid rgba(37,99,235,.35)}
+.circle.b{background:rgba(13,148,136,.10);border:2px solid rgba(13,148,136,.35);margin-left:-46px}
+.circle strong{font-size:22px;color:var(--ink);display:block}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 14px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:6px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:14px}
+.dot{width:9px;height:9px;display:inline-block;border-radius:2px;margin-right:5px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:30px}
+@media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.venn{transform:scale(.85)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>商品信息目录数据分析报告</h1>
+  <div class="sub">数据源：/Users/tianfch/Downloads/商品信息/ · 分析日期：2026-11-22 · 全量流式扫描，未抽样（交集字段一致性检查除外）</div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="n">659.3 万</div><div class="l">两文件总数据行（含重复）</div></div>
+  <div class="kpi"><div class="n">454.3 万</div><div class="l">合并后唯一条形码</div></div>
+  <div class="kpi"><div class="n">204.9 万</div><div class="l">两文件共有条形码（交集）</div></div>
+  <div class="kpi"><div class="n">1,407 MB</div><div class="l">数据文件总体积</div></div>
+</div>
+
+<section>
+<h2>一、文件概览</h2>
+<p class="desc">两份文件是<strong>同一套商品主数据体系的不同快照/不同来源</strong>，字段结构不同，不能直接互为替补。</p>
+<table>
+<tr><th>项目</th><th>ods_lx_grtdb_pub_goodsinfo_merged.csv</th><th>商品信息.csv</th></tr>
+<tr><td>文件大小 / 行数 / 字段数</td><td class="num">948 MB / 4,249,313 / 33</td><td class="num">459 MB / 2,341,932 / 35</td></tr>
+<tr><td>唯一条形码</td><td class="num">4,249,311</td><td class="num">2,341,931</td></tr>
+<tr><td>条形码为空</td><td class="num good">0</td><td class="num good">0</td></tr>
+<tr><td>重复条形码（行数）</td><td class="num warn">2</td><td class="num warn">1</td></tr>
+<tr><td>创建时间分布</td><td>2024-07-03 10:09:37 占 <strong>99.999%</strong>（一次性初始化导入）</td><td>2017–2026 年分布，2026 年 13.6 万条</td></tr>
+<tr><td>数据来源痕迹</td><td><code>ntinit</code> 424.7 万条；<code>fromRimSchedule</code> 2,767 条</td><td><code>hive-市公司</code> 115.4 万条；<code>中国商品网获取</code> 9,934 条</td></tr>
+<tr><td>是否卷烟</td><td class="num">2,768 条（0.065%）</td><td class="num">1,939 条（0.083%）</td></tr>
+<tr><td>在销状态</td><td>STATUS 全部为 <code>01</code>（正常）</td><td>IS_SALE：在销 2,340,962 / 停售 970</td></tr>
+<tr><td>独有字段</td><td>GODS_ID、STATUS、IMG_PATH、SYNC_*、CHAN_DATE</td><td>ITEM_ID、SORT_NAME、UNIT_NAME、IS_SALE、IS_ONLINE_ONSALE、SHELF_LIFE_DAYS、AHEAD_DAYS、TIME_STAMP、父分类</td></tr>
+</table>
+<div class="note">merged 文件 424.9 万行的创建时间完全相同，说明它是<strong>2024-07-03 批量初始化/同步生成的快照</strong>；商品信息.csv 带完整层级分类、单位名称和时间戳，更接近<strong>持续维护的主数据中心导出表</strong>。结构文档（<code>商品信息_字段结构.md</code> / xlsx）与"商品信息.csv"的 35 列一致。</div>
+</section>
+
+<section>
+<h2>二、两份数据的关系：部分重叠，互有独有</h2>
+<p class="desc">按 BARCODE 精确去重比对（SQLite 全量，454.3 万唯一码）</p>
+<div class="grid2">
+  <div class="venn">
+    <div class="circle a"><span>merged 独有</span><strong>2,200,672</strong><span>占 merged 51.8%</span></div>
+    <div class="circle b"><span>商品信息 独有</span><strong>293,292</strong><span>占商品信息 12.5%</span></div>
+  </div>
+  <div>
+    <div class="barrow"><div class="name">两文件交集</div><div class="track"><div class="fill teal" style="width:45.1%"></div></div><div class="v">2,048,639</div></div>
+    <div class="barrow"><div class="name">仅 merged</div><div class="track"><div class="fill" style="width:48.4%"></div></div><div class="v">2,200,672</div></div>
+    <div class="barrow"><div class="name">仅商品信息</div><div class="track"><div class="fill amber" style="width:6.5%"></div></div><div class="v">293,292</div></div>
+    <div class="note" style="margin-top:18px">Jaccard 相似度 <strong>45.1%</strong>。merged 覆盖商品信息.csv 的 <strong>87.5%</strong>；反过来商品信息.csv 仅覆盖 merged 的 <strong>48.2%</strong>。<br>若要做全量商品池，需以条形码为键做并集而非替换。</div>
+  </div>
+</div>
+<h3 style="font-size:14px;margin:24px 0 10px">交集样本的字段一致性（随机取前 3,000 个共有条形码）</h3>
+<div class="barrow"><div class="name">CREA_DATE</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">3,000 / 100%</div></div>
+<div class="barrow"><div class="name">GODS_NAME</div><div class="track"><div class="fill amber" style="width:34.1%"></div></div><div class="v">1,023 / 34.1%</div></div>
+<div class="barrow"><div class="name">INPRICE</div><div class="track"><div class="fill amber" style="width:29.7%"></div></div><div class="v">892 / 29.7%</div></div>
+<div class="barrow"><div class="name">OUTPRICE</div><div class="track"><div class="fill amber" style="width:26.4%"></div></div><div class="v">792 / 26.4%</div></div>
+<div class="barrow"><div class="name">SORT_ID</div><div class="track"><div class="fill violet" style="width:16.3%"></div></div><div class="v">490 / 16.3%</div></div>
+<div class="barrow"><div class="name">UNIT_ID</div><div class="track"><div class="fill violet" style="width:16.2%"></div></div><div class="v">486 / 16.2%</div></div>
+<div class="note">所有共有商品的 CREA_DATE 在 merged 中都被改写为 2024-07-03；售价仅 73.6% 一致，名称 34.1% 不同（例：<code>6907992101248</code> 在商品信息中为"伊利大果粒"，merged 中为"260g伊利大果粒酸牛奶（红茶+椰果）"）。<strong>合并时不能认为同条形码的字段等价，需要制定字段优先级规则。</strong></div>
+</section>
+
+<section>
+<h2>三、字段完整度：大量扩展字段形同虚设</h2>
+<p class="desc">空值率最高的字段（占各自文件总行数）</p>
+<div class="grid2">
+<div>
+<h4 style="font-size:13px;margin:0 0 12px">merged（33 列）</h4>
+<div class="barrow"><div class="name">BIG_INPRICE/OUTPRICE</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">SYNC_* 四个字段</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">GODS_SPEC / ORG_PLACE</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">SECOND_ID</div><div class="track"><div class="fill red" style="width:99.94%"></div></div><div class="v">99.94%</div></div>
+<div class="barrow"><div class="name">BIG_BARCODE</div><div class="track"><div class="fill red" style="width:99.97%"></div></div><div class="v">99.97%</div></div>
+<div class="barrow"><div class="name">SHELF_LIFE</div><div class="track"><div class="fill amber" style="width:99.75%"></div></div><div class="v">99.75%</div></div>
+<div class="barrow"><div class="name">IMG_PATH</div><div class="track"><div class="fill amber" style="width:98.79%"></div></div><div class="v">98.79%</div></div>
+<div class="barrow"><div class="name">ITEM_WEIGHT（为0）</div><div class="track"><div class="fill amber" style="width:99.98%"></div></div><div class="v">99.984%</div></div>
+</div>
+<div>
+<h4 style="font-size:13px;margin:0 0 12px">商品信息.csv（35 列）</h4>
+<div class="barrow"><div class="name">BIG_UNIT_ID</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">BIG_INPRICE / OUTPRICE</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">GODS_SPEC / ORG_PLACE</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">SECOND_ID / ITEM_ID</div><div class="track"><div class="fill red" style="width:99.92%"></div></div><div class="v">99.92%</div></div>
+<div class="barrow"><div class="name">ONLINE_PRICE</div><div class="track"><div class="fill red" style="width:97.52%"></div></div><div class="v">97.52%</div></div>
+<div class="barrow"><div class="name">SHELF_LIFE_DAYS（全为0）</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">AHEAD_DAYS（全为0）</div><div class="track"><div class="fill red" style="width:100%"></div></div><div class="v">100%</div></div>
+<div class="barrow"><div class="name">ITEM_WEIGHT（为0）</div><div class="track"><div class="fill amber" style="width:99.998%"></div></div><div class="v">99.998%</div></div>
+</div>
+</div>
+<div class="note">两文件都只有<strong>商品名、条形码、分类、单位、进售价</strong>这几个核心字段具备可用性。大包装、规格、产地、等级、描述、同步状态、保质期等字段基本未填充，做数据治理时可优先裁剪或标记废弃。</div>
+</section>
+
+<section>
+<h2>四、分类与单位分布</h2>
+<p class="desc">商品信息.csv 的一级分类（PARENT_SORT_NAME），共 10 类</p>
+<div class="barrow"><div class="name">未分类</div><div class="track"><div class="fill amber" style="width:100%"></div></div><div class="v">637,853 / 27.2%</div></div>
+<div class="barrow"><div class="name">食品</div><div class="track"><div class="fill teal" style="width:88%"></div></div><div class="v">561,560 / 24.0%</div></div>
+<div class="barrow"><div class="name">家居用品</div><div class="track"><div class="fill teal" style="width:77.9%"></div></div><div class="v">496,883 / 21.2%</div></div>
+<div class="barrow"><div class="name">文具礼品</div><div class="track"><div class="fill teal" style="width:38.6%"></div></div><div class="v">246,008 / 10.5%</div></div>
+<div class="barrow"><div class="name">酒类</div><div class="track"><div class="fill teal" style="width:22.5%"></div></div><div class="v">143,773 / 6.1%</div></div>
+<div class="barrow"><div class="name">母婴玩具</div><div class="track"><div class="fill teal" style="width:15.9%"></div></div><div class="v">101,486 / 4.3%</div></div>
+<div class="barrow"><div class="name">饮料</div><div class="track"><div class="fill teal" style="width:14.7%"></div></div><div class="v">94,152 / 4.0%</div></div>
+<div class="barrow"><div class="name">生鲜冷品</div><div class="track"><div class="fill teal" style="width:8.7%"></div></div><div class="v">55,327 / 2.4%</div></div>
+<p class="desc" style="margin:22px 0 10px">商品信息.csv 的末级分类 TOP 8（SORT_NAME）</p>
+<div class="barrow"><div class="name">未分类</div><div class="track"><div class="fill amber" style="width:100%"></div></div><div class="v">637,853</div></div>
+<div class="barrow"><div class="name">休闲零食</div><div class="track"><div class="fill" style="width:52.1%"></div></div><div class="v">332,564</div></div>
+<div class="barrow"><div class="name">生活日用品</div><div class="track"><div class="fill" style="width:30.4%"></div></div><div class="v">194,068</div></div>
+<div class="barrow"><div class="name">学生文具</div><div class="track"><div class="fill" style="width:28.8%"></div></div><div class="v">183,434</div></div>
+<div class="barrow"><div class="name">白酒</div><div class="track"><div class="fill" style="width:14.4%"></div></div><div class="v">91,669</div></div>
+<div class="barrow"><div class="name">玩具</div><div class="track"><div class="fill" style="width:12.6%"></div></div><div class="v">80,514</div></div>
+<div class="barrow"><div class="name">美容洗护</div><div class="track"><div class="fill" style="width:11%"></div></div><div class="v">69,919</div></div>
+<div class="barrow"><div class="name">方便速食</div><div class="track"><div class="fill" style="width:8.6%"></div></div><div class="v">54,693</div></div>
+<div class="note">merged 用 197 个 SORT_ID（无名称），其中 <code>01999999</code> 未分类占 845,394（19.9%）；商品信息.csv 用 152 个 SORT_ID + 144 个中文分类名 + 10 个父分类。分类编码体系基本一致，但 merged 的末级分类数量更多（197 vs 152）。单位以"个"为主（95.4 万，40.7%），其次"包/盒/瓶"。</div>
+</section>
+
+<section>
+<h2>五、价格分布与异常</h2>
+<p class="desc">单位：元。均值被极端值严重拉高，应以中位数/分位数为准。</p>
+<table>
+<tr><th>字段</th><th>文件</th><th class="num">有值数</th><th class="num">中位数</th><th class="num">P95</th><th class="num">P99</th><th class="num">均值</th><th class="num">最大值</th></tr>
+<tr><td rowspan="2">INPRICE 进价</td><td>merged</td><td class="num">4,141,036</td><td class="num">8.00</td><td class="num">90</td><td class="num">360</td><td class="num bad">1,365</td><td class="num bad">33.2 亿</td></tr>
+<tr><td>商品信息</td><td class="num">2,224,407</td><td class="num">6.75</td><td class="num">68</td><td class="num">255</td><td class="num bad">297</td><td class="num bad">5.96 亿</td></tr>
+<tr><td rowspan="2">OUTPRICE 售价</td><td>merged</td><td class="num">4,141,358</td><td class="num">10.00</td><td class="num">138</td><td class="num">550</td><td class="num bad">1,778</td><td class="num bad">36.9 亿</td></tr>
+<tr><td>商品信息</td><td class="num">2,225,751</td><td class="num">10.00</td><td class="num">100</td><td class="num">398</td><td class="num bad">530</td><td class="num bad">6.62 亿</td></tr>
+</table>
+<h3 style="font-size:14px;margin:22px 0 10px">价格异常统计</h3>
+<table>
+<tr><th>异常类型</th><th class="num">merged</th><th class="num">商品信息</th><th>示例</th></tr>
+<tr><td>售价 &gt; 1,000 元</td><td class="num">18,093</td><td class="num">6,395</td><td>酒类、家电、图书等真实高价与异常值混杂</td></tr>
+<tr><td>售价 ≥ 99,999 元（疑似占位值）</td><td class="num bad">99</td><td class="num bad">41</td><td>名称为 <code>EEEEEEEE_EEEE_EE</code>、<code>11</code>、<code>xzq</code> 的测试记录</td></tr>
+<tr><td>售价 ≥ 100 万元</td><td class="num bad">9</td><td class="num bad">8</td><td><code>8000117900011</code> 金沙河挂面 36.9 亿元；<code>6901028311069</code> 两文件均为 6.62 亿元</td></tr>
+<tr><td>进价 &gt; 售价</td><td class="num warn">79,620（1.9%）</td><td class="num warn">16,250（0.7%）</td><td>小额倒挂（如进 4.05 售 4.0）居多，也有进 235 售 45 的明显错误</td></tr>
+<tr><td>售价为 0</td><td class="num">23,505</td><td class="num">9,451</td><td>可能是未维护价格的商品</td></tr>
+<tr><td>进价为 0</td><td class="num">61,882</td><td class="num">33,186</td><td>同上</td></tr>
+</table>
+<div class="note">这些极端值明显是脏数据：同一条形码 <code>6901028311069</code> 在两文件中价格完全一致（进 5.96 亿 / 售 6.62 亿）但商品名不同，说明异常值在同步链路中被一起复制。建议设置进售价合理区间（如 0 &lt; 价格 ≤ 10 万）并触发人工复核。</div>
+</section>
+
+<section>
+<h2>六、其他数据质量问题</h2>
+<table>
+<tr><th style="width:20%">问题</th><th style="width:12%">严重度</th><th>说明与数量</th></tr>
+<tr><td>条形码非纯数字</td><td><span class="tag t-amber">中</span></td><td>merged 112 条、商品信息 136 条，多为 <code>X</code> 前缀 14 位（如 <code>X6901028242455</code>），对应卷烟/雪茄内部编码，需确认是否合法 EAN-13。</td></tr>
+<tr><td>条形码长度不规范</td><td><span class="tag t-amber">中</span></td><td>商品信息.csv 中除 233.4 万条 13 位、7,142 条 8 位（EAN-8）外，还有 483 条非 13/8 位条码（其中 141 条 14 位，另有 2–12 或 15–19 位的短码/长码）；merged 有 33,097 条 8 位码。</td></tr>
+<tr><td>重复条形码</td><td><span class="tag t-amber">中</span></td><td><code>6975109220113</code> 在两文件均重复，且名称不一致（"鲜香葱饼干" / "鲜香葱葱脆饼干120g"）；merged 另有 <code>6973800145926</code>（"水杯"）重复。GODS_ID 在 merged 中无重复。</td></tr>
+<tr><td>TIME_STAMP 语义混乱</td><td><span class="tag t-amber">中</span></td><td>商品信息.csv 中 326,865 条（14.0%）的 TIME_STAMP 与 CREA_DATE 相差超 1 天；热门时间戳高度集中（<code>1583949600</code> 5.8 万条），更像批量更新时间而非创建时间，不能替代 CREA_DATE。</td></tr>
+<tr><td>商品名为空</td><td><span class="tag t-amber">中</span></td><td>merged 55 条、商品信息 61 条。另有测试/垃圾名称，如 <code>HTTPS//Y2WM.CN/…</code>、<code>vnjvnjbjnjnjc</code>、<code>108612.0</code>。</td></tr>
+<tr><td>网售字段无效值</td><td><span class="tag t-blue">低</span></td><td>IS_ONLINE_ONSALE 有 30 条取值 <code>10</code>，超出文档定义的 <code>00/01</code>。网售在售仅 12,717 条（0.54%）。</td></tr>
+<tr><td>停售商品</td><td><span class="tag t-blue">低</span></td><td>商品信息.csv 有 970 条 IS_SALE=00；merged 的 STATUS 全为 01，未区分在售状态。</td></tr>
+<tr><td>字段结构不一致</td><td><span class="tag t-blue">低</span></td><td>元数据文档对应商品信息.csv（35 列）；merged 是另一套 33 列结构，文档未覆盖其 GODS_ID / STATUS / SYNC_* 等字段。</td></tr>
+</table>
+</section>
+
+<section>
+<h2>七、结论与建议</h2>
+<ul>
+<li><strong>不要直接二选一。</strong> merged 覆盖更广（425 万）但字段稀疏、时间统一为初始化快照；商品信息.csv 分类与状态信息完整但少 220 万条。按 BARCODE 取并集（454.3 万唯一商品）更合理。</li>
+<li><strong>先定字段优先级。</strong> 共有字段中名称 34%、售价 26%、分类 16% 不一致。建议以商品信息.csv 的分类/单位/在销状态为准，以 merged 的初始化编码与更大商品池为补充；价格冲突需业务规则（如取最新更新时间）而非随机覆盖。</li>
+<li><strong>清洗价格异常。</strong> 规则过滤 ≥99,999 元的占位/脏值（共 140 条）与 36.9 亿级极端值；对 7.96 万 / 1.63 万条进价高于售价的记录做差异分级处理。</li>
+<li><strong>治理主数据键。</strong> 对 3 个重复条形码做去重合并；对 X 前缀与非常规长度条形码设白名单或转换规则；商品名为空的 116 条补齐。</li>
+<li><strong>弱化无效字段。</strong> 大包装、规格、产地、等级、保质期天数、提前提醒天数、同步状态等字段空值率 98%–100%，应在下游模型中剔除或标注"未维护"。</li>
+<li><strong>补充文档。</strong> 为 merged 的 33 列结构单独维护字段字典，并明确 TIME_STAMP 是"更新时间"还是"创建时间"。</li>
+</ul>
+</section>
+
+<footer>报告基于全量 CSV 流式扫描生成 · 中间统计结果保存在 /tmp/goods_stats.json 与 /tmp/goods_quality.json</footer>
+</div>
+</body>
+</html>

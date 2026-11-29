@@ -1,6 +1,6 @@
 #!/bin/bash
 # 每日 pg_dump | gzip 到 /data/backups/，保留 7 天
-# 使用 goods_app，通过 PG_DSN_APP 或 libpq 默认凭据连接。
+# 使用独立 goods_backup 只读账号，通过 PG_DSN_BACKUP 连接。
 set -euo pipefail
 umask 077
 BACKUP_DIR=/data/backups
@@ -13,12 +13,16 @@ touch "$LOG" 2>/dev/null || true
 # 先写临时文件，成功后原子改名（避免失败留下空壳备份）
 TMP="${OUT}.tmp"
 trap 'test ! -e "$TMP" || unlink -- "$TMP"' EXIT
-if [[ -n "${PG_DSN_APP:-}" ]]; then
+if [[ -z "${PG_DSN_BACKUP:-}" ]]; then
+  echo "[$(date)] backup FAILED PG_DSN_BACKUP is not configured" >> "$LOG"
+  exit 1
+fi
+if [[ -n "${PG_DSN_BACKUP:-}" ]]; then
   python -c '
 import os
 from psycopg2.extensions import parse_dsn
 
-dsn = parse_dsn(os.environ.pop("PG_DSN_APP"))
+dsn = parse_dsn(os.environ.pop("PG_DSN_BACKUP"))
 for key, variable in (
     ("host", "PGHOST"), ("port", "PGPORT"), ("dbname", "PGDATABASE"),
     ("user", "PGUSER"), ("password", "PGPASSWORD"),
@@ -27,8 +31,6 @@ for key, variable in (
         os.environ[variable] = dsn[key]
 os.execvp("pg_dump", ["pg_dump", "--no-password"])
 ' | gzip > "$TMP"
-else
-  pg_dump --no-password -U goods_app -h 127.0.0.1 -d goods_mdm | gzip > "$TMP"
 fi
 gzip -t "$TMP"
 # 校验：gzip 解压首行必须是 SQL 注释且体积合理（>1MB）

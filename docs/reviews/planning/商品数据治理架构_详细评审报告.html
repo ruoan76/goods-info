@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品数据治理架构 · 详细评审报告</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.verdict{background:#fff;border:1px solid var(--line);border-left:5px solid var(--red);border-radius:14px;padding:20px 24px;margin-bottom:20px}
+.verdict .vh{font-size:16px;font-weight:700;color:var(--red);margin-bottom:8px}
+.verdict p{margin:0 0 8px;font-size:13.5px}
+.verdict p:last-child{margin-bottom:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#eff6ff;color:var(--blue);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.score{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.d-g{background:var(--teal)}.d-a{background:var(--amber)}.d-r{background:var(--red)}
+.bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;border-radius:3px}
+.layer{display:flex;align-items:stretch;gap:12px;margin-bottom:8px}
+.layer .ln{flex:0 0 150px;border-radius:10px;padding:12px 14px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:center}
+.layer .ln small{font-weight:400;font-size:11px;opacity:.85;margin-top:3px}
+.layer .lt{flex:1;border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:12.5px;background:#fff}
+.gate{border:1px dashed var(--red);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--red);margin:6px 0;background:#fff5f5}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}.layer{flex-direction:column}.layer .ln{flex:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>商品数据治理架构 · 详细评审报告</h1>
+  <p>从整体架构视角审视《方案一 v3.1 分类增强版》与《方案二 · 商品数据管理方案》的完整性与自洽性</p>
+  <div class="meta"><span>评审对象：方案一 v3.1 + 方案二 + 建表 SQL</span><span>评审框架：DAMA-DMBOK 九大知识领域</span><span>2026-11-22</span></div>
+</header>
+
+<div class="verdict">
+  <div class="vh">总体结论（更新）：技术设计扎实；两处结构性缺口已按"实用为主"原则修复，其余治理项明确不做</div>
+  <p>方案一在<strong>数据加工流水线</strong>层面是优秀的：条码准入、众数决策、平票破局、分类归一、精简落库，每一步都有数据实测支撑，7 张表的克制设计守住了"有效为主"。这些成果全部保留。</p>
+  <p>评审发现两个结构性问题：一是方案一与方案二的<strong>交接契约断裂</strong>——被精简掉的能力没有一方真正落地；二是 <code>decision_trace</code> 只记冲突字段，约 70% 字段无来源。按 DAMA-DMBOK 对照，治理"软"的一半（标准管理、元数据、质量闭环、生命周期、安全合规）确有空白。</p>
+  <p><strong>处理结果（见第 7 节）</strong>：以实用为准不铺治理体系——补全 trace 血缘、对齐两方案契约、补一张扫码校准表，三处均已落地；标注集、规则引擎、元数据体系等九项<strong>明确不做</strong>。治理阶段仍是 7 张表 / 1.5 GB，血缘链接通，价格校准有底座。剩余 <strong>5 项业务决策</strong>（第 8 节）需你拍板后才能进入实施。</p>
+</div>
+
+<section>
+<h2><span class="no">1</span>评审基准：什么才算"完整的数据治理架构"</h2>
+<p class="desc">数据治理 ≠ 数据清洗。前者是持续运行的体系，后者只是一次性的加工动作。本次评审以 DAMA-DMBOK 的知识领域为标尺。</p>
+<div class="grid2">
+<div class="card" style="border-left:4px solid var(--teal)"><h4>当前方案做到的（数据工程视角）</h4><p>把 659 万行乱数据通过规则+AI 加工成一张可信主档：准入、分组、投票、众数、分类、落库。这是一条设计良好的<strong>ETL/ETL+AI 流水线</strong>。</p></div>
+<div class="card" style="border-left:4px solid var(--red)"><h4>治理架构还要求的（治理体系视角）</h4><p>谁来负责、标准谁定、血缘是否可追溯、质量如何持续闭环、生命周期怎么管、数据怎么服务下游、如何保证安全合规、变更如何回滚。这些是<strong>治理体系</strong>，当前基本空缺。</p></div>
+</div>
+<div class="note amber"><strong>关键区分</strong>：用户此前明确要求"不过度设计、无效数据不落地、以有效为主"——这个约束针对的是<strong>数据表和存储</strong>，评审完全认同。但"治理骨架"（责任、标准、闭环、契约）不是过度设计，而是治理之所以为治理的最低要求。本次评审严格区分二者：不加冗余表，只补治理机制。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>发现一：治理与管理两份方案的交接契约断裂</h2>
+<p class="desc">这是架构层面最严重的问题——不是某张表设计错了，而是两份方案之间的责任链在物理层断开。</p>
+<h3>2.1 已核实的证据</h3>
+<table>
+<tr><th style="width:22%">被移出的能力</th><th style="width:26%">方案一 v3.1 的处理</th><th style="width:30%">方案二的"认领"情况</th><th>架构判定</th></tr>
+<tr><td><strong>投票记录 / 重新计票</strong></td><td>删除 2900 万行投票表，改为 <code>decision_trace</code> 只记冲突字段（约 70% 字段无来源）</td><td>文字声明"投票记录表承接众数结果、支持重新计票"（出现 4 次），<strong>但无任何 DDL</strong></td><td><span class="tag t-red">断裂</span> 方案二明确依赖的明细，方案一已删除</td></tr>
+<tr><td><strong>字段级审计 / 回滚订正</strong></td><td>删除 3000 万行审计日志，回滚改为"旧规则版本重跑批次"</td><td>文字声明"字段级 before/after 支持回滚与下游订正"（出现 2 次），<strong>无 DDL</strong></td><td><span class="tag t-red">冲突</span> 两套回滚机制并存且互斥</td></tr>
+<tr><td><strong>扫码校准 / 下发订正</strong></td><td>删除 <code>scan_price_event</code> / <code>sys_dispatch_log</code>，移交方案二</td><td>"校准"出现 10 次、"订正" 2 次，均为文字描述，<strong>表名出现 0 次、无 DDL</strong></td><td><span class="tag t-red">悬空</span> 无任何表结构支撑</td></tr>
+</table>
+<div class="note red"><strong>为什么这是架构级问题</strong>：方案二自己写道——"投票记录表是治理与管理之间的关键桥梁，价格校准、分类调整、重新计票都依赖这张表"。而恰恰是这张表在方案一被删、在方案二没建。结果是：<strong>众数决策的黑箱化被固化，未来无法重新计票，价格校准闭环缺少数据底座</strong>。这不是实现细节，是链路断裂。</div>
+<h3>2.2 修正方向（不回到 2900 万行）</h3>
+<div class="note teal"><strong>折中方案</strong>：投票明细不必全量落库，但要保住"可追溯"这条链。做法是给主档 <code>decision_trace</code> 增加<strong>所有字段的精简来源标记</strong>（采纳值 + 来源系统 + 规则，一致字段也记，但只存 1 行/字段而非全候选），并在方案二补建一张轻量 <code>goods_vote_log</code>（仅记录冲突字段的候选与票数，约 115 万 × 少量字段，远小于 2900 万行）。这样既守住精简，又接住血缘。</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>发现二：治理"软"的一半大面积空白</h2>
+<p class="desc">按 DAMA-DMBOK 九大知识领域逐项评分。评分标准：● 已覆盖　● 部分覆盖　● 空白。</p>
+<table>
+<tr><th style="width:20%">知识领域</th><th style="width:10%">评分</th><th style="width:34%">现状证据</th><th>架构缺口</th></tr>
+<tr><td>数据架构</td><td><span class="score"><span class="dot d-g"></span>强</span></td><td>三层架构清晰，7 表 + 2 视图，物化路径支持统计</td><td>够用，无需扩展</td></tr>
+<tr><td>数据存储与操作</td><td><span class="score"><span class="dot d-g"></span>强</span></td><td>1.5 GB 单机承载，无需分区分库，容量克制</td><td>够用</td></tr>
+<tr><td>数据集成与互操作</td><td><span class="score"><span class="dot d-a"></span>中</span></td><td>治理流水线内部打通，CSV → 主档</td><td>与下游系统的分发接口、变更订阅未定义</td></tr>
+<tr><td>数据建模与设计</td><td><span class="score"><span class="dot d-a"></span>中</span></td><td>主档/分类/映射/别名/隔离模型合理</td><td>缺生命周期状态机、缺历史版本维度</td></tr>
+<tr><td>数据质量</td><td><span class="score"><span class="dot d-a"></span>中</span></td><td>质量分级 A/B/C/D，隔离区闭环，验收指标明确</td><td>有规则有分级，但<strong>无持续度量闭环</strong>（无阈值告警、无看板联动、无 Owner）</td></tr>
+<tr><td>数据标准</td><td><span class="score"><span class="dot d-a"></span>弱</span></td><td>条码标准、分类标准有专项治理</td><td>命名/单位/价格语义标准缺失；标准无维护机制</td></tr>
+<tr><td>元数据与血缘</td><td><span class="score"><span class="dot d-r"></span>弱</span></td><td><code>decision_trace</code> 仅存冲突字段</td><td>约 70% 字段无来源；无字段字典、无规则版本元数据</td></tr>
+<tr><td>数据安全与合规</td><td><span class="score"><span class="dot d-r"></span>空白</span></td><td>P0 列为"合规定论"待确认</td><td>无脱敏、无权限模型、无出境评估落地；送模数据无管控</td></tr>
+<tr><td>数据治理（组织）</td><td><span class="score"><span class="dot d-r"></span>空白</span></td><td>方案一仅隔离区有一个 <code>owner</code> 字段</td><td>无 Owner/Steward 责任体系、无决策机构、无申诉机制（方案二有文字但无落地）</td></tr>
+</table>
+<div class="note"><strong>评分结论</strong>：9 个领域中，2 个强、4 个中/弱、3 个空白。方案一本质是"数据加工方案"，距离"数据治理架构"还差一整个治理层。<strong>专家此前"责任主体缺位、送模合规不足"的意见，在 v3.1 中并未真正解决，只是被移出了方案一的视野。</strong></div>
+</section>
+
+<section>
+<h2><span class="no">4</span>发现三：被删掉的"过程留痕"削弱了可验证性</h2>
+<p class="desc">v3.0 精简时把"过程留痕"改为"结果留痕"，方向对，但改掉了治理最需要的验证能力。</p>
+<div class="grid2">
+<div class="card"><h4 style="color:var(--teal)">精简带来的好处（成立）</h4><p>16 张 → 7 张表，14 GB → 1.5 GB，三张千万级大表消失，单机可承载。过程表、属性 EAV、字段审计日志确实可以不落库。</p></div>
+<div class="card"><h4 style="color:var(--red)">精简的副作用（被忽视）</h4><p>专家要求"建标注真值集验证 99% 准确率"——但没有投票明细、没有审计日志、<code>decision_trace</code> 只记冲突字段，<strong>准确率无从验证、众数结果无法复核</strong>。验收指标里"自动判定覆盖率 ≥95%"也没有数据底座支撑。</p></div>
+</div>
+<div class="note amber"><strong>核心矛盾</strong>：v4 专家评审要求"用标注集验证准确率"，v5 拍板"众数即真值"，v3.0 精简掉验证所需的明细。三者叠加后，方案陷入了"声称准确但无法证明准确"的境地。<strong>这不是要恢复全量日志，而是要保留最小验证样本</strong>：建议建一张标注集表（1–2 万条，专家已建议）和一张精简投票日志，专门支撑验证与复核。</div>
+</section>
+
+<section>
+<h2><span class="no">5</span>发现四：几处架构级的逻辑不自洽</h2>
+<p class="desc">这些不是笔误，而是设计假设之间的冲突，会直接影响实施。</p>
+<table>
+<tr><th style="width:24%">不自洽点</th><th style="width:36%">冲突的两个设计</th><th>后果与修正</th></tr>
+<tr><td><span class="tag t-amber">回滚可复现性</span></td><td>回滚靠"旧规则版本重跑 CSV"，但 AI 语义判定与分类回填<strong>依赖模型与提示词版本</strong>，重跑结果未必一致</td><td>需把"规则版本"扩展为"规则+模型+提示词+映射表快照"的版本，否则"可完整复现"是空承诺</td></tr>
+<tr><td><span class="tag t-amber">主键稳定性</span></td><td>声称"改名改价改分类不产生新主键"，但 <code>category_id</code> 是众数采纳的结果，分类一旦重新回填就会变</td><td>主键是 barcode 没问题，但分类作为统计锚点需"一次确定后冻结"，否则历史统计口径漂移</td></tr>
+<tr><td><span class="tag t-red">唯一售价语义</span></td><td>主档存"唯一售价众数"，同时方案二要"扫码校准"；但两票平票率达 30.8%，众数其实是破局规则产物而非真众数</td><td>需明确定义：主档价格是"参考价"还是"权威唯一价"？专家对此有分歧，必须由业务定论</td></tr>
+<tr><td><span class="tag t-amber">分类层级深度</span></td><td>方案一是 10 大类/144 末级两级，55 个卷烟细分码上卷；上轮评审留下"上卷还是三级"未决</td><td>层级深度未定 → 统计口径与属性模板挂载点都无法冻结，P0"分类映射冻结"被阻塞</td></tr>
+<tr><td><span class="tag t-red">Feynman 式断言</span></td><td>验收指标写"条码唯一率 100%""无效丢弃率 100%"——但唯一性靠主键天然保证，丢弃率靠规则确定性，这些是"设计属性"不是"治理成果"</td><td>验收指标应测真正有难度的：分类覆盖率、冲突消解正确率、准确率（靠标注集）</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">6</span>与前期五专家评审意见的对照</h2>
+<p class="desc">检验本轮架构演进是否真正吸收了上一轮专家意见。结论：技术问题有进展，治理问题原地踏步。</p>
+<table>
+<tr><th style="width:26%">专家 P0/P1 意见</th><th style="width:14%">v3.1 状态</th><th>说明</th></tr>
+<tr><td>同码异物需溯源+重新赋码</td><td><span class="tag t-teal">已回应</span></td><td>隔离区 + SLA + 溯源闭环已建表，方向正确</td></tr>
+<tr><td>条码准入 EAN-8 升位误杀</td><td><span class="tag t-teal">已回应</span></td><td>P0 明确区分两类 000，已实测修正</td></tr>
+<tr><td>重跑回滚验证</td><td><span class="tag t-amber">部分</span></td><td>改为批次重跑，但缺模型/提示词版本，可复现性存疑；下游订正无表</td></tr>
+<tr><td>送模数据合规</td><td><span class="tag t-red">未解决</span></td><td>仍在 P0"待确认"，无架构设计（脱敏/私有化/出境/DPA）</td></tr>
+<tr><td>恢复 Owner/Steward</td><td><span class="tag t-red">未解决</span></td><td>方案一仅隔离区一个 owner 字段；方案二有文字无落地</td></tr>
+<tr><td>建标注真值集验证准确率</td><td><span class="tag t-red">未解决</span></td><td>验证所需的明细表被精简删除，无法支撑</td></tr>
+<tr><td>下游订正机制</td><td><span class="tag t-red">未解决</span></td><td>sys_dispatch_log 被移出，方案二无 DDL</td></tr>
+<tr><td>元数据管理、质量规则目录</td><td><span class="tag t-red">未解决</span></td><td>本轮新增分类映射，但未触及元数据层</td></tr>
+</table>
+<div class="note red"><strong>警示</strong>：8 条专家意见中，3 条已回应、1 条部分、4 条未解决。而且未解决的 4 条全部集中在"治理层"。方案在往"加工更精细"的方向持续投入，却在"治理更完整"的方向原地踏步——这是本轮架构评审最需要提醒的失衡。</div>
+</section>
+
+<section>
+<h2><span class="no">7</span>完善建议：以实用为主，只做三件事</h2>
+<p class="desc">评审曾列出九条改进建议，按"不过度设计"原则收敛为三条——只做"不做就无法落地"的，其余明确不做。三条均已落到方案文档与建表脚本。</p>
+<table>
+<tr><th style="width:6%">#</th><th style="width:20%">改进项</th><th style="width:30%">解决什么问题</th><th style="width:26%">怎么做到"实用"</th><th>状态</th></tr>
+<tr><td>1</td><td><strong>补全 <code>decision_trace</code> 血缘</strong></td><td>方案一原本只记冲突字段、约 70% 字段无来源；方案二却声明依赖"投票记录表"——这张表两边都没有</td><td>不建投票表。在每个字段的 trace 里补记采纳值与来源，冲突字段多记票数。成本仅主档行内几十字节，<strong>零新增表</strong>，血缘即完整</td><td><span class="tag t-teal">已落地</span> 方案一 + SQL</td></tr>
+<tr><td>2</td><td><strong>对齐两方案交接契约</strong></td><td>方案二"投票记录表""字段级审计""下游订正表"都是文字承诺、无 DDL，与方案一的精简直接冲突</td><td>方案二改为继承治理的 trace、回滚靠批次重跑、下游订正改为变更通知。<strong>删掉三处虚假承诺，不新增任何表</strong></td><td><span class="tag t-teal">已落地</span> 方案二</td></tr>
+<tr><td>3</td><td><strong>补一张扫码价格事件表</strong></td><td>你明确要求"未来用扫码成交价校准价格"，但当前无表承接，校准闭环是空话</td><td>只建一张极简 <code>scan_price_event</code>（条码/成交价/门店/时间/是否促销），交易明细仍在 POS。<strong>校准阶段启用时再建，治理阶段不预建</strong></td><td><span class="tag t-teal">已落地</span> SQL 可选段</td></tr>
+</table>
+<div class="note red"><strong>明确不做（避免过度设计）</strong>：不建 1–2 万条标注真值集、不建字段级审计日志、不建质量规则引擎与阈值告警、不建独立投票表、不建下游订正表、不上批流双链路/向量库/死信队列/灰度发布/独立灾备、不建标准管理与元数据体系。这些在 446 万行单机规模下不是必需；若运营中确实遇到瓶颈或合规硬要求，再按实际数据增量建设，<strong>不预先铺开</strong>。</div>
+<div class="note teal"><strong>收敛后的效果</strong>：改动集中在三个文档的十余处文字 + 一张可选表。治理阶段仍是 <strong>7 张表 / 1.5 GB</strong>，没有回到千万级过程表的老路；治理到管理的血缘链在物理层接上了；你明确要的价格校准闭环有了数据底座。评审指出的"技术强、治理空"失衡得到最小成本的修正——不是靠堆机制，而是靠把已有设计做实。</div>
+</section>
+
+<section>
+<h2><span class="no">8</span>需业务拍板的架构决策</h2>
+<p class="desc">这些是架构无法自行决定、必须由业务给出答案的问题。它们阻塞着 P0 项。</p>
+<table>
+<tr><th style="width:30%">决策项</th><th style="width:36%">为什么阻塞</th><th>建议</th></tr>
+<tr><td><strong>两份数据的来源可信度分级</strong></td><td>平票破局 <code>TIE_C2_TRUST</code> 与分类冲突裁决都依赖它，目前 <code>sys_source_trust</code> 是空配置</td><td>尽快给出 merged 与商品信息.csv 的权威排序</td></tr>
+<tr><td><strong>主档售价的业务语义</strong></td><td>"唯一众数价"与"扫码校准"并存，但 30.8% 是平票破局产物，需明确是参考价还是权威价</td><td>定义为"参考价"，门店实际价独立存储（专家共识方向）</td></tr>
+<tr><td><strong>同码异物是否接受多数覆盖</strong></td><td>决定隔离区裁决规则，涉及真实商品是否会被"融合消失"</td><td>建议坚持"异物不融合、强制溯源"，书面确认</td></tr>
+<tr><td><strong>分类层级深度（上卷 vs 三级）</strong></td><td>阻塞 P0"分类映射冻结"，影响统计口径与属性模板</td><td>若需卷烟细分分析则设三级；否则上卷并保留原码</td></tr>
+<tr><td><strong>送模合规方案</strong></td><td>合规未定论，含进销价与卷烟品牌的数据不能送外部模型</td><td>境内/私有化模型 + 脱敏 + DPA 禁训练留存</td></tr>
+</table>
+</section>
+
+<footer>商品数据治理架构详细评审报告 · 基于 DAMA-DMBOK 框架 · 与方案一 v3.1、方案二、建表 SQL 配套阅读</footer>
+
+</div>
+</body>
+</html>

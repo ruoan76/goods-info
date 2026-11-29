@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案二 · 商品主数据管理维护方案 v3.3</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.scope{display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.scope .s{flex:1;min-width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+.scope .s.in{border-left:4px solid var(--violet)}
+.scope .s.out{border-left:4px solid var(--teal)}
+.scope b{display:block;font-size:13px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f5f3ff;color:var(--violet);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.good{color:var(--teal);font-weight:600}.bad{color:var(--red);font-weight:600}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:150px;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 6px 6px 0;font-size:12px}
+.step b{display:block;font-size:13px;margin-bottom:3px;color:#374151}
+.foot{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>方案二 · 商品主数据管理维护方案</h1>
+  <p>核心目标：提供商品主数据的管理维护系统 —— 让治理交付的可信主档长期稳定、可维护、防反弹</p>
+  <div class="meta">
+    <span>版本 v3.3（基线对齐修订版）</span>
+    <span>2026-11-23</span>
+    <span>管理对象：PostgreSQL 14 · goods_mdm · 4,325,381 行主档</span>
+    <span>修订依据：PG 实库对齐评审（当轮完成）</span>
+  </div>
+</header>
+
+<div class="scope">
+  <div class="s in"><b>本方案负责（管理维护）</b>承接治理封版主档 → 分类树维护 → 商品生命周期（新增/变更/停用/作废）→ 属性模板与属性补全 → 条码别名 → 变更留痕与防反弹 → 质量看板与隔离区裁决</div>
+  <div class="s out"><b>本方案不含（已剥离）</b>数据治理（方案一，已收尾封版）；扫码价格校准、门店实际价、POS 对接、API 服务分发 → 移入附录 B，作为后续演进项，不在核心目标内</div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n">4,325,381</div><div class="l">主档行数 · barcode 100% 唯一</div></div>
+  <div class="kpi"><div class="n">95.4%</div><div class="l">分类覆盖率（UNCLASSIFIED 仅 4.6%）</div></div>
+  <div class="kpi"><div class="n">13 / 158</div><div class="l">一级 / 二级类目（171 类，启用 147）</div></div>
+  <div class="kpi"><div class="n">12 条 CHECK</div><div class="l">DDL 值域防线（PK×10 + UNIQUE×4）</div></div>
+</div>
+
+<section>
+  <h2><span class="no">1</span>v3.3 修订说明（本版改了什么）</h2>
+  <p class="desc">依据 2026-11-23 对 goods_mdm 库的实库对齐评审，逐条修订 v1.0</p>
+  <table>
+    <tr><th style="width:30%">v1.0 原表述</th><th style="width:42%">v3.3 修订</th><th>修订依据（实测）</th></tr>
+    <tr><td>核心目标：全生命周期运营（含价格机制、扫码校准、门店上报、API 分发）</td><td><b>收敛为：商品主数据的管理维护系统</b>。价格校准/门店价/API 移入附录 B 演进项</td><td>项目定位确认；源数据已封版归档</td></tr>
+    <tr><td>446 万条主数据</td><td>主档 <b>4,325,381 行</b>（446 万 = 主档 + 隔离区 13.8 万的总量口径，原表述混淆）</td><td>mdm_goods + dq_quarantine 实测</td></tr>
+    <tr><td>未分类 27.2% / 63.8 万，目标 ≥95%</td><td>基线改为 <b>已分类 95.4%</b>，管理目标转为"维持 ≥95% + 防反弹"</td><td>覆盖率实测 95.4%</td></tr>
+    <tr><td>10 大类 / 144 末级</td><td><b>13 个一级 / 158 个二级</b>（171 类，启用 147）</td><td>mdm_category 实测（R8~R12 修复后）</td></tr>
+    <tr><td>参考价倒挂约 1.9%</td><td>倒挂 <b>0 条</b>；合规基线刷新</td><td>outprice&lt;inprice 实测 0</td></tr>
+    <tr><td>存储假设：单机 MySQL</td><td><b>PostgreSQL 14</b>（含 CHECK×12 值域防线、4 个看板视图）</td><td>2026-11-23 已完成迁移并加固</td></tr>
+    <tr><td>唯一新增落库表：scan_price_event</td><td>核心新建 <b>3 张表</b>：属性表、变更流水表、单位字典（见 §3）；scan_price_event 移入附录 B</td><td>实库核查：属性/流水/单位表均不存在</td></tr>
+    <tr><td>主键口径 goods_id ↔ category_id</td><td>统一为 <b>barcode</b> 口径（主档无 goods_id）</td><td>mdm_goods PK 实测</td></tr>
+    <tr><td>Owner 挂主档逐条维护</td><td>Owner 挂<b>类目维度</b>（171 条），主档不加重负</td><td>mdm_goods 无 owner 列；品类维度成本最优</td></tr>
+  </table>
+  <div class="note teal">治理阶段已提前达成的目标不再作为本方案主目标：分类覆盖率 ≥95%、主条码唯一率 100%、价格无倒挂均已实现。本方案重心转为<b>防反弹、可维护、留痕闭环</b>。</div>
+</section>
+
+<section>
+  <h2><span class="no">2</span>现状基线（PostgreSQL goods_mdm 实测）</h2>
+  <p class="desc">2026-11-23 实库核查，全部数字可直接复核</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>已就位（直接复用）</h4>
+      <ul>
+        <li><b>商品主档</b> <code>mdm_goods</code>：barcode PK / 名称 / 分类 / 单位 / 参考价 / 质量等级 / 版本 / 血缘 / 状态，17 列</li>
+        <li><b>分类树</b> <code>mdm_category</code>：物化路径 <code>/C01/C0101/</code>，external_code 171/171 已填</li>
+        <li><b>条码别名表</b> <code>mdm_barcode_alias</code>：结构就绪（空表待启用）</li>
+        <li><b>血缘 trace</b>：decision_trace 留痕 100%，均值 321B</li>
+        <li><b>来源可信度</b> <code>sys_source_trust</code>：goods_csv 0.9 / merged_csv 0.7</li>
+        <li><b>质量看板</b>：4 个视图（分类统计/质量/治理过程/血缘）</li>
+        <li><b>隔离区</b> <code>dq_quarantine</code>：13.8 万条冲突记录，结构含 owner/decision/resolution 字段</li>
+        <li><b>DDL 防线</b>：PK×10、UNIQUE×4、CHECK×12（枚举/范围/非负）、NOT NULL×66</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>当前分布快照</h4>
+      <ul>
+        <li>分类来源：MAPPING 308.8万 · AI_FILLBACK 61.1万 · SEMANTIC_FIX 43.0万 · UNCLASSIFIED 19.7万</li>
+        <li>质量等级：A 308.3万 · B 87.9万 · C 16.6万 · D 19.7万（D 与未分类严格对应）</li>
+        <li>治理批次：GOV-20261122-01（全量）+ GOV-20261123-R12（AI 裁定修正 2,980 行），均 SUCCESS</li>
+        <li>源数据：两个源 CSV 已压缩归档 <code>/data/archive/*.gz</code>（342M），治理层封版，解压可全量重建</li>
+        <li>SQLite 原库（2.6G）保留只读回退，观察期 7 天</li>
+        <li>同名多码：goods_name 基数 257 万 / 433 万（约 41%），是别名表的启用对象</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note amber">遗留清理项（修订时一并处理）：① <code>attr_template_id</code> 有 10 行为空字符串（应为 NULL）；② <code>unit_id</code> 22 个编码无语义字典；③ 8 位条码 29,411 条为 EAN-8 合法形态，准入规则需放行。</div>
+</section>
+
+<section>
+  <h2><span class="no">3</span>数据模型：已就位 + 核心新建 3 表</h2>
+  <p class="desc">维护系统的最小落库增量 —— 除此之外不再新增表</p>
+  <h3>3.1 新建表（3 张）</h3>
+  <table>
+    <tr><th style="width:22%">表</th><th style="width:40%">结构</th><th>用途</th></tr>
+    <tr><td><code>goods_attribute</code></td><td>(barcode, attr_key, attr_value, source, updated_at)，PK(barcode, attr_key)</td><td>按属性模板 KV 存储商品属性，避免宽表空列；承接"多数字段 >98% 空"的补全</td></tr>
+    <tr><td><code>sys_change_log</code></td><td>(change_id, table_name, pk_value, field_name, old_value, new_value, operator, reason, created_at)</td><td>主档日常变更留痕（变更率低，量小）；批量重跑仍靠治理批次覆盖</td></tr>
+    <tr><td><code>sys_unit_dict</code></td><td>(unit_id PK, unit_name, sort_order, status)</td><td>unit_id 22 个编码的语义字典，让单位可读</td></tr>
+  </table>
+  <h3>3.2 启用既有表（2 张，不新建）</h3>
+  <table>
+    <tr><th style="width:22%">表</th><th>启用动作</th></tr>
+    <tr><td><code>mdm_barcode_alias</code></td><td>针对 41% 同名多码启用归并：alias_barcode → master_barcode，类型 BIG_PACK / OLD_CODE / DIFF_PACK；不同码同物归并属维护期核心能力</td></tr>
+    <tr><td><code>dq_quarantine</code></td><td>13.8 万 SAME_CODE_DIFF_GOODS 待裁决：走裁决流程（§7），字段已备齐，无需改表</td></tr>
+  </table>
+  <h3>3.3 数据修正（一次性）</h3>
+  <ul>
+    <li><code>mdm_category.attr_template_id</code> 10 行空串 → NULL（SQLite 遗留占位）</li>
+    <li>治理批次状态值域已统一为 SUCCESS（v3.3 评审时完成）</li>
+  </ul>
+  <div class="note">明确<b>不建</b>的表：门店价格表、促销价表、scan_price_event（附录 B）；goods_id 维度表（统一 barcode 口径）；字段级全量历史表（trace + 流水表已覆盖）。</div>
+</section>
+
+<section>
+  <h2><span class="no">4</span>分类维护</h2>
+  <p class="desc">分类是维护系统的骨架；治理已把它修好，维护职责是"别让它再乱"</p>
+  <div class="flow">
+    <div class="step"><b>树结构</b>13 L1 / 158 L2，物化路径一次取子孙，parent_id 自引用</div>
+    <div class="step"><b>外部码兼容</b>external_code 171/171 已填，下游旧编码映射不断</div>
+    <div class="step"><b>类目调整</b>改结构 = version 递增 + sys_change_log 留痕；商品挂载随路径物化同步</div>
+    <div class="step"><b>占位规约</b>C00(/C00/未分类) 为 UNCLASSIFIED 唯一占位，一致性检查已白名单化</div>
+  </div>
+  <ul>
+    <li>调整影响分析：动任一类目前先查 <code>v_goods_category_stat</code> 看挂载量，大类目（C0101 休闲零食 71 万+）调整需审批</li>
+    <li>空叶子类目 12 个：合并或下沉商品，不允许长期空挂</li>
+    <li>9 个 DEPRECATED 类目 0 引用，确认后可归档</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="no">5</span>商品生命周期管理（防反弹核心制度）</h2>
+  <p class="desc">治理一次不易，反弹一次很快 —— 新增入口是唯一的防线</p>
+  <div class="flow">
+    <div class="step"><b>01 新增</b>强制先查主档：barcode 命中即复用；未命中经准入校验（条码 8/13 位、必填项）建档</div>
+    <div class="step"><b>02 生效</b>分类归属（落叶子节点）+ 属性模板校验 + 默认 ACTIVE</div>
+    <div class="step"><b>03 变更</b>单字段变更写 sys_change_log（旧值→新值/操作人/原因）；分类修正沿用 SEMANTIC_FIX+trace 模式</div>
+    <div class="step"><b>04 停用</b>status 置 INACTIVE，不删除，保留历史关联</div>
+    <div class="step"><b>05 作废</b>条码回收并限期禁复用；换码场景旧码登记别名并禁用</div>
+  </div>
+  <div class="note red">铁律：任何渠道（人工/脚本/导入）新增商品必须先查 <code>mdm_goods</code> 查重。同码异物冲突走隔离区，不直接入库 —— 这是治理成果不反弹的唯一保障。</div>
+</section>
+
+<section>
+  <h2><span class="no">6</span>属性模板与属性补全</h2>
+  <p class="desc">根因修复"规格/产地 98% 为空"：不再用一套通用字段套所有品类</p>
+  <ul>
+    <li><b>挂载机制</b>：<code>mdm_category.attr_template_id</code> → 模板定义（必填/选填 attr_key 清单）；当前 171 类全部未挂载，随维护节奏按品类分批配置</li>
+    <li><b>存储</b>：商品属性写 <code>goods_attribute</code>（KV），模板只约束"该品类真正有意义的字段"</li>
+    <li><b>首批模板建议</b>：食品零食（规格/保质期/产地）、酒类（酒精度/香型/容量）、日用品（规格/材质）——按 <code>v_goods_category_stat</code> 的 TOP 品类优先</li>
+    <li><b>补全策略</b>：高置信 A/B 级商品用词典抽取自动回填 + 人工抽检；D 级（未分类 19.7 万）先归分类再补属性</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="no">7</span>责任体系与隔离区裁决</h2>
+  <p class="desc">责任到人但不过度：维护期是低频人工 + 规则自动</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>角色（挂在类目维度）</h4>
+      <ul>
+        <li><b>数据 Owner</b>：按品类指定（171 类 → 品类经理），对品类质量指标负责，裁决重大争议</li>
+        <li><b>数据 Steward</b>：执行异常处理、码表维护、规则优化、跟进隔离区积压</li>
+        <li><b>门店/来源</b>：只上报，不建档；强制条码校验 + 必填属性</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>隔离区裁决（13.8 万 OPEN 积压）</h4>
+      <ul>
+        <li>issue_type 单一（SAME_CODE_DIFF_GOODS），字段已备齐（owner/decision/resolution/sla_deadline）</li>
+        <li>裁决规则：可信度加权（goods_csv 0.9 / merged 0.7）+ 人工确认批量执行</li>
+        <li>每条裁决写 decision + resolution，sla_deadline 设 3 工作日</li>
+        <li>目标：积压清零后转为常量级（新冲突即来即裁）</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">8</span>质量运营指标（防反弹口径）</h2>
+  <p class="desc">看板复用现有 4 视图；指标从"爬坡达标"转为"维持 + 闭环"</p>
+  <table>
+    <tr><th>指标</th><th>当前基线（PG 实测）</th><th>维护目标</th><th>数据来源</th></tr>
+    <tr><td>主条码唯一率</td><td class="good">100%</td><td>维持 100%</td><td>mdm_goods PK + CHECK</td></tr>
+    <tr><td>分类覆盖率</td><td class="good">95.4%</td><td>维持 ≥95%，新增商品 100% 归类</td><td>v_goods_category_stat</td></tr>
+    <tr><td>分类一致性（8 项对账）</td><td class="good">全绿</td><td>每次变更后全绿</td><td>analyze_3dim_r5_pg.py</td></tr>
+    <tr><td>变更留痕率</td><td>trace 100% / 流水表待建</td><td>100%（trace + sys_change_log）</td><td>sys_change_log</td></tr>
+    <tr><td>隔离区裁决时效</td><td class="bad">13.8 万 OPEN 积压</td><td>清零后 ≤3 工作日</td><td>dq_quarantine</td></tr>
+    <tr><td>关键属性完整率</td><td>属性表待建</td><td>按模板 ≥90%</td><td>goods_attribute</td></tr>
+    <tr><td>DDL 值域违规</td><td class="good">0（CHECK×12 拦截）</td><td>持续 0</td><td>pg_constraint</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="no">9</span>实施路线（维护系统最小可用优先）</h2>
+  <p class="desc">先让"维护"跑起来，演进项按需启动 —— 不再是四期大建设</p>
+  <div class="grid2">
+    <div class="card">
+      <h4>一期 · 维护系统最小可用（建议 2–4 周）</h4>
+      <ul>
+        <li>建 3 张新表（goods_attribute / sys_change_log / sys_unit_dict），补 CHECK 约束</li>
+        <li>清理 attr_template_id 空串等遗留项</li>
+        <li>商品维护功能：查重建档、变更留痕、停用/作废流转</li>
+        <li>分类维护功能：树管理 + 影响分析（读现有视图）</li>
+        <li>验收：新增必查重、变更必留痕、停用不删除</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>二期 · 按业务节奏启动（各专项独立）</h4>
+      <ul>
+        <li>属性模板首批配置 + A/B 级商品属性回填</li>
+        <li>隔离区 13.8 万裁决专项（清零计划）</li>
+        <li>别名表启用：同名多码归并</li>
+        <li>19.7 万未分类余量继续压降（R13+）</li>
+        <li>附录 B 演进项（价格闭环/API）按业务确认后立项</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">10</span>附录 A：已裁断不做的（评审结论，避免反复）</h2>
+  <table>
+    <tr><th style="width:34%">项</th><th>裁断理由</th></tr>
+    <tr><td>数据字典全量补全（9 表 0 登记）</td><td>元数据无新消费者，封版数据不值得写百科；按需登记</td></tr>
+    <tr><td>goods_name 索引</td><td>无交互查询场景，脚本流式扫描足够</td></tr>
+    <tr><td>mdm_goods 加外键 FK</td><td>写入面极小，CHECK 防线已够；FK 校验收益低于维护成本</td></tr>
+    <tr><td>批流双链路 / 向量库 / 死信队列 / 灰度</td><td>超大规模场景才需要，433 万行单库用不上（v1.0 已砍，维持）</td></tr>
+    <tr><td>零价 5.4 万行标记 / unit_id 全量语义补全</td><td>等业务确认价格/单位字段是否继续消费，再决定投入</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="no">11</span>附录 B：演进项（原价格校准机制，移出核心目标）</h2>
+  <p class="desc">参考价（outprice）定位为比价/统计基线。若未来确认有真实成交数据流入，按以下最小闭环立项：</p>
+  <ul>
+    <li>建 <code>scan_price_event</code>（条码/成交价/门店/时间/是否促销）+ 门店实际价表，与主档参考价分离</li>
+    <li>校准规则：成交价=参考价记一票；持续偏离（连续 N 笔偏差 &gt;X%）纳入投票，成新众数则更新参考价并留痕；促销/会员价不计票</li>
+    <li>前置条件：业务书面确认"多数即真值"原则 + 校准阈值（N、X%）</li>
+  </ul>
+  <div class="note amber">本附录不随一期实施 —— 在没有持续成交数据的前提下建校准闭环是空转。触发条件明确后再立项。</div>
+</section>
+
+<section>
+  <h2><span class="no">12</span>待业务确认（v3.3 更新）</h2>
+  <table>
+    <tr><th style="width:40%">事项</th><th>说明</th></tr>
+    <tr><td>隔离区 13.8 万是否启动裁决专项</td><td>决定二期是否排期；不裁决则明确挂起并知会</td></tr>
+    <tr><td>属性模板首批品类清单</td><td>建议按 v_goods_category_stat TOP 品类选 3–5 个试点</td></tr>
+    <tr><td>unit_id 22 个编码语义</td><td>需业务给出对照表，否则字典表只能建空壳</td></tr>
+    <tr><td>分类最终深度</td><td>维持 2 级还是扩 3 级，影响模板设计（可维持现状，按需扩展）</td></tr>
+    <tr><td>附录 B 触发条件</td><td>是否有真实成交数据流入，决定价格闭环是否立项</td></tr>
+  </table>
+  <div class="note teal">配套关系：治理（方案一）已封版交付；本方案管维护。治理不再重跑（源已归档），但归档包保留全量重建能力。</div>
+</section>
+
+<p class="foot">方案二 · 商品主数据管理维护方案 v3.3 · 基线与 PostgreSQL goods_mdm 实库一致（2026-11-23 核查）· 与《方案一 · 商品数据治理方案》配套阅读</p>
+
+</div>
+</body>
+</html>

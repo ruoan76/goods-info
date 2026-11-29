@@ -34,3 +34,9 @@ reports/archive/
 # Temporary editor files
 ._*
 .DS_Store
+
+# Runtime artifacts & workspace
+.workbuddy/
+.export_patch_ok
+governance/data/
+governance/output/

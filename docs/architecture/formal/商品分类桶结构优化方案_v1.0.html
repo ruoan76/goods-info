@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商品分类桶结构优化方案 v1.0 —— 分层与布局顶层设计</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1060px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:25px;border-bottom:3px solid #2980b9;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #2980b9;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  h4{font-size:14.5px;color:#566573;margin-top:18px;margin-bottom:6px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#eaf2f8;}
+  tr:nth-child(even) td{background:#fcfdfd;}
+  .ok{color:#1e8449;font-weight:600;}
+  .warn{color:#b9770e;font-weight:600;}
+  .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#eaf2f8;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#2471a3;}
+  .metric.red{background:#fdecea;} .metric.red b{color:#c0392b;}
+  .metric.gray{background:#f2f3f4;} .metric.gray b{color:#566573;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  pre code{background:none;color:inherit;padding:0;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+  .tree{font-family:"SF Mono",Consolas,monospace;font-size:12.5px;line-height:1.75;background:#fff;border:1px solid #d5dbdb;border-radius:6px;padding:14px 18px;overflow-x:auto;}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:10px;margin-right:5px;}
+  .t-new{background:#eaf7ee;color:#1e8449;}
+  .t-keep{background:#eaf2f8;color:#2471a3;}
+  .t-split{background:#fef5e7;color:#b9770e;}
+  .t-kill{background:#fdecea;color:#c0392b;}
+  .t-move{background:#f4ecf7;color:#7d3c98;}
+</style>
+</head>
+<body>
+
+<h1>商品分类桶结构优化方案 v1.0<br><span style="font-size:16px;font-weight:400;color:#7f8c8d">分层与布局顶层设计</span></h1>
+<p class="small">编制：2026-11-24 ｜ 数据源：PostgreSQL <code>goods_mdm</code> 实测 ｜ 范围：整棵分类树（13 L1 / 159 L2 / 172 节点）｜ 性质：<strong>结构设计 + 迁移路线，不含数据搬动，不改一行数据</strong></p>
+
+<h2>一、一句话结论</h2>
+<div class="key">
+<p><strong>现在的分类树不是「设计」出来的，是从上游 POS 的分类代码表 1:1 抄过来的。</strong>172 个节点里只有 <strong>48 个是真正在装商品的功能桶</strong>，另外 102 个是卷烟品牌（当成了类目）、9 个是编码当名字的僵尸、1 个是空壳。所以问题不是「商品放错了」，而是<strong>桶本身就没有为「放置」设计过</strong> —— 先改结构，再谈归位。</p>
+</div>
+<div>
+  <span class="metric">总商品 <b>4,325,381</b></span>
+  <span class="metric red">功能叶子桶 <b>48 个</b>（名义 159）</span>
+  <span class="metric red">顶层桶承载差 <b>最大 509,378 / 最小 0</b></span>
+  <span class="metric gray">属性体系 <b>0 条</b>（完全空缺）</span>
+  <span class="metric">目标叶子桶 <b>≈142 个</b></span>
+</div>
+
+<h2>二、诊断：为什么现在的桶放不对商品</h2>
+
+<h3>2.1 证据：这棵树是照抄上游的</h3>
+<p>把类目的 <code>external_code</code> 按前 6 位分段，能完整还原出上游 POS 的分组结构：</p>
+<table>
+<tr><th>源码分组</th><th>项目数</th><th>我们映射成的</th><th>说明</th></tr>
+<tr><td>030000</td><td>11</td><td class="bad">拆到 C01 食品(7) + C09 饮料(4)</td><td>上游一个组，我们拆两个 L1</td></tr>
+<tr><td>030001</td><td>6</td><td>C02 酒类(5) + C00(1)</td><td>—</td></tr>
+<tr><td>030002</td><td>6</td><td>C03 生鲜冷品</td><td>—</td></tr>
+<tr><td>030003</td><td>12</td><td>C04 家居用品(9) + C00(3)</td><td>3 个掉进僵尸桶</td></tr>
+<tr><td>030004</td><td>5</td><td>C05 母婴玩具</td><td>—</td></tr>
+<tr><td>030005</td><td>3</td><td>C06 文具礼品</td><td>—</td></tr>
+<tr><td class="bad">030006 ~ 030011</td><td class="bad">102</td><td class="bad">C07 卷烟 102 个品牌桶</td><td>上游把品牌编成了分类码</td></tr>
+<tr><td>030020 / 030030 / 030040 / 030063</td><td>4</td><td>C00 僵尸桶</td><td>编码当名字，无中文名</td></tr>
+<tr><td>800010 / 800011 / 800012</td><td>6</td><td>C10 / C11 / C12</td><td>后期自建，唯一「设计过」的部分</td></tr>
+</table>
+<p class="small">这解释了为什么 C0101 会变成 50 万行的杂货桶、为什么 C0409 会变成 30 万行的兜底桶——<strong>它们只是忠实复刻了上游的粗细粒度，没有按我们自己的商品结构重新划分</strong>。</p>
+
+<h3>2.2 六个结构性缺陷</h3>
+<table>
+<tr><th>#</th><th>缺陷</th><th>实测证据</th><th>后果</th></tr>
+<tr><td>F1</td><td class="bad">品牌被当成类目</td><td>C07 下 102 个品牌叶子，装 5,285 行，中位数 <strong>22 行/桶</strong>，35 个桶不足 10 行，3 个空桶；商品表里<strong>没有品牌字段</strong></td><td>品牌本该是「商品属性」，做成类目后每进一个新品牌就要建两个节点，且无法按品牌检索</td></tr>
+<tr><td>F2</td><td class="bad">粒度严重失衡</td><td>48 个功能桶扛 4,325,381 行，均值 9 万；头部 C0101 装 509,378（食品的 46.4%），尾部 3 个空桶</td><td>大桶必然是杂货桶，任何「唯一边界」都判不准，错分率天然高</td></tr>
+<tr><td>F3</td><td class="bad">层次断层：只有 L1→L2 两级</td><td>13 个 L1 直接挂 159 个 L2，中间没有「组」这一层；C04 家居 9 个桶并列，洗护和厨具成兄弟</td><td>想细分只能加在 L2，会让 L2 数量爆炸；不加则大桶永远拆不开</td></tr>
+<tr><td>F4</td><td class="warn">属性体系完全空缺</td><td><code>mdm_goods_attrs</code> <strong>0 行</strong>、<code>sys_attr_template</code> <strong>0 行</strong>、绑定模板的类目 <strong>0 个</strong>；<code>attr_template_id</code> 有 10 个是空串而非 NULL</td><td>分类被迫承担「规格/品牌/口味/适用人群」的表达职责，这是桶越分越细、越分越乱的根因</td></tr>
+<tr><td>F5</td><td class="warn">违反「只有叶子能放商品」</td><td>C00 是 <code>is_leaf=0</code> 却挂 <strong>349,701 行</strong>（8.1%）</td><td>未分类不是一个「类目」，是一个状态，却占用了类目节点</td></tr>
+<tr><td>F6</td><td class="warn">垃圾节点没清理</td><td>9 个僵尸叶子（名称=纯编码 <code>03000106</code> 等，DEPRECATED 但仍挂在 C00 下）、3 个空 ACTIVE 叶子</td><td>前端树里出现「03000106」这种名字，业务不可读</td></tr>
+</table>
+
+<h3>2.3 领域缺位：有些商品根本没有家</h3>
+<p>从 349,701 条未分类里反查，存在明确的类目空缺：</p>
+<table>
+<tr><th>缺失领域</th><th>C00 中命中</th><th>现状挂靠</th><th>问题</th></tr>
+<tr><td class="bad">药品 / 医疗器械</td><td>2,819</td><td>C12 只有「保健食品」一个叶子</td><td>药品与保健食品合规口径不同（资质、陈列、监管），混在一起是风险</td></tr>
+<tr><td class="bad">宠物用品</td><td>168</td><td>无任何类目，只能挂 C0409</td><td>C0409 因此进一步杂化</td></tr>
+<tr><td class="warn">渔具 / 户外运动</td><td>217</td><td>C0409 / C1102</td><td>语义完全不符</td></tr>
+<tr><td class="warn">汽车用品</td><td>140</td><td>C0409</td><td>—</td></tr>
+<tr><td class="warn">五金建材</td><td>108</td><td>C1102「五金清洁工具」把工具和清洁布混装</td><td>—</td></tr>
+</table>
+<p class="small">注：规模都不大（百级），单独设域的边际收益有限。本方案建议<strong>只对药品、宠物两个「合规/业务刚性」领域增设 L1，其余挂靠 + 留 L3 扩展位</strong>。</p>
+<h2>三、设计原则（先定规则，再定树）</h2>
+<table>
+<tr><th>#</th><th>原则</th><th>内容</th><th>为什么</th></tr>
+<tr><td>P1</td><td class="ok">分类只回答「是什么」</td><td>品牌、规格、口味、适用人群、适用季节一律进属性，不进类目</td><td>分类树一旦编码业务维度就会指数膨胀（C07 的品牌桶就是教训）</td></tr>
+<tr><td>P2</td><td class="ok">三层固定：域 → 组 → 品类</td><td>L1 域（业务领域，10~15 个）／L2 组（逻辑分组，每组 3~8 个）／L3 品类（叶子，唯一可挂商品）</td><td>两级树无法在大桶内再分；四级树业务维护不动</td></tr>
+<tr><td>P3</td><td class="ok">单叶子桶 2 万 ~ 5 万行</td><td>低于 2 万考虑合并，高于 5 万必须继续拆</td><td>低于 2 万维护成本不划算；高于 5 万内部语义必然发散</td></tr>
+<tr><td>P4</td><td class="ok">每个叶子必须有锚点词</td><td>至少 5 个可判定的品类词，且词不与其他叶子冲突</td><td>没有锚点词的桶 = 无法自动归类 = 只能靠人工猜</td></tr>
+<tr><td>P5</td><td class="ok">只有叶子挂商品，非叶子恒空</td><td>未分类不占类目节点，作为独立状态字段</td><td>避免 C00 这种「既是类目又不是类目」的 34 万行怪兽</td></tr>
+<tr><td>P6</td><td class="ok">每只叶子绑定属性模板</td><td>按域定义必填/选填属性集，模板随叶子下发</td><td>这是 P1 能落地的前提，也是当前最大的空缺（0 个模板）</td></tr>
+<tr><td>P7</td><td class="warn">改结构不改 ID</td><td>存量节点保留 <code>category_id</code>，只改父级和层级；新建节点用新号段</td><td>商品表存的是 <code>category_id</code>，改 ID 等于全量重写</td></tr>
+</table>
+
+<h2>四、目标结构设计</h2>
+
+<h3>4.1 三层职责划分</h3>
+<table>
+<tr><th>层</th><th>名称</th><th>职责</th><th>数量目标</th><th>示例</th></tr>
+<tr><td>L1</td><td>域 Domain</td><td>业务领域，对应采购/运营/陈列的组织方式</td><td>14~16</td><td>食品、酒类、生鲜、家居、文具、饮料…</td></tr>
+<tr><td>L2</td><td>组 Group</td><td>域内的逻辑分组，是「管理维度」而非「商品维度」</td><td>每组 3~8 个</td><td>食品 → 零食 / 烘焙 / 冲调 / 粮油 / 调味</td></tr>
+<tr><td>L3</td><td>品类 Category</td><td><strong>唯一可挂商品的叶子</strong>，粒度对齐「顾客购买决策单元」</td><td>每域 6~25 个</td><td>零食 → 膨化薯片 / 肉干肉脯 / 坚果炒货</td></tr>
+</table>
+<div class="note"><strong>为什么要加 L2？</strong>现在 C01 食品直接挂 7 个叶子，每个都是 10 万级大桶。加了 L2 之后，L3 可以做得很细（2~5 万），而 L2 保持 5~8 个作为管理视图。<strong>前端展示和权限按 L2 走，商品挂载和数据统计按 L3 走</strong>，这样既细得下去又管得过来。</div>
+
+<h3>4.2 目标域清单（L1）</h3>
+<table>
+<tr><th>L1</th><th>域名称</th><th>现有叶子</th><th>目标叶子</th><th>现有行数</th><th>处置</th></tr>
+<tr><td>C01</td><td>食品</td><td>7</td><td class="bad">24</td><td>1,097,232</td><td><span class="tag t-split">拆分</span>7 桶 → 5 组 × 24 叶子</td></tr>
+<tr><td>C02</td><td>酒类</td><td>5</td><td>8</td><td>355,435</td><td><span class="tag t-split">补充</span>白酒 24 万需细分香型/度数</td></tr>
+<tr><td>C03</td><td>生鲜冷品</td><td>6</td><td>8</td><td>125,564</td><td><span class="tag t-keep">基本保留</span></td></tr>
+<tr><td>C04</td><td>家居用品</td><td>9</td><td class="bad">28</td><td>1,068,387</td><td><span class="tag t-split">拆分</span>洗护/厨具/日用三大块各拆 5~8 叶子</td></tr>
+<tr><td>C05</td><td>母婴玩具</td><td>5</td><td>10</td><td>223,394</td><td><span class="tag t-split">拆分</span>玩具 16 万需按品类拆</td></tr>
+<tr><td>C06</td><td>文具礼品</td><td>4</td><td class="bad">16</td><td>520,599</td><td><span class="tag t-split">拆分</span>文具 33 万混装，需拆书写/本册/美术/工具</td></tr>
+<tr><td>C07</td><td>卷烟</td><td class="ok">1</td><td class="ok">3</td><td>4,404</td><td><span class="tag t-kill">品牌降为属性</span>另有 102 个品牌桶（5,285 行）不具功能，一律降级</td></tr>
+<tr><td>C08</td><td>虚拟物品</td><td>1</td><td>2</td><td>0（空域）</td><td><span class="tag t-keep">保留</span></td></tr>
+<tr><td>C09</td><td>饮料</td><td>4</td><td>8</td><td>238,328</td><td><span class="tag t-split">补充</span>饮料 10 万需拆水/碳酸/果汁/功能</td></tr>
+<tr><td>C10</td><td>服饰纺织</td><td>3</td><td>10</td><td>268,034</td><td><span class="tag t-split">拆分</span>服饰鞋帽 22 万需拆衣/鞋/袜/配饰</td></tr>
+<tr><td>C11</td><td>数码五金</td><td>2</td><td>8</td><td>60,372</td><td><span class="tag t-split">拆分</span>数码配件 / 五金 / 清洁工具 分开</td></tr>
+<tr><td>C12</td><td>健康用品</td><td>1</td><td>5</td><td>8,646</td><td><span class="tag t-split">补充</span>保健食品 / 药品 / 医疗器械 分开</td></tr>
+<tr><td class="ok">C13</td><td class="ok">宠物用品</td><td>—</td><td class="ok">5</td><td>—</td><td><span class="tag t-new">新建</span>合规刚性：饲料/药品需单独管理</td></tr>
+<tr><td class="warn">C14</td><td class="warn">运动户外</td><td>—</td><td class="warn">5</td><td>—</td><td><span class="tag t-new">新建(可选)</span>C00 仅 217 条，可先挂 C11</td></tr>
+<tr><th>合计</th><th>14 域</th><th>48</th><th>≈142</th><th>3,975,680</th><th>另有 C00 未分类 349,701 行不占叶子</th></tr>
+</table>
+<div class="note"><strong>为什么新建宠物而不新建药品域？</strong>药品的最佳归宿不是新建域，而是把现有 C12「健康用品」从 <strong>1 个叶子扩到 5 个</strong>（保健食品 / 非处方药 / 医疗器械 / 计生用品 / 消杀防护）——C12 域本身没错，错的是它只有一个叶子。宠物则确实无域可挂，且监管上宠物食品/药品与人类食品必须隔离，值得单设。</div>
+
+<h3>4.3 关键域展开：C01 食品（示范设计）</h3>
+<p>食品 109.7 万行、7 个桶，是最大的问题域。按 P2 三层展开如下：</p>
+<div class="tree">
+C01 食品                                   1,097,232 行
+│
+├─ C0110 休闲零食组                        ~210,000
+│   ├─ C011001 膨化薯片        ~22,000   薯片/薯条/虾条/锅巴/雪饼
+│   ├─ C011002 肉干肉脯        ~19,000   肉干/肉粒/肉脯/肉松/鸭脖/凤爪
+│   ├─ C011003 坚果炒货        ~13,000   瓜子/花生/核桃/腰果/开心果
+│   ├─ C011004 蜜饯果干        ~15,000   蜜饯/果脯/话梅/山楂/葡萄干
+│   ├─ C011005 辣味零食        ~10,000   辣条/辣片/辣棒/素肉/魔芋
+│   ├─ C011006 果冻布丁         ~7,000   果冻/布丁/蒟蒻
+│   └─ C011007 即食海苔         ~8,000   海苔/紫菜/即食水产
+│
+├─ C0120 烘焙糕点组                        ~110,000
+│   ├─ C012001 饼干曲奇        ~21,500   饼干/曲奇/苏打/消化饼
+│   ├─ C012002 面包吐司        ~19,000   面包/吐司/餐包/欧包
+│   ├─ C012003 蛋糕糕点        ~12,000   蛋糕/桃酥/麻薯/酥饼
+│   ├─ C012004 月饼礼盒         ~8,500   月饼（节令属性走属性表）
+│   ├─ C012005 中式油炸         ~3,300   麻花/馓子/沙琪玛
+│   └─ C012006 威化薄脆         ~2,400   威化/蛋卷/薄脆
+│
+├─ C0130 糖果巧克力组                      ~95,500
+│   ├─ C013001 硬糖软糖        ~11,500   硬糖/软糖/奶糖/酥糖
+│   ├─ C013002 巧克力          ~12,000   巧克力/代可可脂/麦丽素
+│   ├─ C013003 棒棒糖棉花糖     ~7,300   棒棒糖/棉花糖/牛轧糖
+│   └─ C013004 压片糖果         ~1,500   压片糖果/清口含片
+│
+├─ C0140 速食冲调组                        ~107,500
+│   ├─ C014001 方便面           ~7,200   方便面/泡面/拉面/拌面
+│   ├─ C014002 粉面速食         ~8,300   酸辣粉/螺蛳粉/米线/凉皮
+│   ├─ C014003 米面制品        ~15,700   挂面/年糕/刀削面
+│   ├─ C014004 罐头             ~2,900   各类罐头
+│   └─ C014005 自热速食         ~2,300   自热火锅/自热米饭
+│
+├─ C0150 粮油干货组                        ~105,300
+│   ├─ C015001 食用油          ~10,100   花生油/菜籽油/调和油/香油
+│   ├─ C015002 米面杂粮        ~16,500   大米/面粉/杂豆/薏米
+│   └─ C015003 干货菌菇        ~10,400   木耳/香菇/银耳/腐竹/粉条
+│
+└─ C0160 厨房调味组                        ~102,700
+    ├─ C016001 酱油醋           ~8,700   生抽/老抽/陈醋/香醋
+    ├─ C016002 盐糖            ~4,200   食盐/白糖/红糖/冰糖
+    ├─ C016003 复合调味        ~15,000   调味料/底料/孜然/花椒/鸡精
+    ├─ C016004 酱料            ~2,900   豆瓣酱/辣椒酱/沙拉酱/番茄酱
+    └─ C016005 腌菜            ~2,800   榨菜/咸菜/酸菜/泡菜
+</div>
+<p class="small">上表数字为<strong>实测锚点词命中量</strong>（在现有 7 个桶内按锚点词重新归属），不是估算。每组预留 1 个「其他」叶子承接残差。</p>
+<div class="danger"><strong>重要提醒：锚点词覆盖率只有 40%。</strong>用上面这套锚点词去切现有的 509,378 条 C0101，只有 205,708 条（40.4%）能命中，<strong>剩下 303,670 条（59.6%）落不进任何叶子</strong>。抽样看，这部分名称本身是短名、拼音、错字、品牌型号（<code>旺旺小小酥</code>、<code>德州五香扒鸡</code>、<code>shanzhapian</code>、<code>1元</code>、<code>句</code>）。这意味着：<strong>新树建好只是必要条件，不是充分条件——树建完仍要靠 AI 名称级裁定把商品归位。</strong></div>
+<h3>4.4 关键域展开：C04 家居用品</h3>
+<div class='tree'>
+C04 家居用品                               1,068,387 行
+│
+├─ C0410 个人护理组                        ~265,900
+│   ├─ C041001 洗发护发        ~80,000   洗发露/护发素/发膜/定型
+│   ├─ C041002 沐浴润肤        ~70,000   沐浴露/身体乳/护手霜
+│   ├─ C041003 口腔护理        ~45,000   牙膏/牙刷/漱口水
+│   ├─ C041004 面部彩妆        ~55,000   洗面奶/面霜/口红/粉底
+│   └─ C041005 剃须理容        ~16,000   剃须刀/刀片/须后水
+│
+├─ C0420 纸品清洁组                        ~220,400
+│   ├─ C042001 纸品湿巾        ~75,400   抽纸/卷纸/手帕纸/湿巾
+│   ├─ C042002 女性护理        ~45,700   卫生巾/护垫/棉条
+│   ├─ C042003 衣物清洁        ~42,000   洗衣液/洗衣粉/柔顺剂
+│   ├─ C042004 家庭清洁        ~73,300   洗洁精/洁厕/消毒液
+│   └─ C042005 清洁用具        ~29,500   拖把/扫把/抹布/刷子
+│
+├─ C0430 厨具餐炊组                        ~137,800
+│   ├─ C043001 锅具           ~35,000   炒锅/汤锅/压力锅
+│   ├─ C043002 刀具砧板        ~25,000   菜刀/水果刀/砧板
+│   ├─ C043003 餐具           ~30,000   碗/盘/筷/勺
+│   ├─ C043004 水杯保温        ~30,000   保温杯/水杯/玻璃杯
+│   └─ C043005 厨房储物        ~18,000   保鲜盒/调料罐/收纳
+│
+├─ C0440 家用电器组                        ~99,700
+│   ├─ C044001 厨房小电        ~45,000   电饭锅/电水壶/榨汁机
+│   ├─ C044002 个护小电        ~30,000   吹风机/剃须刀/卷发棒
+│   └─ C044003 家居小电        ~25,000   加湿器/电风扇/驱蚊
+│
+└─ C0450 日用百货组                        ~299,200  ← 现 C0409 杂货桶，必须打散
+    ├─ C045001 收纳整理        ~60,000   收纳箱/挂钩/衣架
+    ├─ C045002 雨具           ~25,000   雨伞/雨衣/雨鞋
+    ├─ C045003 卫浴用品        ~50,000   脸盆/浴巾/毛巾/浴帽
+    ├─ C045004 家居杂货       ~100,000   其它无法归类的日常小物
+    ├─ C045005 计生用品        ~10,000   避孕套/验孕棒
+    └─ C045006 烟具打火        ~15,000   打火机/烟灰缸
+</div>
+<p class="small">C0409 生活日用品（299,152 行）是继 C0101 之后的第二大杂货桶，抽样里能看到「方凳 / 眼线笔 / 冰袖 / 筷子 / 雨披 / 水杯 / 大锁 / 脸盆 / 垃圾袋 / 护膝 / 焖烧壶」同时存在——它承担了「所有找不到家」的商品。<strong>新结构里不能给它留位置，必须按上面 6 个叶子打散。</strong></p>
+
+<h3>4.5 C07 卷烟：102 个品牌桶怎么处理</h3>
+<table>
+<tr><th>现状</th><th>问题</th><th>目标</th></tr>
+<tr><td>C0701 红塔山 (81)<br>C0702 云烟 (456)<br>…<br>C0798 唐若丝 (0)<br>C0799 比德奥 (4)</td><td>品牌被做成类目：<br>① 102 个叶子只有 5,285 行，中位数 22 行<br>② 35 个桶不足 10 行，3 个空桶<br>③ 商品表无品牌字段，无法按品牌检索<br>④ 新增品牌要建新类目，需发版</td><td><strong>品牌降级为属性</strong>：<br>C07 卷烟<br>├─ C0700 烟具配件 (4,404)<br>├─ C0701 卷烟 (5,285)<br>├─ C0702 雪茄<br>└─ C0703 烟丝/烟草<br><br>品牌进 <code>mdm_goods_attrs</code> 的 <code>brand</code> 属性</td></tr>
+</table>
+<div class="note"><strong>迁移细节：</strong>102 个品牌桶的 <code>category_id</code> 不能直接删——商品表里存着这些 id。<strong>分两步走</strong>：① 新建 3 个目标叶子，把商品 <code>category_id</code> 迁过去，同时把原品牌名写入 <code>mdm_goods_attrs.brand</code>；② 把 102 个旧桶标记 <code>status=DEPRECATED</code>，<strong>保留节点不删</strong>，作为历史可追溯。这样任何历史数据 join 回 <code>mdm_category</code> 仍能拿到品牌名。</div>
+
+<h2>五、命名与编码规范</h2>
+<h3>5.1 编码规则</h3>
+<pre><code>L1 域      C{两位}               例：C01 食品、C13 宠物用品
+L2 组      C{两位}{两位}          例：C0110 休闲零食组、C0410 个人护理组
+L3 品类    C{两位}{两位}{三位}    例：C011001 膨化薯片
+
+           C 01 10 001
+             │  │  │   └── L3 序号（001~999）
+             │  │  └────── L2 组序号（10~99）
+             │  └───────── L1 域序号（01~99）
+             └──────────── 命名空间前缀</code></pre>
+<p><strong>与现有 ID 的兼容策略</strong>：现有 <code>C0101</code> 是 5 位，新规范是 8 位。为避免全量重写商品表，采用<strong>双轨制</strong>：</p>
+<table>
+<tr><th>对象</th><th>做法</th><th>理由</th></tr>
+<tr><td>存量 L1（C01~C12）</td><td class="ok">保留原 ID，<code>category_level</code> 改为 1</td><td>商品表已引用，改 ID 成本极高</td></tr>
+<tr><td>存量 L2（C0101 等）</td><td class="warn">保留原 ID，<strong>降级为 L3</strong>（有商品的）；无商品的改挂为 L2 组或弃用</td><td>归位逻辑尽量复用</td></tr>
+<tr><td>新增 L2 组</td><td class="ok">用 6 位：<code>C0110</code>…</td><td>与存量不冲突（存量 L2 全是 5 位）</td></tr>
+<tr><td>新增 L3 品类</td><td class="ok">用 8 位：<code>C011001</code>…</td><td>清晰可辨</td></tr>
+</table>
+<div class="danger"><strong>冲突排查必做：</strong>新增 6 位组 ID 时，必须校验不与现有 6 位 ID 冲突。现有 6 位只有 3 个：<code>C07100 拉·加莱拉</code>、<code>C07101 奥斯卡</code>、<code>C07102 帕拉森</code>（都是卷烟品牌桶，将随品牌降级一并废弃）。<strong>建议新增组统一从 <code>C0110</code> 起（第 4 位固定为 1），彻底避开。</strong></div>
+
+<h3>5.2 命名规范</h3>
+<table>
+<tr><th>层</th><th>命名方式</th><th>好例子</th><th>坏例子</th></tr>
+<tr><td>L1 域</td><td>行业通用域名词，2~4 字</td><td>食品、酒类、家居用品</td><td class="bad">杂项、其他、03000106</td></tr>
+<tr><td>L2 组</td><td>「场景/功能」+ 组，3~6 字</td><td>休闲零食组、个人护理组</td><td class="bad">零食（与上/下层同名）</td></tr>
+<tr><td>L3 品类</td><td><strong>纯品类词，不含品牌/规格/口味</strong></td><td>膨化薯片、洗发护发</td><td class="bad">红塔山、500ml、草莓味</td></tr>
+</table>
+<p class="small">现有树已有一个坏例子：<code>C09 饮料</code> 下挂 <code>C0902 饮料</code>，父子同名。新树必须杜绝。</p>
+
+<h2>六、属性体系（与分类同等重要）</h2>
+<p>分类只回答「是什么」，其余全部走属性。当前 <code>sys_attr_template</code> 是 0 行，这是比分类更大的空洞。</p>
+<h3>6.1 按域定义属性模板</h3>
+<table>
+<tr><th>域</th><th>必填属性</th><th>选填属性</th></tr>
+<tr><td>食品</td><td>净含量、保质期、产地、口味</td><td>品牌、规格、包装形式、适用人群</td></tr>
+<tr><td>酒类</td><td>酒精度、净含量、香型/类型、产地</td><td>年份、品牌、包装（单支/礼盒）</td></tr>
+<tr><td>家居</td><td>材质、规格、单件/套装</td><td>品牌、适用场景、颜色</td></tr>
+<tr><td>服饰</td><td>尺码、材质、适用性别</td><td>品牌、颜色、季节</td></tr>
+<tr><td>卷烟</td><td class="ok">品牌、焦油量、烟支长度、包装（条/盒）</td><td>产地、香型</td></tr>
+<tr><td>数码</td><td>型号、规格参数</td><td>品牌、颜色、兼容机型</td></tr>
+<tr><td>药品</td><td class="bad">批准文号、剂型、规格、生产厂家</td><td>处方/OTC、适应症</td></tr>
+<tr><td>宠物</td><td class="bad">适用宠物、阶段、净含量</td><td>品牌、配方</td></tr>
+</table>
+<h3>6.2 品牌字段的落法</h3>
+<p>现成的承载表 <code>mdm_goods_attrs(attrs_json jsonb)</code> 已经存在，只是 0 行。建模板 + 回填品牌是纯增量操作，<strong>完全不动分类树</strong>：</p>
+<pre><code>-- sys_attr_template.template 是 jsonb，按域下发属性定义
+INSERT INTO sys_attr_template (id, category_id, template, enabled)
+VALUES ('TPL_C07', 'C07', '
+{
+  "brand" : {"type":"string","required":true, "label":"品牌"},
+  "tar"   : {"type":"number","required":true, "label":"焦油量(mg)"},
+  "length": {"type":"number","required":true, "label":"烟支长度(mm)"},
+  "pack"  : {"type":"enum",  "required":true, "label":"包装",
+             "options":["条","盒"]}
+}'::jsonb, true);</code></pre>
+
+<h2>七、迁移路线（五步，可分次执行）</h2>
+<table>
+<tr><th>步</th><th>内容</th><th>数据影响</th><th>可回滚</th><th>前置</th></tr>
+<tr><td>S1</td><td><strong>清理垃圾节点</strong>：9 个僵尸叶子转 DEPRECATED 并移出 C00；3 个空 ACTIVE 叶子转 DEPRECATED；<code>attr_template_id</code> 空串改 NULL</td><td>172 → 160 节点，<span class="ok">0 商品变动</span></td><td class="ok">是</td><td>无</td></tr>
+<tr><td>S2</td><td><strong>建三层骨架</strong>：新增全部 L2 组（约 40 个）和 L3 品类节点（约 94 个），<code>is_leaf=1</code> 只打在 L3</td><td>160 → ≈294 节点，<span class="ok">0 商品变动</span></td><td class="ok">是</td><td>S1</td></tr>
+<tr><td>S3</td><td><strong>存量节点降级</strong>：现有 48 个功能叶子按语义映射到新 L3，映射表人工确认后批量改 <code>parent_id</code> / <code>category_level</code> / <code>category_path</code>。<strong>商品表不动</strong></td><td><span class="ok">0 商品变动</span>（ID 未变，商品仍挂在原 ID 上，只是该 ID 的层级变了）</td><td class="ok">是</td><td>S2</td></tr>
+<tr><td>S4</td><td><strong>品牌降级</strong>：C07 102 品牌桶商品迁到 3 个新叶子，品牌名写 <code>mdm_goods_attrs.brand</code>，旧桶 DEPRECATED</td><td>9,689 行 <code>category_id</code> 变更</td><td class="warn">快照回滚</td><td>S2 + 属性模板</td></tr>
+<tr><td>S5</td><td><strong>商品归位</strong>：按新叶子锚点词 + AI 名称级裁定，把 4,325,381 行迁到对应 L3</td><td>全量</td><td class="warn">快照回滚</td><td>S3 + AI 送模合规</td></tr>
+</table>
+<div class="key"><strong>S1~S3 是纯结构性操作，不动一行商品数据，风险极低，建议先做。</strong>它们解决的是「桶本身不对」的问题。S5 才是真正的数据归位，规模最大、依赖 AI，应单独排期。</div>
+
+<h3>7.1 S3 的映射表（示意）</h3>
+<table>
+<tr><th>存量叶子</th><th>行数</th><th>迁往</th><th>说明</th></tr>
+<tr><td>C0101 休闲零食</td><td>509,378</td><td class="warn">拆到 C0110 组下 7 个新叶子 + 3 个跨组</td><td>拆分需 S5 按锚点词+AI 判定，不能整桶迁</td></tr>
+<tr><td>C0102 糖果巧克力</td><td>95,524</td><td>C0130 糖果巧克力组（升为 L2）</td><td>整桶升级，下挂 4 个新叶子</td></tr>
+<tr><td>C0103 饼干糕点</td><td>110,116</td><td>C0120 烘焙糕点组</td><td>同上</td></tr>
+<tr><td>C0104 坚果蜜饯肉干</td><td>66,690</td><td class="warn">拆到 C0110 组（坚果/蜜饯/肉干）</td><td>「肉干」语义与组不符，建议组名去掉「肉干」</td></tr>
+<tr><td>C0105 方便速食</td><td>107,516</td><td>C0140 速食冲调组</td><td>同上</td></tr>
+<tr><td>C0106 粮油干货</td><td>105,261</td><td>C0150 粮油干货组</td><td>同上</td></tr>
+<tr><td>C0107 厨房调味</td><td>102,747</td><td>C0160 厨房调味组</td><td>同上</td></tr>
+<tr><td>C0409 生活日用品</td><td>299,152</td><td class="bad">拆到 C0450 组下 6 个新叶子</td><td>杂货桶，必须打散</td></tr>
+<tr><td>C0601 学生文具</td><td>338,161</td><td class="bad">拆到 5 个新叶子</td><td>48.3% 名称无锚点词，需 AI 辅助</td></tr>
+<tr><td>C0701~C0799 卷烟品牌</td><td>5,285</td><td>C0701 卷烟 + 属性 brand</td><td>品牌降级</td></tr>
+<tr><td>C0001~C0009 僵尸</td><td>0</td><td>DEPRECATED</td><td>删节点、留历史</td></tr>
+</table>
+
+<h3>7.2 验收标准</h3>
+<table>
+<tr><th>#</th><th>指标</th><th>现状</th><th>目标</th></tr>
+<tr><td>1</td><td>功能叶子桶数</td><td>48</td><td>≈142</td></tr>
+<tr><td>2</td><td>单桶最大行数</td><td class="bad">509,378</td><td>≤ 50,000</td></tr>
+<tr><td>3</td><td>单桶行数 标准差/均值（CV）</td><td>1.20</td><td>≤ 0.6</td></tr>
+<tr><td>4</td><td>无锚点词的叶子数</td><td>—</td><td>0</td></tr>
+<tr><td>5</td><td>非叶子节点挂商品</td><td class="bad">349,701</td><td>0</td></tr>
+<tr><td>6</td><td>绑定属性模板的域</td><td class="bad">0 / 13</td><td>14 / 14</td></tr>
+<tr><td>7</td><td>垃圾节点（编码当名字 / 空桶）</td><td class="bad">12</td><td>0</td></tr>
+<tr><td>8</td><td>品牌当类目的节点</td><td class="bad">102</td><td>0</td></tr>
+<tr><td>9</td><td>父子同名类目</td><td class="bad">1（C09/C0902）</td><td>0</td></tr>
+<tr><td>10</td><td>类目层级深度</td><td class="bad">2</td><td>3</td></tr>
+</table>
+<h2>八、影响面与风险</h2>
+<h3>8.1 系统影响面（已实测）</h3>
+<table>
+<tr><th>组件</th><th>是否受三层影响</th><th>证据</th><th>需要改动</th></tr>
+<tr><td>管理后台前端</td><td class="ok">否，天然支持</td><td><code>catalog.py:category_tree()</code> 按 <code>parent_id</code> 递归建树，用 <code>category_level</code> 排序，<strong>没有硬编码层深</strong></td><td>无</td></tr>
+<tr><td>后端统计卡</td><td class="warn">是</td><td><code>admin.py:16</code> 写死 <code>WHERE category_level=1</code> 和 <code>category_level=2</code></td><td>把「L2 数」改为「叶子数」</td></tr>
+<tr><td>商品列表/详情</td><td class="ok">否</td><td><code>goods.py</code> 只读 <code>category_id/category_path/category_level</code> 单值</td><td>无</td></tr>
+<tr><td>前端源码</td><td class="ok">否</td><td><code>frontend/src</code> 只有 <code>App.vue</code> + <code>main.js</code>，无树形逻辑（已构建产物在 <code>dist</code>）</td><td>无</td></tr>
+<tr><td>商品表 <code>category_path</code></td><td class="bad">是</td><td>存的是完整路径 <code>/C01/C0101/</code>，层级变了必须重算</td><td>S3 后批量 UPDATE</td></tr>
+<tr><td>隔离区 / 历史表</td><td class="ok">否</td><td>只存 barcode，不存类目</td><td>无</td></tr>
+</table>
+
+<h3>8.2 风险清单</h3>
+<table>
+<tr><th>风险</th><th>等级</th><th>缓解</th></tr>
+<tr><td>新增组 ID 与现有 6 位 ID 冲突</td><td class="bad">高</td><td>新增组统一从 <code>Cx110</code> 起（第 4 位固定 1）；建节点前跑冲突校验 SQL</td></tr>
+<tr><td>S3 降级后 <code>category_path</code> 大面积失效</td><td class="bad">高</td><td>S3 单独一个事务，改完立即重算 path 并校验「path 与父子关系一致」为 0 异常</td></tr>
+<tr><td>锚点词覆盖率仅 40%，新树建完仍大面积空桶</td><td class="warn">中</td><td>每个组预留「其他」叶子；先建树、后靠 AI 归位，两件事分开验收</td></tr>
+<tr><td>业务方不认新分组</td><td class="warn">中</td><td>S1~S3 不动商品数据，业务系统照常运行；L3 上线前先并行展示「旧桶 → 新桶」对照</td></tr>
+<tr><td>卷烟品牌降级触碰监管口径</td><td class="warn">中</td><td>旧节点全部保留（DEPRECATED 不删），历史 join 仍可取品牌名</td></tr>
+<tr><td>r15 AI 批次仍在向食品桶写入</td><td class="warn">中</td><td><strong>建树前必须先停</strong>，否则归位基准漂移</td></tr>
+</table>
+
+<h2>九、与既有方案的关系</h2>
+<table>
+<tr><th>已有文档</th><th>关系</th><th>本方案的推进</th></tr>
+<tr><td>《商品分类体系扩充方案》（11-22）</td><td class="ok">方向一致，本方案继承</td><td>它提出的是<strong>补缺</strong>（+3 域 +7 叶子，152→159）；本方案提出的是<strong>重构</strong>（48 功能叶子 → ≈142，加 L2 层，品牌降级）。<strong>两者不冲突，本方案是它的下一阶段</strong>。</td></tr>
+<tr><td>《R8~R11 判词修复》（11-23）</td><td class="bad">治标</td><td>四轮修 18 万条，收益 6.3万→1.9万递减——正是在两级树 + 大杂货桶的结构下修，边际收益必然归零</td></tr>
+<tr><td>《r13~r15 AI 名称级裁定》</td><td class="warn">并行</td><td>AI 能判定「这个商品是什么」，但<strong>判不出「该放哪个桶」——因为桶本身没有定义清楚</strong>。树先修好，AI 才有稳定的归属目标</td></tr>
+<tr><td>《食品类质量识别与出桶治理方案 v1.0》</td><td class="warn">被本方案包含</td><td>那份做的是 9,706 条「明显非食品」出桶；本方案是<strong>把桶重建好之后</strong>再做全量归位。建议顺序：<strong>先建树 → 再出桶 → 最后归位</strong></td></tr>
+</table>
+<div class="key"><strong>路线修正建议：</strong>如果认可本方案，之前那份「食品出桶 9,706 条」应该<strong>降级为 S5 的子步骤</strong>，而不是独立执行——因为出桶后目标也是 C00，而 C00 在新结构里会变成一个状态字段而非类目节点。</div>
+
+<h2>十、建议的执行顺序</h2>
+<table>
+<tr><th>优先级</th><th>动作</th><th>工作量</th><th>数据风险</th><th>产出</th></tr>
+<tr><td class="ok">P0</td><td>确认本方案的三条核心口径：① 三层结构 ② 单桶 2~5 万 ③ 品牌降为属性</td><td>业务评审</td><td class="ok">无</td><td>设计定稿</td></tr>
+<tr><td class="ok">P0</td><td>停 r15 AI 批次，冻结归位基准</td><td>10 分钟</td><td class="ok">无</td><td>—</td></tr>
+<tr><td class="warn">P1</td><td>执行 S1 清理垃圾节点 + S2 建三层骨架（不动商品）</td><td>1 天</td><td class="ok">0 商品行</td><td>新树上线，商品仍挂旧节点</td></tr>
+<tr><td class="warn">P1</td><td>建属性模板（14 个域），品牌进属性</td><td>2 天</td><td class="ok">增量</td><td><code>sys_attr_template</code> 从 0 → 14</td></tr>
+<tr><td>P2</td><td>执行 S3 存量节点降级 + 重算 path</td><td>1 天</td><td class="warn">0 商品行，但 path 全量重写</td><td>树结构定型</td></tr>
+<tr><td>P2</td><td>执行 S4 卷烟品牌降级</td><td>半天</td><td class="warn">9,689 行</td><td>C07 从 103 叶子 → 3 叶子</td></tr>
+<tr><td>P3</td><td>执行 S5 全量商品归位（锚点词 + AI）</td><td>2~3 周</td><td class="bad">全量</td><td>单桶 ≤ 5 万，覆盖率提升</td></tr>
+</table>
+
+<h2>十一、待决策的 4 项</h2>
+<table>
+<tr><th>#</th><th>决策项</th><th>选项</th><th>建议</th></tr>
+<tr><td>1</td><td>是否采用三层结构（加 L2 组）</td><td>A. 三层 域/组/品类<br>B. 保持两层，只拆叶子</td><td class="ok">A —— 两层树无法在 50 万行桶内再分，这是当前所有问题的结构性根源</td></tr>
+<tr><td>2</td><td>单叶子桶容量上限</td><td>A. 2~5 万<br>B. 5~10 万<br>C. 不设上限</td><td class="ok">A —— 4,325,381 行 ÷ 3 万 ≈ 142 桶，业务可维护；B 会让大桶问题重现</td></tr>
+<tr><td>3</td><td>卷烟 102 品牌桶是否降为属性</td><td>A. 降为属性，3 叶子<br>B. 保持 102 品牌桶<br>C. 折中：按价位/类型分 5~8 桶，品牌进属性</td><td class="warn">C —— A 最干净但触碰监管口径；C 兼顾可读性和稳定性</td></tr>
+<tr><td>4</td><td>是否新建宠物、运动户外两个域</td><td>A. 都建（C13/C14）<br>B. 只建宠物（C13）<br>C. 都不建，挂靠 C11/C0409</td><td class="ok">B —— 宠物有监管刚性（饲料/兽药需隔离）；运动户外仅 217 条，先挂 C11</td></tr>
+</table>
+
+<h2>十二、附录：关键实测数据</h2>
+<h3>12.1 桶规模分布</h3>
+<table>
+<tr><th>区间</th><th>桶数</th><th>合计行数</th><th>说明</th></tr>
+<tr><td>>100k</td><td class="bad">13</td><td>2,702,835</td><td>62.5% 商品挤在 13 个桶里</td></tr>
+<tr><td>10k–100k</td><td>27</td><td>1,222,955</td><td>—</td></tr>
+<tr><td>1k–10k</td><td>7</td><td>44,605</td><td>—</td></tr>
+<tr><td><1k</td><td class="warn">100</td><td>5,285</td><td class="bad">其中 102 个是卷烟品牌桶</td></tr>
+<tr><td>空桶</td><td class="warn">3</td><td>0</td><td>C0792 潮牌 / C0798 唐若丝 / C0801 认购权</td></tr>
+</table>
+<h3>12.2 各域实测</h3>
+<table>
+<tr><th>域</th><th>现有叶子</th><th>行数</th><th>去重名称</th><th>行/名</th><th>单桶均值</th></tr>
+<tr><td>C01 食品</td><td>7</td><td>1,097,232</td><td>633,508</td><td>1.73</td><td class="bad">156,747</td></tr>
+<tr><td>C02 酒类</td><td>5</td><td>355,435</td><td>237,496</td><td>1.50</td><td>71,087</td></tr>
+<tr><td>C03 生鲜冷品</td><td>6</td><td>125,564</td><td>80,361</td><td>1.56</td><td class="ok">20,927</td></tr>
+<tr><td>C04 家居用品</td><td>9</td><td>1,068,387</td><td>688,244</td><td>1.55</td><td class="bad">118,710</td></tr>
+<tr><td>C05 母婴玩具</td><td>5</td><td>223,394</td><td>134,752</td><td>1.66</td><td>44,679</td></tr>
+<tr><td>C06 文具礼品</td><td>4</td><td>520,599</td><td>307,530</td><td>1.69</td><td class="bad">130,150</td></tr>
+<tr><td>C07 卷烟</td><td class="warn">1 功能 + 102 品牌</td><td>9,689</td><td>6,640</td><td>1.46</td><td class="warn">4,404（功能）/ 22（品牌中位）</td></tr>
+<tr><td>C09 饮料</td><td>4</td><td>238,328</td><td>161,415</td><td>1.48</td><td>59,582</td></tr>
+<tr><td>C10 服饰纺织</td><td>3</td><td>268,034</td><td>134,436</td><td>1.99</td><td class="bad">89,345</td></tr>
+<tr><td>C11 数码五金</td><td>2</td><td>60,372</td><td>36,776</td><td>1.64</td><td>30,186</td></tr>
+<tr><td>C12 健康用品</td><td>1</td><td>8,646</td><td>4,916</td><td>1.76</td><td>8,646</td></tr>
+<tr><td>C08 虚拟物品</td><td>1</td><td>0</td><td>—</td><td>—</td><td>0</td></tr>
+<tr><th>合计</th><th>48</th><th>4,325,381</th><th>2,569,761</th><th>1.68</th><th>90,112</th></tr>
+</table>
+<h3>12.3 结构性违约清单</h3>
+<table>
+<tr><th>#</th><th>违约项</th><th>实测</th></tr>
+<tr><td>1</td><td>非叶子节点挂商品</td><td>C00 (<code>is_leaf=0</code>) 挂 349,701 行</td></tr>
+<tr><td>2</td><td>DEPRECATED 但仍在树中</td><td>9 个（C0001~C0009）</td></tr>
+<tr><td>3</td><td>空叶子（ACTIVE）</td><td>3 个（C0792 / C0798 / C0801）</td></tr>
+<tr><td>4</td><td>类目名是纯编码</td><td>9 个（<code>03000106</code> 等）+ 1 个 <code>555</code>（品牌）</td></tr>
+<tr><td>5</td><td><code>attr_template_id</code> 空串</td><td>10 个（应为 NULL）</td></tr>
+<tr><td>6</td><td>有效属性模板绑定</td><td class="bad">0 个</td></tr>
+<tr><td>7</td><td>ID 长度不一</td><td>3 位 13 个 / 5 位 156 个 / 6 位 3 个</td></tr>
+<tr><td>8</td><td>父子同名</td><td>1 处（C09 饮料 / C0902 饮料）</td></tr>
+<tr><td>9</td><td><code>category_path</code> 与父子关系不一致</td><td class="ok">0 处（这项健康）</td></tr>
+</table>
+
+<hr>
+<p class="small">全部数据由 <code>goods_mdm</code>（PostgreSQL 14）实时查询得出，未引用历史报告。诊断全程只读，<strong>未改动任何数据</strong>。<br>
+实测脚本：<code>/tmp/dsh_cat*.py</code>、<code>/tmp/dsh_leaf.py</code>、<code>/tmp/dsh_tree.py</code><br>
+关联：《商品分类体系扩充方案》（11-22）、《食品类质量识别与出桶治理方案 v1.0》（11-24）</p>
+
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商品分类三维度检查报告（第四轮 · R10后）</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:960px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.7;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #3498db;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:36px;border-left:4px solid #3498db;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:14px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;}
+  th{background:#eaf2f8;}
+  .ok{color:#1e8449;font-weight:600;}
+  .bad{color:#c0392b;font-weight:600;}
+  .warn{color:#b9770e;font-weight:600;}
+  .metric{display:inline-block;background:#eaf2f8;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#2c6e9e;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:10px 0;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:13px;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+</style>
+</head>
+<body>
+
+<h1>商品分类三维度检查报告（第四轮 · R10 后）</h1>
+<p class="small">检查时间：2026-11-23 ｜ 数据范围：主档 4,325,381 条（已分类 4,129,605）｜ 方式：只读审计 + AI 大样本逐条判读（427 条）+ AI 判词量化预览 ｜ 前序：R8→R9→R10（累计修复 ≈18.6 万条）</p>
+
+<h2>一、总体结论</h2>
+<div>
+  <span class="metric">一致性 8 项对账 <b>全绿 ✔</b></span>
+  <span class="metric">保守回检 <b>3.12%</b>（词典口径）</span>
+  <span class="metric">AI 判读加权错分率 <b>≈12.8%</b>（较上轮 14.3% ↓1.5pp）</span>
+  <span class="metric">AI 判词可立即修复 <b>≈1.75 万条</b></span>
+</div>
+<div class="note"><b>R10 成效验证（桶内错分率环比）：</b>C0408 家电 55%→<b>18%</b>、C0104 炒货 33%→<b>0%</b>、C0401 日化 7%→<b>0%</b>、C0101 零食 30%→<b>23%</b>。零错分桶扩大至 15 个：C1001 服饰、C0201 白酒、C0107 调味、C0103 烘焙、C0104 炒货、C0402 纸品、C0203 啤酒、C0204 米酒、C0504 母婴奶瓶、C0503 纸尿裤、C1101 数码、C1002 家纺、C0202 红酒、C0505 玩具、C0601 文具（除图书口径）。剩余错分继续向深层长尾收敛。</div>
+
+<h2>二、一致性 —— 8 项对账全绿 ✔</h2>
+<table>
+<tr><th>检查项</th><th>结果</th></tr>
+<tr><td>path 结构 / category_id 合法性 / D级三方对齐（196,209 精确）/ 置信约定 / 僵尸残留</td><td class="ok">全部零异常</td></tr>
+<tr><td>等级分布</td><td>A 3,098,816 / B 864,081 / C 166,275 / D 196,209</td></tr>
+<tr><td>桶规模（R10 迁移后）</td><td>C0101 586,172 / C0409 312,209 / C0408 102,328 / C0104 66,677 / C0903 46,369 / C0403 49,852</td></tr>
+</table>
+
+<h2>三、准确性 —— AI 大样本判读（427 条，44 桶按比例）</h2>
+<table>
+<tr><th>指标</th><th>本轮</th><th>上轮</th><th>趋势</th></tr>
+<tr><td>未加权桶平均错分率</td><td class="bad">12.2%（52/427）</td><td>13.9%</td><td class="ok">↓</td></tr>
+<tr><td>按桶大小加权错分率</td><td class="bad">12.8%（折算 ≈52.7 万条）</td><td>14.3%</td><td class="ok">↓1.5pp</td></tr>
+<tr><td>保守回检（词典口径）</td><td class="warn">3.12%</td><td>3.229%</td><td class="ok">↓（强词 14,028 个）</td></tr>
+<tr><td>含边缘争议</td><td class="warn">30.0%</td><td>29.8%</td><td>持平</td></tr>
+</table>
+
+<h3>错分贡献 TOP6（加权折算）</h3>
+<table>
+<tr><th>桶</th><th>折算错分</th><th>桶内率</th><th>典型错位样例</th></tr>
+<tr><td>C0101 休闲零食</td><td class="bad">≈135,300</td><td class="bad">23%</td><td>刚哥好客白酒（→酒）、康师傅拉面/肥牛捞面（→速食）、护发素（→日化）、速冻汤圆（→冷冻）、蓝山咖啡/怀山粉/蛋白粉（→冲调）、新疆大枣（→粮油）、奶酪棒（→乳品）</td></tr>
+<tr><td>C0409 生活日用品</td><td class="bad">≈110,800</td><td class="bad">35%</td><td>三环铁锁/风批咀（→五金）、复写纸/考试必备（→文具）、电子计算机（→文具）、阿尔法蛋（→智能玩具）、津贝尿垫（→纸尿裤）、烟杆（→烟具）、钓鱼皇后（→渔具）、儿童帽（→服饰）</td></tr>
+<tr><td>C0601 文具</td><td class="warn">≈40,500</td><td class="warn">10%</td><td>图书类滞留（必刷题/优秀作文/教材划重点，无图书类目）、布鲁可张飞/植物大战僵尸（→玩具）、抽纸（→纸品）</td></tr>
+<tr><td>C0106 粮油</td><td class="warn">≈38,700</td><td class="warn">36%</td><td>坚果礼盒（→炒货）、香酥脆枣/肉脂渣（→零食）、焖饭酱汁（→调味）、海鸭蛋（→蛋类）</td></tr>
+<tr><td>C0305 奶粉婴幼</td><td class="bad">≈23,600</td><td class="bad">100%</td><td>手撕鸡柳（→零食）、羊肉片（→生鲜）——样本 2/2 全错，桶已被杂项占据</td></tr>
+<tr><td>C0404 衣物清洁</td><td class="warn">≈22,800</td><td class="warn">50%</td><td>登喜路皮带/真皮腰带（→服饰）</td></tr>
+</table>
+
+<h2>四、合理性 —— 新发现模式（AI 判词量化，只读）</h2>
+<h3>🔴 R11 判词可立即修复 ≈1.75 万条</h3>
+<table>
+<tr><th>#</th><th>模式</th><th>命中</th><th>目标</th></tr>
+<tr><td>1</td><td>C0101 冲调饮品滞留（咖啡/蛋白粉/奶昔/藕粉/麦片，需排除"咖啡糖"）</td><td>4,331</td><td>C0904</td></tr>
+<tr><td>2</td><td>C0101 方便速食滞留（拉面/拌面/酸辣粉/捞面）</td><td>3,146</td><td>C0105</td></tr>
+<tr><td>3</td><td>C0305 奶粉桶被肉类占据（鸡柳/羊肉片/肉片）</td><td>1,705</td><td>C0101/C0301</td></tr>
+<tr><td>4</td><td>C0903 茶叶桶混入饮料（今麦郎冰红茶/果汁/汽水）</td><td>1,236</td><td>C0902</td></tr>
+<tr><td>5</td><td>C0101 速冻食品滞留（水饺/汤圆/馄饨）</td><td>1,467</td><td>C0304</td></tr>
+<tr><td>6</td><td>C1201 保健桶混入真药品（口服液）</td><td>850</td><td>D</td></tr>
+<tr><td>7</td><td>C0102 糖果桶混入饼干/沙琪玛</td><td>901</td><td>C0103</td></tr>
+<tr><td>8</td><td>C0101 大枣干果（→C0106）+ 奶酪棒（→C0901）+ 白酒（→C0201）+ 护发素（→C0401）</td><td>2,293</td><td>各归属</td></tr>
+<tr><td>9</td><td>C0409 五金滞留（铁锁/挂锁/风批/批头）</td><td>441</td><td>C1102</td></tr>
+<tr><td>10</td><td>C0409 玩具滞留（遥控车/机器人/早教机/故事机）</td><td>206</td><td>C0505</td></tr>
+<tr><td>11</td><td>C0409 计算器/电子计算机（→C0601）+ 帽类（→C1001）+ 尿垫（→C0503）+ 渔具（→暂存）+ 烟具（→C0700）</td><td>290</td><td>各归属</td></tr>
+<tr><td>12</td><td>C0404 皮带腰带滞留</td><td>328</td><td>C1001</td></tr>
+<tr><td>13</td><td>零散：C0603 泡泡糖/积木 161、C0106 坚果礼盒/脆枣 140、C0301 山楂/麻薯 41、C0904 板栗 28</td><td>370</td><td>各归属</td></tr>
+</table>
+
+<h3>🟡 口径决策项（不变 + 新增）</h3>
+<ul>
+<li><b>图书无类目：</b>C0601/C0602 图书滞留约 8+ 万折算（教辅/名著/练习册）——建议新增"图书音像"类目后一次性迁出</li>
+<li><b>杯壶双桶：</b>C0407 与 C0409 各有保温杯/水杯——建议统一至 C0407</li>
+<li><b>电池归属：</b>C0408 vs C1102 vs C1101 三桶分散——建议统一</li>
+<li><b>渔具：</b>钓鱼竿/鱼饵/渔具约数百条散布 C0409/C0101——无对应类目，建议归 C1102 或新增</li>
+</ul>
+
+<h2>五、下一步建议（R11）</h2>
+<table>
+<tr><th>层级</th><th>内容</th><th>预估</th><th>前置</th></tr>
+<tr><td><b>P1 判词批量</b></td><td>按第四节 13 项模式生成封闭判词（含排除词+熔断），R8/R9/R10 同款流程</td><td>≈1.75 万条</td><td>无</td></tr>
+<tr><td><b>P2 AI 名称级终审</b></td><td>六大残留桶长尾 AI 逐条裁定（R7 模式，准确率 94.2%）；图书类目决策后可一次性处理 8+ 万条</td><td>20~40 万条</td><td>AI 送模合规确认</td></tr>
+<tr><td><b>P3 口径决策</b></td><td>图书类目新增、杯壶统一、电池归属、渔具处置</td><td>视决策</td><td>业务确认</td></tr>
+</table>
+<div class="note"><b>趋势判断：</b>三轮判词修复（R8 6.3万→R9 7.8万→R10 4.5万→R11 预估 1.75万）呈递减收敛，规则判词已接近极限（每轮收益约减半）。P1 执行后全量错分率预计 12.8%→<b>≈11%</b>；剩余 ~45 万条长尾必须依赖 P2 AI 名称级终审才能突破至 2%~4%。</div>
+
+<h2>六、审计物料归档</h2>
+<ul>
+<li>抽样明细：governance/output/r11_sample420.json ｜ 判词预览：output/r11_preview_result.json</li>
+<li>本报告：governance/output/商品分类三维度检查报告第四轮_R10后_20261123.html（副本归档至 docs/implementation）</li>
+<li>本轮全程只读，未改动任何数据</li>
+</ul>
+
+</body>
+</html>

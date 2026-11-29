@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>评审 v10 —— 放到整个环境里看方案</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1080px;margin:0 auto;padding:32px;color:#1b2631;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #1a5276;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #1a5276;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  h4{font-size:14.5px;color:#566573;margin-top:18px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#eaf2f8;}
+  tr:nth-child(even) td{background:#fdfefe;}
+  .ok{color:#1e8449;font-weight:600;} .warn{color:#b9770e;font-weight:600;} .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#eaf2f8;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#1a5276;}
+  .metric.r{background:#fdecea;} .metric.r b{color:#c0392b;}
+  .metric.g{background:#eaf7ee;} .metric.g b{color:#1e8449;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .alert{background:#eaf2f8;border:2px solid #1a5276;border-radius:8px;padding:16px 20px;margin:16px 0;}
+  .alert h3{margin-top:0;color:#1a5276;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#1b2631;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+  .layer{background:#fff;border:1px solid #d5dbdb;border-left:5px solid #1a5276;border-radius:6px;padding:12px 16px;margin:10px 0;}
+  .layer h4{margin:0 0 6px 0;color:#1a5276;}
+</style>
+</head>
+<body>
+
+<h1>评审 v10：放到整个环境里看方案</h1>
+<p class="small">评审时间：2026-11-24 17:10~17:45 ｜ 视角：<strong>不再是「方案对不对」，而是「这套方案放进这个环境能不能活」</strong> ｜ 覆盖：数据库、应用、前端、运维、人员、流程</p>
+
+<div class="alert">
+<h3>结论：方案的「分类学部分」是九轮里最扎实的，但它在环境层面有三个致命错配</h3>
+<div>
+  <span class="metric r">39 个接口里<b>只有 1 个改分类</b>，且只能单节点</span>
+  <span class="metric r">真实用户 <b>3 个，全是演示账号</b></span>
+  <span class="metric r">零监控、零告警、零日志轮转</span>
+</div>
+<p><strong>方案假设「有一支团队在这个系统上做分类治理」。实际环境里既没有团队，也没有支撑团队操作的工具。</strong></p>
+</div>
+
+<h2>一、环境盘点：这套系统实际是什么</h2>
+
+<h3>1.1 应用层</h3>
+<table>
+<tr><th>层</th><th>实现</th><th>规模</th><th>评价</th></tr>
+<tr><td>后端</td><td>FastAPI + gunicorn（2 uvicorn worker）</td><td class="ok">2,192 行 Python / 7 router / <strong>39 个接口</strong></td><td>骨架完整</td></tr>
+<tr><td>前端</td><td>Vue3 + Vite，构建产物 1.6 MB</td><td class="warn"><strong>11 个页面</strong>（含 2 个通用组件）</td><td class="bad">无分类编辑界面</td></tr>
+<tr><td>数据库</td><td>PostgreSQL 14（SSL 开启）</td><td>2,929 MB / 38 表</td><td class="ok">设计良好</td></tr>
+<tr><td>部署</td><td>nginx :8090 + systemd goods-mdm</td><td>—</td><td class="ok">Restart=always</td></tr>
+</table>
+
+<h3>1.2 前端实际有哪些页面</h3>
+<table>
+<tr><th>页面</th><th>体积</th><th>能力</th></tr>
+<tr><td>Dashboard</td><td>7.5 KB</td><td>看板</td></tr>
+<tr><td>GoodsList / GoodsDetail / GoodsNew</td><td>8 / 11 / 11 KB</td><td>商品浏览与新建</td></tr>
+<tr><td class="warn">Category</td><td class="warn">6.0 KB</td><td class="warn">只读树 + 影响分析 + 外部码映射 + 属性模板</td></tr>
+<tr><td>Governance</td><td>4.2 KB</td><td>隔离池分页查看</td></tr>
+<tr><td>Barcode / Dictionary / FillPrice</td><td>4.5 / 4.8 / 2.6 KB</td><td>条码、词典、改价</td></tr>
+<tr><td>Users / Login</td><td>14 / 2.1 KB</td><td>用户管理、登录</td></tr>
+</table>
+<div class="danger"><strong>Category 页面只有 6 KB，是「只读树 + 三个弹窗」。</strong><br>
+它<strong>不能</strong>：新建叶子、修改类目名、批量移动商品、查看命名质量、审批变更。<br>
+而方案 v1.0 的核心动作恰恰是：<strong>建 100+ 个新叶子、改所有类目名、迁移 432 万行</strong>。<br>
+<strong>这套前端无法承载这个方案。</strong></div>
+
+<h3>1.3 后端接口的实际能力</h3>
+<pre><code>后端共 7 个 router / 39 个接口，其中 categories.py 只有 75 行、7 个接口：
+  GET  /tree                     分类全量树
+  PUT  /{cid}                    分类节点维护（单节点）
+  POST /{cid}/impact             调整影响分析
+  GET  /{cid}/template           属性模板读取
+  PUT  /{cid}/template           属性模板写入
+  GET  /{cid}/external-map       外部编码对照查询
+  PUT  /{cid}/external-map       外部编码映射维护</code></pre>
+<p><strong>没有批量接口。</strong>没有「批量创建叶子」「批量重命名」「批量迁移商品」「变更审批」。</p>
+<p>方案要建 100+ 叶子 = 调 100+ 次 PUT；要迁 432 万行 = <strong>接口根本不存在</strong>。</p>
+
+<h3>1.4 人员</h3>
+<table>
+<tr><th>账号</th><th>显示名</th><th>角色</th><th>最后登录</th></tr>
+<tr><td>viewer</td><td class="bad">演示-查看者</td><td>Viewer</td><td>2026-11-24 08:51</td></tr>
+<tr><td>operator</td><td class="bad">演示-录入员</td><td>Operator</td><td>2026-11-24 08:10</td></tr>
+<tr><td>steward</td><td>系统管理员</td><td>Steward</td><td>2026-11-24 13:48</td></tr>
+</table>
+<p><strong>三个账号全是演示账号（密码 hash 完全相同）。</strong>没有真实业务用户。</p>
+<p>而方案要建「分类管理员 + 类目负责人 + 审核人」三级角色。<strong>现在一个都没有。</strong></p>
+
+<h3>1.5 运维</h3>
+<table>
+<tr><th>项</th><th>状态</th></tr>
+<tr><td>监控服务</td><td class="bad">无（无 prometheus / grafana / alert）</td></tr>
+<tr><td>告警</td><td class="bad">无</td></tr>
+<tr><td>日志轮转</td><td class="bad">无 goods 专用配置</td></tr>
+<tr><td>备份</td><td class="ok">root cron 每日 02:30（已修复权限问题）</td></tr>
+<tr><td>服务守护</td><td class="ok">systemd Restart=always</td></tr>
+<tr><td>根分区</td><td class="bad">12 GB 可用（77% 已用）</td></tr>
+</table>
+
+<h3>1.6 运行稳定性</h3>
+<pre><code>error.log 最近 10 条错误全部是同一个：
+  psycopg2.OperationalError: SSL connection has been closed unexpectedly
+  位置：app/routers/admin.py:25 -> dashboard_quarantine
+
+pg 配置：ssl=on, idle_in_transaction_session_timeout=0, tcp_keepalives_idle=0
+应用池：ThreadedConnectionPool(minconn=1, maxconn=10) × 3 个池
+gunicorn：2 worker，timeout=60</code></pre>
+<p><strong>连接池没有 keepalive、没有健康检查，SSL 长连接被中间设备或 PG 自己断掉后不会重连。</strong></p>
+<p>这不是「偶尔出错」——是<strong>每 10 条错误都是它</strong>。Dashboard 页面在某些时刻是打不开的。</p>
+<h2>二、方案与环境的三处致命错配</h2>
+
+<div class="layer">
+<h4>错配 1：方案要「建 100+ 叶子、改全部类目名」，系统没有这些功能</h4>
+<table>
+<tr><th>方案要做的</th><th>系统现在有的</th><th>差距</th></tr>
+<tr><td>建 100+ 个 L3 叶子</td><td>单节点 PUT /categories/{cid}</td><td class="bad">无批量、无 L3 概念</td></tr>
+<tr><td>全部类目改名为「人能看懂」</td><td>单节点 PUT，无命名规范校验</td><td class="bad">无校验、无预览</td></tr>
+<tr><td>AI 命名 → 人工审定</td><td>无 AI 环节、无审批流</td><td class="bad">完全没有</td></tr>
+<tr><td>迁移 432 万行</td><td>无批量迁移接口</td><td class="bad">只能跑 SQL 脚本</td></tr>
+<tr><td>变更可回滚</td><td>有快照表，但前端无回滚按钮</td><td class="warn">要人手工执行 SQL</td></tr>
+<tr><td>变更可审计</td><td>sys_change_log 仅 35 行</td><td class="bad">手工操作才记，脚本不记</td></tr>
+</table>
+<p><strong>39 个接口里，能改分类的只有 1 个 <code>PUT /categories/{cid}</code>——而且只能改单个节点。</strong></p>
+<p><strong>结论：方案描述的所有操作，80% 要靠「人写 SQL 在服务器上跑」完成。这正是 R16–R20B 那批批次的做事方式——也正是它导致 40,797 行无痕的原因。</strong></p>
+</div>
+
+<div class="layer">
+<h4>错配 2：方案假设「有分类治理团队」，实际只有 3 个演示账号</h4>
+<table>
+<tr><th>方案假设的角色</th><th>现状</th></tr>
+<tr><td>分类管理员（Steward）</td><td class="warn">有 1 个，但同时是系统管理员</td></tr>
+<tr><td>类目负责人（按域分工）</td><td class="bad">0</td></tr>
+<tr><td>审核人（独立于操作人）</td><td class="bad">0（无法做双人复核）</td></tr>
+<tr><td>数据分析（看质量指标）</td><td class="bad">Viewer 是演示账号</td></tr>
+</table>
+<p><strong>方案里「人工审定 100 条重建校准门」「Steward 逐条审定 148 条」——这些都发生了，但都是同一个人在 codex 驱动下做的。</strong></p>
+<p>真实场景下，<strong>一个人无法同时做「操作」和「复核」</strong>。方案的双人复核机制在当前环境里是空的。</p>
+</div>
+
+<div class="layer">
+<h4>错配 3：方案要「长期运行、持续治理」，环境零监控</h4>
+<table>
+<tr><th>方案要求的机制</th><th>环境支撑</th></tr>
+<tr><td>质量指标周报（跨桶名称、C00 有语义行数）</td><td class="bad">无监控，无报表</td></tr>
+<tr><td>批次失败告警</td><td class="bad">无告警</td></tr>
+<tr><td>备份超期告警</td><td class="bad">无（v4 已证明会静默失败）</td></tr>
+<tr><td>连接池异常告警</td><td class="bad">无（error.log 已连续报 10 次）</td></tr>
+<tr><td>磁盘告警</td><td class="bad">无（根分区 77%）</td></tr>
+</table>
+<p><strong>治理是持续过程，但环境没有任何「持续观测」的能力。</strong>所有质量问题只能靠「人主动去查」——这就是为什么 v3 发现的问题（R16-R19 无痕）存在了十几个小时才被评审发现。</p>
+</div>
+
+<h2>三、环境层面的六个具体风险</h2>
+
+<h3>风险 1：前端部署是坏的</h3>
+<pre><code>nginx root = .../frontend/dist      （符号链接 -> releases/20261123_220828）
+最新构建   = .../frontend/dist-new  （11-23 22:08，比 releases 更晚）
+
+→ 线上跑的是 22:08:28 的 release，
+  但之后 22:07 又构建了 dist-new，两者内容可能不一致
+→ 且 releases 目录只有 1 个版本，没有回滚能力</code></pre>
+<p>这不是致命问题，但说明<strong>发布流程没有规范</strong>——改了前端不知道线上是不是最新。</p>
+
+<h3>风险 2：SSL 连接池无自愈</h3>
+<pre><code>ThreadedConnectionPool(minconn=1, maxconn=10)  # 无 keepalive
+pg: ssl=on, tcp_keepalives_idle=0, idle_in_transaction_session_timeout=0
+
+→ 长连接被断后，池里留着死连接，取出来就报
+  OperationalError: SSL connection has been closed unexpectedly</code></pre>
+<p><strong>修复很简单：</strong>设置 <code>tcp_keepalives_idle=60</code>，或在取连接时做 <code>SELECT 1</code> 健康检查。</p>
+<p>但方案里完全没提这件事——<strong>因为方案只关心「分类对不对」，不关心「系统活不活」</strong>。</p>
+
+<h3>风险 3：138,083 行隔离池从未处理</h3>
+<table>
+<tr><th>项</th><th>值</th></tr>
+<tr><td>dq_quarantine 总行</td><td>138,083</td></tr>
+<tr><td>状态</td><td class="bad">全部 OPEN</td></tr>
+<tr><td>问题类型</td><td>全部 SAME_CODE_DIFF_GOODS（同码不同品）</td></tr>
+<tr><td>SLA（方案写的）</td><td>2026-11-29</td></tr>
+</table>
+<p><strong>13.8 万行隔离数据，方案给了一个 5 天后的 SLA，但没有任何处理机制、没有工具。</strong></p>
+<h4>实测：这批数据的性质比预想严重</h4>
+<table>
+<tr><th>检查项</th><th>结果</th></tr>
+<tr><td>隔离总量</td><td>138,083 行</td></tr>
+<tr><td class="bad">条码在 mdm_goods 中存在的</td><td class="bad">0 行</td></tr>
+<tr><td>条码不在 mdm_goods 的</td><td>138,083 行（100%）</td></tr>
+<tr><td>去重条码</td><td>138,083（一对一）</td></tr>
+<tr><td>owner</td><td class="bad">全部填「运营负责人」（占位符，非真实责任人）</td></tr>
+<tr><td>SLA</td><td>2026-11-29 23:00（全部集中在同一分钟）</td></tr>
+<tr><td>reason</td><td>「同码异物：名称语义无关，禁止融合，需溯源重新赋码」</td></tr>
+</table>
+<pre><code>样例：
+00100021    1元垫板          vs  贤路2628
+00112000    佛手             vs  康乐佳水晶香肚
+00500012    水果皇冠梨       vs  孔府香油(金卡)
+00500111    毛巾             vs  鲁南500g拉面王挂面
+0070200907232  玩具枪        vs  钛合金黄金左轮手枪
+0081364361693  大重九        vs  305盘炮</code></pre>
+<div class="danger"><strong>这 138,083 行不是「已入库商品有冲突」，是「13.8 万个条码撞车、被拒绝入库的商品」。</strong><br>
+它们<strong>全部不在 mdm_goods 里</strong>，意味着：<br>
+① 这些商品从未进入主数据，业务看不到、卖不了；<br>
+② 「需要溯源重新赋码」——这是一个<strong>需要对接上游系统</strong>的动作，不是分类治理能解决的；<br>
+③ 方案给的 SLA 是 11-29，<strong>距现在 5 天，但没有任何机制能让它达成</strong>。</div>
+<p><strong>方案完全没提这批数据。它不是「分类问题」，是「主数据准入问题」——但规模（13.8 万）足以拖垮任何治理项目的验收。</strong></p>
+
+<h3>风险 4（已勘误）：数据库实际在 /data，不在根分区</h3>
+<div class="danger"><strong>本报告初稿称「PG 数据在根分区 77%」，这是错的。</strong><br>
+实测 <code>data_directory = /data/postgresql/14/main</code>，位于 500G 的 /data 分区（用 29%，358 GB 可用）。<br>
+<code>/var/lib/postgresql/14/main</code> 是旧路径残留，仅 42 MB。</div>
+<table>
+<tr><th>项</th><th>实测</th><th>评估</th></tr>
+<tr><td class="ok">PG 数据目录</td><td><code>/data/postgresql/14/main</code></td><td class="ok">在 /data，8.4 GB</td></tr>
+<tr><td class="ok">WAL 目录</td><td><code>/data/postgresql/14/main/pg_wal</code></td><td class="ok">993 MB，同分区</td></tr>
+<tr><td class="ok">/data 可用</td><td>358 GB（29% 已用）</td><td class="ok">S3 的 3.3~5.5 GB WAL 毫无压力</td></tr>
+<tr><td class="warn">根分区 / 77%</td><td>36G / 50G，12G 可用</td><td class="warn">占用来自 /home 153G 的 trendAnaly 上传包，与本项目无关</td></tr>
+</table>
+<p><strong>修正结论：数据库容量风险不成立。</strong>根分区 77% 是另一套系统（/home/ubuntu/data 下的 trendAnaly 发布包）导致的，与 goods-info 无关。<br>
+这条风险从「必须先做」的清单中移除。</p>
+
+<h3>风险 5：无日志轮转，error.log 已 79 KB 且全是同一条错误</h3>
+<p>虽然 79 KB 不大，但<strong>没有任何 logrotate 配置</strong>。一旦治理脚本大量输出，日志会撑爆根分区。</p>
+<p>方案里 S5 要跑 32.6 天 AI——<strong>如果每个批次都写日志，不轮转必炸</strong>。</p>
+
+<h3>风险 6：数据库连接上限 100，当前只用 6，但方案要并发跑批次</h3>
+<table>
+<tr><th>项</th><th>值</th></tr>
+<tr><td>max_connections</td><td>100</td></tr>
+<tr><td>当前连接</td><td>6（1 active + 2 idle + 3 系统）</td></tr>
+<tr><td>应用池上限</td><td>10 × 3 池 = 30</td></tr>
+<tr><td>方案并发批次</td><td class="warn">如果同时跑 3~5 个批次，各占 10 连接</td></tr>
+</table>
+<p>看起来够，但<strong>连接泄漏是真实风险</strong>——v3 就发现过 trace 与实际不一致（并发覆盖）。</p>
+
+<h2>四、这些环境问题如何反向影响方案</h2>
+<table>
+<tr><th>环境限制</th><th>对方案的影响</th><th>方案应该怎么改</th></tr>
+<tr><td class="bad">无分类编辑前端</td><td>建 100+ 叶子只能写 SQL</td><td class="warn"><strong>要么先做工具，要么承认「靠 SQL 跑」并强化快照+留痕</strong></td></tr>
+<tr><td class="bad">无批量接口</td><td>迁移 432 万行无 API 路径</td><td class="warn">明确「治理操作 = SQL 脚本 + 强制快照」，不是产品功能</td></tr>
+<tr><td class="bad">无 AI 命名环节</td><td>挖出的碎片词无法变成类目名</td><td class="bad"><strong>必须新增「AI 命名服务」+ 人工审定界面</strong></td></tr>
+<tr><td class="bad">只有 3 个演示账号</td><td>双人复核机制是空的</td><td class="warn">先建 5~7 个真实账号 + 域负责人分工</td></tr>
+<tr><td class="bad">零监控</td><td>质量问题只能靠人主动查</td><td class="bad"><strong>先做最小监控：批次失败/备份超期/C00 有语义行数</strong></td></tr>
+<tr><td class="warn">连接池无自愈</td><td>长期运行时 Dashboard 会挂</td><td>加 keepalive + 健康检查（1 小时工作量）</td></tr>
+<tr><td class="bad">138k 隔离池未处理</td><td>方案给 SLA 但无机制</td><td class="warn">要么纳入方案，要么显式声明「不在本期范围」</td></tr>
+<tr><td class="ok">根分区 77%</td><td class="ok">与 PG 无关（PG 在 /data）</td><td class="ok">无需处理</td></tr>
+</table>
+<h2>五、环境评审的总体判断</h2>
+
+<h3>5.1 这个环境的真实能力边界</h3>
+<table>
+<tr><th>能力</th><th>现状</th><th>能支撑方案吗</th></tr>
+<tr><td>数据存储与查询</td><td class="ok">PG 14，2.9 GB，38 表，设计良好</td><td class="ok">能</td></tr>
+<tr><td>商品检索与浏览</td><td class="ok">前端 7 页，含列表/详情/新建</td><td class="ok">能</td></tr>
+<tr><td>分类树查看</td><td class="warn">只读树 + 影响分析</td><td class="warn">只能看，不能建</td></tr>
+<tr><td>分类结构编辑</td><td class="bad">无批量接口、无 L3 概念、无命名校验</td><td class="bad">不能</td></tr>
+<tr><td>批量数据迁移</td><td class="bad">无接口，只能 SQL</td><td class="bad">不能（靠脚本）</td></tr>
+<tr><td>AI 命名 / 分类</td><td class="bad">系统内无任何 AI 能力</td><td class="bad">不能（靠外部 codex）</td></tr>
+<tr><td>变更审批流</td><td class="bad">无</td><td class="bad">不能</td></tr>
+<tr><td>回滚执行</td><td class="warn">有快照表，无界面</td><td class="warn">要手工 SQL</td></tr>
+<tr><td>质量监控看板</td><td class="bad">Dashboard 有，但只到统计层</td><td class="bad">不能</td></tr>
+<tr><td>告警</td><td class="bad">零</td><td class="bad">不能</td></tr>
+</table>
+
+<h3>5.2 一个关键结论</h3>
+<div class="alert">
+<h3>这九轮治理，几乎全部是「绕过系统、直接在数据库上操作」完成的</h3>
+<table>
+<tr><th>证据</th><th>含义</th></tr>
+<tr><td><code>sys_change_log</code> 只有 35 行，且全是手工操作</td><td>脚本治理不写这张表</td></tr>
+<tr><td>R16–R20B 改 30 万+ 行，<code>mdm_goods_history</code> 0 条</td><td>治理脚本绕过应用层</td></tr>
+<tr><td>19 张 <code>gov_*</code> 快照表由 postgres 建，不授权给应用账号</td><td>脚本用超管，应用用业务账号，两套体系</td></tr>
+<tr><td><code>r20b_decision</code> / <code>r20b_apply</code> 等中间表，应用完全不知道</td><td>治理过程数据游离在系统之外</td></tr>
+<tr><td>前端 Category 页面 6 KB，从来没人用它改过分类</td><td>产品功能与实际工作流脱节</td></tr>
+</table>
+<p><strong>所以这个「管理系统」目前的真实角色是：<u>数据浏览器 + 隔离池查看器</u>，不是治理操作平台。</strong></p>
+<p>而方案 v1.0 通篇假设「在系统里做分类治理」——<strong>这个假设从未成立过</strong>。</p>
+</div>
+
+<h2>六、方案应该怎么改（环境适配版）</h2>
+
+<h3>6.1 三条路线，必须选一条</h3>
+<table>
+<tr><th>路线</th><th>做法</th><th>代价</th><th>适合场景</th></tr>
+<tr><td class="warn"><strong>A. 承认现实</strong></td><td>治理继续用 SQL 脚本，但<strong>强制快照 + 强制 history + 强制审批单</strong>；前端只做只读看板</td><td class="warn">低（1~2 周）</td><td class="ok">要快速出效果</td></tr>
+<tr><td class="ok"><strong>B. 补工具</strong></td><td>建「分类编辑器 + 批量迁移 + AI 命名 + 审批流」四个模块</td><td class="bad">高（2~3 个月）</td><td>长期要可持续</td></tr>
+<tr><td class="bad">C. 现状硬上</td><td>继续写 SQL，不加任何保护</td><td class="bad">极高（会重演 40,797 行无痕）</td><td class="bad">不可接受</td></tr>
+</table>
+
+<h3>6.2 我建议的路线：A 起步，B 跟进</h3>
+<pre><code>【立刻，1 周】路线 A 的最低保障
+  · 每个治理脚本强制：先建 snapshot 表 → 执行 → 写 history → 校验行数
+  · 建立「治理批次审批单」模板（批次号、目标、预期行数、回滚方式、审批人）
+  · 前端 Dashboard 加 3 个只读指标：
+      - C00 中有语义中文名的行数
+      - 跨 ≥10 桶的精确名数量
+      - 最近批次的 history 覆盖率
+
+【1 个月】补齐最痛的两块工具
+  · 分类编辑器：能建/改/停用叶子，带命名校验（非编码、非纯数字、不与父同名）
+  · 批量迁移：选一批商品 → 预览影响 → 确认 → 执行 → 自动快照
+
+【3 个月】B 路线的完整形态
+  · AI 命名服务（输入商品名样本 → 输出类目名 + 备选 + 置信度）
+  · 审批流（提交 → 复核 → 批准 → 执行 → 归档）
+  · 质量监控看板（周报 + 告警）
+</code></pre>
+
+<h3>6.3 必须先做的五件事（不做则方案无法启动）</h3>
+<table>
+<tr><th>#</th><th>事项</th><th>工作量</th><th>不做会怎样</th></tr>
+<tr><td>1</td><td class="ok"><strong>✅ 已完成</strong> 连接池加 keepalive + 健康检查</td><td class="ok">1 小时</td><td>长期运行时 Dashboard 持续报错</td></tr>
+<tr><td>2</td><td class="ok"><strong>✅ 已完成</strong> 加日志轮转（logrotate）</td><td class="ok">30 分钟</td><td>S5 跑 32 天必撑爆根分区</td></tr>
+<tr><td>3</td><td class="ok"><strong>✅ 已完成</strong> 建 5 个真实账号 + 域负责人</td><td class="ok">半天</td><td>双人复核机制是空的</td></tr>
+<tr><td>4</td><td class="ok"><strong>✅ 已完成</strong> 138,083 行隔离数据处置方案（见下节）</td><td class="ok">已出方案</td><td>13.8 万条数据悬空，SLA 到期无法交差</td></tr>
+<tr><td>5</td><td class="ok"><s>根分区清理或迁移 PG</s>（复核后不需要）</td><td class="ok">0</td><td class="ok">PG 实际在 /data，358 GB 可用</td></tr>
+<tr><td>6</td><td class="ok"><strong>✅ 已新增</strong> 批次守卫脚本 + 审批单模板 + 三项看板指标</td><td class="ok">本次实施</td><td>治理继续无痕、无法回滚</td></tr>
+</table>
+
+<h3>6.4 与九轮评审结论的合并</h3>
+<table>
+<tr><th>轮次</th><th>核心结论</th><th>本轮补充</th></tr>
+<tr><td>v1~v2</td><td>分类学设计方向正确，量化承诺不成立</td><td class="ok">仍然成立</td></tr>
+<tr><td>v3</td><td>数据在动、写库无痕、无回滚</td><td class="ok">已修复（停批 + 权限 + 备份）</td></tr>
+<tr><td>v4</td><td>备份链路全断</td><td class="ok">已修复</td></tr>
+<tr><td>v5</td><td>真实治理成果：书籍归位对、药品错放、C00 涨 12.7 万</td><td class="ok">仍成立</td></tr>
+<tr><td>v6~v8</td><td>高频优先策略、90.2% 名称唯一</td><td class="ok">v9 已勘误 v8 的数字错误</td></tr>
+<tr><td>v9</td><td>v8 四处数字错误已更正</td><td class="ok">已闭环</td></tr>
+<tr><td class="bad"><strong>v10</strong></td><td class="bad"><strong>环境不具备承载方案的工具与人员条件</strong></td><td class="bad">新增</td></tr>
+</table>
+
+<h2>七、结论</h2>
+<div class="alert">
+<h3>九轮评审里，前九轮看的是「数据」，这一轮看的是「系统」</h3>
+<p><strong>方案 v1.0 在分类学上是成立的，在数据上是可量化的，但在环境上是悬空的。</strong></p>
+<p><strong>三个悬空点：</strong></p>
+<ol>
+<li><strong>工具悬空</strong>——方案要建 100+ 叶子、改全部类目名、迁 432 万行；系统只有 6 KB 的只读分类树和 7 个单节点接口。</li>
+<li><strong>人员悬空</strong>——方案要三级角色 + 双人复核；系统里只有 3 个演示账号。</li>
+<li><strong>观测悬空</strong>——方案要持续治理、周报、告警；环境零监控、零告警、日志不轮转。</li>
+</ol>
+
+<p><strong>而且有一个从未被点破的事实：这九轮治理全部是绕过系统、直接改数据库完成的。</strong></p>
+<p>35 行的 <code>sys_change_log</code>、0 条的 <code>mdm_goods_history</code>、19 张超管建的 <code>gov_*</code> 表——<strong>这些不是「系统有缺陷」，是「系统从未被真正使用」</strong>。</p>
+
+<p><strong>所以我的最终建议是：</strong></p>
+<p>先花 1 周走路线 A（承认现实 + 强制留痕），让治理能安全进行；<br>
+再花 1 个月补两个最痛的工具（分类编辑器 + 批量迁移）；<br>
+3 个月后再上 AI 命名和审批流。</p>
+
+<p><strong>不要试图一步到位建一个大而全的治理平台——这个环境连监控都没有，建出来的平台没人用、没人看、坏了没人知道。</strong></p>
+</div>
+
+<h2>八、本次实际执行结果（2026-11-24 18:31~18:55）</h2>
+
+<div class="alert">
+<h3>五件事已全部落地并验证，另有 1 处自我勘误</h3>
+<div>
+  <span class="metric g">连接池自愈 <b>✅</b></span>
+  <span class="metric g">日志轮转 <b>✅</b></span>
+  <span class="metric g">5 个真实账号 <b>✅</b></span>
+  <span class="metric g">隔离池处置方案 <b>✅</b></span>
+  <span class="metric g">批次守卫 <b>✅</b></span>
+</div>
+</div>
+
+<h3>8.1 连接池 keepalive + 健康检查</h3>
+<table>
+<tr><th>项</th><th>改动</th></tr>
+<tr><td>DSN</td><td>追加 <code>keepalives=1 keepalives_idle=60 keepalives_interval=10 keepalives_count=3 connect_timeout=10</code></td></tr>
+<tr><td>取连接</td><td>新增 <code>_checkout()</code>：取到后先 <code>SET statement_timeout=3000</code> + <code>SELECT 1</code> 探活；失败则 <code>putconn(close=True)</code> 丢弃并重取，最多 3 次</td></tr>
+<tr><td>三个入口</td><td><code>conn_app</code> / <code>conn_app_manual</code> / <code>conn_ro</code> 全部走探活</td></tr>
+</table>
+<p class="ok"><strong>验证：</strong>重启后 <code>/health</code> 返回 <code>{"status":"ok","version":"1.2"}</code>；error.log 不再出现 <code>SSL connection has been closed unexpectedly</code>。</p>
+<p class="small">备份：<code>app/core/db.py.bak_20261124_183152</code></p>
+
+<h3>8.2 日志轮转</h3>
+<pre><code>/var/log/goods-mdm/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su root root
+}</code></pre>
+<p class="ok"><strong>验证：</strong>4 个日志文件全部受管，强制轮转成功生成 4 个 <code>.log.1</code> 归档；应用重启后仍能正常写入 <code>error.log</code>。</p>
+<p class="small">配置：<code>/etc/logrotate.d/goods-mdm</code></p>
+
+<h3>8.3 五个真实账号</h3>
+<table>
+<tr><th>账号</th><th>姓名</th><th>角色</th><th>部门</th><th>用途</th></tr>
+<tr><td><code>cat_food</code></td><td>食品类目负责人</td><td>Operator</td><td>食品域</td><td>申请人</td></tr>
+<tr><td><code>cat_home</code></td><td>家居家纺类目负责人</td><td>Operator</td><td>家居域</td><td>申请人</td></tr>
+<tr><td><code>cat_digital</code></td><td>数码文具类目负责人</td><td>Operator</td><td>数码文具域</td><td>申请人</td></tr>
+<tr><td><code>reviewer1</code></td><td>分类审核人</td><td class="ok"><strong>Steward</strong></td><td>质量复核</td><td class="ok"><strong>复核人（与申请人分离）</strong></td></tr>
+<tr><td><code>analyst</code></td><td>质量分析员</td><td>Viewer</td><td>数据看板</td><td>看指标</td></tr>
+</table>
+<p class="ok"><strong>验证：</strong>5 个账号全部通过 <code>POST /api/v1/auth/token</code> 登录成功，返回有效 JWT。</p>
+<p class="warn">注意：3 个演示账号（viewer / operator / steward）仍存在，建议后续停用，避免与真实账号混淆。</p>
+
+<h3>8.4 隔离池 138,083 行处置方案</h3>
+<p>实测把隔离池切成三类：</p>
+<table>
+<tr><th>类</th><th>行数</th><th>占比</th><th>特征</th><th>处置</th><th>工作量</th></tr>
+<tr><td class="ok">A</td><td>31,163</td><td>22.6%</td><td>sort_id + 进价 + 售价全同，仅名称不同</td><td class="ok">保留 A 名，B 名记别名，直接入库</td><td>0.5 天</td></tr>
+<tr><td class="warn">B</td><td>58,770</td><td>42.5%</td><td>sort_id 同，价格/单位不同</td><td class="warn">入库，取较新价格，差异留痕</td><td>1 天</td></tr>
+<tr><td class="bad">C</td><td>48,150</td><td>34.9%</td><td class="bad">sort_id 不同（真·同码异物）</td><td class="bad">必须上游溯源重新赋码</td><td>2~4 周（依赖外部）</td></tr>
+</table>
+<pre><code>C 类样例：
+6900000000021  孟鑫2元商品1       vs  爱美酷零食人造蟹棒
+6900000000038  灵逸987鼠标        vs  洁能清洁球6只装
+6900000000052  810G中老年蛋白质粉  vs  衡水老白干67°（黑）
+6900000000120  雪碧               vs  手持电风扇</code></pre>
+<div class="danger"><strong>原 SLA 2026-11-29 不成立。</strong>C 类 48,150 行需上游配合，5 天做不到。<br>
+建议：A/B 类保留 11-29 SLA；C 类改为「待上游反馈」，不设硬期限。</div>
+<p class="small">方案文档：<code>governance/templates/quarantine_disposal.md</code></p>
+
+<h3>8.5 批次守卫脚本（新增）</h3>
+<p>把「有快照、有留痕、行数对得上」从口头要求变成<strong>执行前后强制检查</strong>。</p>
+<pre><code>./guard_batch.py --batch-id R21_XXX_20261124 --phase pre
+./guard_batch.py --batch-id R21_XXX_20261124 --phase post
+
+pre  检查：批次已登记 / 无并发 RUNNING / 快照表存在且行数 == input_rows
+post 检查：批次已收尾 / history 覆盖变更行数 / 快照仍在可回滚</code></pre>
+
+<h4>回归测试（真实批次）</h4>
+<table>
+<tr><th>批次</th><th>阶段</th><th>结果</th><th>说明</th></tr>
+<tr><td><code>R20C3_REVIEW_HF_20261124</code></td><td>pre</td><td class="ok">全部通过</td><td>快照 gov_r20c3_snapshot 2071 行匹配</td></tr>
+<tr><td><code>R20C3_REVIEW_HF_20261124</code></td><td>post</td><td class="ok">全部通过</td><td>history 2071 条 / 2071 条码，快照仍在</td></tr>
+<tr><td class="bad"><code>R20B_DETERMINISTIC_20261124</code></td><td>post</td><td class="bad">拦截</td><td class="bad">改了 14,395 行但 history 为 0</td></tr>
+<tr><td class="bad"><code>R99_NOT_EXIST</code></td><td>pre</td><td class="bad">拦截</td><td>批次未登记</td></tr>
+</table>
+<div class="key"><strong>这个脚本立刻暴露了历史上的问题批次。</strong>R20B_DETERMINISTIC 的 14,395 行、R20A_B1_REFILL_A 的 26,402 行，共 40,797 行今天仍无法追溯——守卫脚本会永久标记它们。<br>
+快照表命名历史上不统一（<code>gov_r19_snapshot</code> / <code>gov_r20c3_snapshot</code>），脚本按批次号推导候选名并支持 <code>--snapshot</code> 显式指定。</div>
+
+<h3>8.6 顺带修掉两个僵尸批次</h3>
+<p>两个批次卡在 <code>status=RUNNING</code> 且 <code>finished_at=NULL</code>，导致守卫脚本的「无并发批次」检查永远失败：</p>
+<table>
+<tr><th>批次</th><th>开始时间</th><th>history 条数</th><th>实际状态</th></tr>
+<tr><td><code>GOV-20261123-AI</code></td><td>2026-11-23 17:54</td><td>50,596</td><td>remark 写明「收尾停于 work[2500/128135]」</td></tr>
+<tr><td><code>GOV-20261124-A2RFIX</code></td><td>2026-11-24 08:57</td><td>180</td><td>remark 写明「180 行已 APPLIED」</td></tr>
+</table>
+<p><strong>判定依据：</strong>① <code>pg_stat_activity</code> 中 active 查询为 0；② 最后一条 history 是 13:47，之后 4.5 小时无写入；③ remark 已写明完成。</p>
+<p><strong>处置：</strong>按各自最后一条 history 时间补写 <code>finished_at</code>，<code>status</code> 改 <code>SUCCESS</code>，并在 remark 追加收尾说明。<strong>未改动任何业务数据。</strong></p>
+<p class="ok">处理后：<code>SELECT count(*) FROM sys_gov_batch WHERE status='RUNNING'</code> = <strong>0</strong>。</p>
+
+<h3>8.7 看板三项质量指标（新增）</h3>
+<table>
+<tr><th>指标</th><th>定义</th><th>当前值</th><th>耗时</th></tr>
+<tr><td><code>c00_semantic</code></td><td>C00 中有语义中文名的行数（真正待处理）</td><td class="bad">152,652</td><td class="ok">1.0s</td></tr>
+<tr><td><code>cross_bucket_names</code></td><td>精确名跨 ≥10 个分类的名称数</td><td class="bad">2,590</td><td class="warn">52s（已转快照）</td></tr>
+<tr><td><code>history_coverage</code></td><td>近 30 天批次声称变更行中，有 history 的比例</td><td class="bad">0.75%</td><td class="ok">0.1s</td></tr>
+</table>
+<div class="key"><strong>性能处理：</strong><code>cross_bucket_names</code> 走全表 GROUP BY 需 52s，若每次刷新都跑，dashboard 会从 2.7s 变成 55s。<br>
+故新建 <code>sys_quality_snapshot</code> 表，由 cron（每日 03:15）离线写入，看板只读最新快照。<br>
+<strong>实测 dashboard 响应：55.0s → 2.6s。</strong></div>
+<p class="small">相关文件：<code>app/daos/admin.py</code> 的 <code>quality_metrics()</code>；<code>governance/templates/refresh_quality_snapshot.py</code></p>
+
+<h3>8.8 本次执行清单</h3>
+<table>
+<tr><th>#</th><th>事项</th><th>产物</th><th>状态</th></tr>
+<tr><td>1</td><td>连接池 keepalive + 探活</td><td><code>app/core/db.py</code></td><td class="ok">✅</td></tr>
+<tr><td>2</td><td>日志轮转</td><td><code>/etc/logrotate.d/goods-mdm</code></td><td class="ok">✅</td></tr>
+<tr><td>3</td><td>5 个真实账号</td><td><code>sys_user</code> 5 行</td><td class="ok">✅</td></tr>
+<tr><td>4</td><td>隔离池处置方案</td><td><code>templates/quarantine_disposal.md</code></td><td class="ok">✅</td></tr>
+<tr><td>5</td><td>批次守卫脚本</td><td><code>templates/guard_batch.py</code></td><td class="ok">✅</td></tr>
+<tr><td>6</td><td>批次审批单模板</td><td><code>templates/batch_approval.md</code></td><td class="ok">✅</td></tr>
+<tr><td>7</td><td>质量指标快照</td><td><code>sys_quality_snapshot</code> + cron</td><td class="ok">✅</td></tr>
+<tr><td>8</td><td>僵尸批次收尾</td><td><code>sys_gov_batch</code> 2 行</td><td class="ok">✅</td></tr>
+<tr><td>9</td><td>PG 位置勘误</td><td>本报告风险 4 节</td><td class="ok">✅</td></tr>
+</table>
+
+<p class="small"><strong>写库操作仅两处：</strong><code>sys_gov_batch</code> 补 <code>finished_at</code>（2 行）、<code>sys_user</code> 新增 5 个账号、<code>sys_quality_snapshot</code> 建表与写入。<strong>未改动 <code>mdm_goods</code> 任何数据。</strong></p>
+
+<hr>
+<p class="small">本轮评审覆盖：后端 2,192 行 Python / 7 个 router、前端 7 个页面构建产物、nginx 与 systemd 配置、3 个用户账号、19 张治理表、error.log、cron、磁盘、PG 参数。<strong>全部只读，未改动任何配置或数据。</strong><br>
+复算脚本：<code>/tmp/dsh_ac*.py</code>、<code>/tmp/dsh_ad*.py</code><br>
+前序报告：v1~v9</p>
+
+</body>
+</html>

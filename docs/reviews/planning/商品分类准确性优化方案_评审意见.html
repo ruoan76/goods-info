@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品分类准确性优化方案 · 评审意见</title>
+<style>
+:root{--ink:#1a2230;--sub:#5a6675;--line:#e2e7ee;--bg:#f7f9fc;--red:#c8382f;--green:#1f8a53;--amber:#b8791a;--blue:#2563b0;--violet:#7c3aed;--card:#fff;--soft:#eef2f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.72 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:36px 26px 90px}
+h1{font-size:27px;margin:0 0 6px}
+.lead{color:var(--sub);font-size:14px;margin-bottom:24px}
+h2{font-size:20px;margin:36px 0 14px;padding-bottom:9px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 21px;margin:13px 0}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:5px;color:#fff;margin-right:7px;vertical-align:middle}
+.t-p0{background:var(--red)}.t-p1{background:var(--amber)}.t-p2{background:var(--blue)}.t-ok{background:var(--green)}
+table{border-collapse:collapse;width:100%;margin:11px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}td.num{text-align:right;font-variant-numeric:tabular-nums}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-family:"SF Mono",Menlo,monospace;font-size:12.5px}
+.kpis{display:flex;gap:13px;flex-wrap:wrap;margin:16px 0}
+.kpi{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:14px 16px}
+.kpi .v{font-size:23px;font-weight:700}.kpi .l{font-size:12px;color:var(--sub);margin-top:3px;line-height:1.5}
+.note{background:#fff9ec;border-left:4px solid var(--amber);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.goodbox{background:#eefaf3;border-left:4px solid var(--green);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.redbox{background:#fdf0ef;border-left:4px solid var(--red);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.infobox{background:#eef4fc;border-left:4px solid var(--blue);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+ul,ol{margin:8px 0;padding-left:22px}li{margin:5px 0}
+.small{font-size:12.5px;color:var(--sub)}
+.verdict{background:linear-gradient(135deg,#fff5f4,#fff);border:1px solid #f3c9c6}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>商品分类准确性优化方案 · 评审意见</h1>
+<div class="lead">对《商品分类准确性优化方案》做独立评审（找漏洞而非复述），并用新的实证探查验证每条质疑。评审结论：方向正确，但存在 <b>1 个致命逻辑漏洞</b>、<b>4 个重要执行风险</b>、<b>3 个一般问题</b>，且<b>缺少分类扩充能力</b>（另见《商品分类体系扩充方案》）。评审时间 2026-11-22。</div>
+
+<div class="kpis">
+<div class="kpi"><div class="v" style="color:var(--green)">方向正确</div><div class="l">语义校验层 + 分层置信 + 可回滚，路线对</div></div>
+<div class="kpi"><div class="v" style="color:var(--red)">1</div><div class="l">致命漏洞：词典污染死循环未点破</div></div>
+<div class="kpi"><div class="v" style="color:var(--amber)">4</div><div class="l">重要执行风险</div></div>
+<div class="kpi"><div class="v" style="color:var(--blue)">3</div><div class="l">一般问题 / 可行性存疑</div></div>
+</div>
+
+<h2>一、总体评价</h2>
+<div class="card verdict">
+<p>方案最值得肯定的三点：<b>①</b> 准确找到了根因（源头大桶串类，不是治理 bug）；<b>②</b> 明确"不重跑、不改权重、不碰已验收逻辑"，克制且务实；<b>③</b> 引入分层置信和闭环验证，方法论正确。</p>
+<p>但方案有一个<b>根本性遗漏</b>：它把"重分类大桶"和"扩充词典回填未分类"当成两个并列动作，实证发现二者是<b>强依赖关系</b>——大桶串类污染了词典，词典污染导致名称清晰的未分类商品回填失败。不先打破这个死循环，方案第 3 步的"覆盖率≥92%"目标不可能达成。此外，方案完全没覆盖用户本次提出的核心诉求：<b>现有分类放不下的商品怎么办</b>——需新增分类。</p>
+</div>
+
+<h2>二、问题清单（按严重程度）</h2>
+
+<h3><span class="tag t-p0">致命</span>P0-1　词典污染死循环：方案未点破，顺序与依赖错误</h3>
+<div class="card">
+<p><b>实证发现</b>：查了未分类商品里的名称清晰样本，这些商品<b>本应能回填却仍是 UNCLASSIFIED</b>：</p>
+<ul>
+<li><code>奥利奥饼干</code> / <code>散货奥利奥饼干</code> → 仍 C00（应 C0103 饼干糕点）</li>
+<li><code>海飞丝洗发水</code> / <code>5ml海飞丝洗发水</code> → 仍 C00（应 C0401 美容洗护）</li>
+<li><code>浪莎袜子</code> → 仍 C00（应 C0409 或新设服饰类）</li>
+</ul>
+<p><b>为什么没回填</b>：回填脚本 <code>step5b</code> 从 MAPPING 商品统计"词→分类"词典，纯度阈值 0.85。但大桶串类把这些词的纯度严重稀释了：</p>
+<table>
+<tr><th>品类词</th><th class="num">MAPPING 出现</th><th>主分类分布</th><th class="num">纯度</th><th>能否进回填词典</th></tr>
+<tr><td>饼干</td><td class="num">23,546</td><td>C0101零食 12,268 / C0103饼干 9,124</td><td class="num">0.52</td><td><span class="tag t-p0">否</span> 阈值0.85</td></tr>
+<tr><td>洗发</td><td class="num">16,578</td><td>C0401洗护 11,048 / C0409日用 3,992</td><td class="num">0.67</td><td><span class="tag t-p0">否</span></td></tr>
+<tr><td>袜子</td><td class="num">18,980</td><td>C0409日用 9,736 / C0404衣物 4,934</td><td class="num">0.51</td><td><span class="tag t-p0">否</span></td></tr>
+<tr><td>牛奶</td><td class="num">16,090</td><td>C0901乳品 6,808 / C0101零食 3,743</td><td class="num">0.42</td><td><span class="tag t-p0">否</span></td></tr>
+<tr><td>巧克力</td><td class="num">17,815</td><td>C0102糖巧 7,287 / C0101零食 7,191</td><td class="num">0.41</td><td><span class="tag t-p0">否</span></td></tr>
+</table>
+<div class="redbox"><b>死循环链条</b>：大桶串类 → 品类词纯度被稀释到 0.4~0.67 → 达不到回填阈值 0.85 → 名称清晰的未分类商品回填失败 → 覆盖率停在 85%。<br><b>方案的问题</b>：它把"重分类大桶"（第1步）和"扩充词典回填"（第3步）写成先后两步，却没说清"<b>词典必须在重分类后的干净数据上重新统计</b>"这个前提。如果沿用旧词典或只做增量扩充，第 3 步无效。修订：词典必须在大桶重分类<b>之后</b>全量重建，且纯度阈值要针对清洗后的数据重新标定。</div>
+</div>
+
+<h3><span class="tag t-p1">重要</span>P1-1　错分率指标口径不可比，会"虚假达标"</h3>
+<div class="card">
+<p>方案用"保守词典回检错分率 14.6% → ≤3%"作为核心目标。但该词典只覆盖 <b>35 万商品（占全库 8.1%）</b>——即有强词的商品。48 万无语义名称和大量短品牌名根本不在分母里。即便这 35 万全部改对，整体错分率也无法证明达标。</p>
+<div class="note"><b>修订</b>：指标改为双口径——① 主口径"可校验商品错分率"精确到分母定义并固定；② 辅助口径"人工分层抽样错分率"（对全库分层抽样，每档≥400 条），两者都要降。避免用一个窄口径指标宣布全面成功。</div>
+</div>
+
+<h3><span class="tag t-p1">重要</span>P1-2　C 级"人工批量确认"规模未估，可能不可落地</h3>
+<div class="card">
+<p>方案把"零食→饼干"这类同大类边界、纯度 0.85~0.93 的商品归为 C 级"人工批量确认"，但<b>没有估算 C 级总量</b>。按宽松口径 23.4% 与保守 14.6% 的差额推测，C 级量级可能达数万至十余万。按"词聚合人工确认"虽可压缩，但仍需品类经理逐词拍板，工作量与排期未明。</p>
+<div class="note"><b>修订</b>：先跑一次 C 级规模与词表统计（按词聚合后剩多少个待确认词），给出Top词清单让业务批量确认；明确"确认一个词即生效一批"的批量机制，否则第 4 步会卡住。</div>
+</div>
+
+<h3><span class="tag t-p1">重要</span>P1-3　回滚链条已被回填切断，无法回到原始 MAPPING</h3>
+<div class="card">
+<p>方案称"每条 trace 记录 old 值，可精确回滚"。但查 trace 发现：<code>step5b</code> 回填时用 <code>json_insert($.CATEGORY, ...)</code> <b>覆盖了原始 CATEGORY 节点</b>（DICT_FILLBACK 覆盖了 MAPPING）。因此新一轮重分类若基于当前 trace，记录的"旧值"其实是回填值，回滚只能回到回填结果，<b>回不到原始 MAPPING 分类</b>。</p>
+<div class="note"><b>修订</b>：改前先做一次 trace 固化——把当前 CATEGORY 原值另存为 <code>CATEGORY_BEFORE_CATFIX</code> 字段（或独立快照表），再开始改动；回滚以该快照为准。否则"100% 可回滚"不成立。</div>
+</div>
+
+<h3><span class="tag t-p1">重要</span>P1-4　完全没有"分类扩充"能力，无法处理无处安放的商品</h3>
+<div class="card">
+<p>方案的五层置信体系假设"所有商品都能塞进现有 152 个末级分类"。实证发现这是错的：未分类 64.8 万中有约 <b>6.8 万商品在现有分类里根本没有合适位置</b>——服饰鞋帽 3.98 万、家居纺织 1.04 万、数码配件 3,265、清洁工具 3,101、保健食品 3,314、五金工具 2,026、个护电器 1,721 等。强行塞进 C0409"生活日用品"只会制造新的大桶串类，重蹈覆辙。</p>
+<div class="note"><b>修订</b>：在方案主体增加第六层能力"分类体系扩充"，这是本次评审新增的独立方案（见《商品分类体系扩充方案》）。分类扩充必须与语义重分类<b>同步设计</b>——否则重分类把商品纠到错误的近邻分类，等于白改。</div>
+</div>
+
+<h3><span class="tag t-p2">一般</span>P2-1　"条码前缀→分类"弱规则基本无效</h3>
+<div class="card">
+<p>方案 D 级兜底提出"用条码前缀建立弱规则"。但库内条码是标准零售 EAN（69 开头为中国国家码），前缀只标识国家/地区，<b>不标识厂商或品类</b>，无法支撑"前缀→品类"的稳定性。该规则应删除，或改用"品牌名→分类"词典替代。</p>
+</div>
+
+<h3><span class="tag t-p2">一般</span>P2-2　拼音转中文缺少词表来源</h3>
+<div class="card">
+<p>"laobaigan→老白干"需要一份拼音到中文品类词的映射表，方案未说明来源与覆盖。且拼音名称仅 22 万，其中能可靠音译的更少。建议降级为"可选增强"，不作为主路径，避免为小众场景引入复杂依赖。</p>
+</div>
+
+<h3><span class="tag t-p2">一般</span>P2-3　改前/改中/改后三轮验证的时间成本未计入排期</h3>
+<div class="card">
+<p>方案写了三轮验证（改前冻结基线、改中分层抽检、改后重测），但实施路线图里每步只给"半天/1天"。保守回检单次约 24 秒（工具层面可行），但人工抽检 400 例 × 多轮是可观的人力。建议把人工抽检量与实际工时列入排期，避免方案看似轻量、执行时卡在人工核对。</p>
+</div>
+
+<h2>三、方案认可的部分（无需修改）</h2>
+<div class="card">
+<ul>
+<li><span class="tag t-ok">认可</span>根因判断准确：源头大桶串类、90.5% 单票无法投票纠——结论有数据支撑。</li>
+<li><span class="tag t-ok">认可</span>"准确率优先于覆盖率""低置信宁可不动"的原则正确，符合分类是基石的定位。</li>
+<li><span class="tag t-ok">认可</span>只改两大桶 C0101/C0409、大类护栏、去碎片+黑名单的防错设计合理。</li>
+<li><span class="tag t-ok">认可</span>改前备份、独立批次、trace 留痕的方向正确（但需按 P1-3 修正快照点）。</li>
+<li><span class="tag t-ok">认可</span>闭环验证、熔断机制（准确率&lt;95% 停）是必要的安全阀。</li>
+</ul>
+</div>
+
+<h2>四、修订优先级建议</h2>
+<div class="card">
+<table>
+<tr><th>顺序</th><th>动作</th><th>原因</th></tr>
+<tr><td>1</td><td>先做分类扩充设计（P1-4）——确定新分类，避免重分类纠到错误近邻</td><td>扩充决定"纠到哪里"，必须先定</td></tr>
+<tr><td>2</td><td>固化 trace 快照（P1-3）</td><td>回滚前提，改动前必做</td></tr>
+<tr><td>3</td><td>重分类两大桶（原方案第1步，保留）</td><td>清源，为词典重建提供干净数据</td></tr>
+<tr><td>4</td><td><b>在清洗后的数据上全量重建词典</b>（P0-1）</td><td>打破死循环的关键，替代原"增量扩充"</td></tr>
+<tr><td>5</td><td>回填未分类 + C级规模估算与批量确认（P1-1/P1-2）</td><td>覆盖率收敛</td></tr>
+<tr><td>6</td><td>删除无效的条码前缀规则、拼音降级可选（P2）</td><td>降复杂度</td></tr>
+</table>
+</div>
+
+<div class="goodbox">
+<b>评审结论</b>：优化方案的骨架是对的，但必须补上三件事才能落地——<b>打破词典污染死循环（P0）、增加分类扩充能力（P1-4）、修正回滚快照点（P1-3）</b>。本评审已同步产出《商品分类体系扩充方案》，与优化方案配套执行。修订后的正确顺序是：先定新分类 → 固化快照 → 重分类大桶 → 用干净数据重建词典 → 回填与收敛。
+</div>
+
+</div></body>
+</html>

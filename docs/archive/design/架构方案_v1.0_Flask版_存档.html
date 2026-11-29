@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据管理维护系统 · 系统架构方案 v1.0</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f5f3ff;color:var(--violet);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.good{color:var(--teal);font-weight:600}.bad{color:var(--red);font-weight:600}
+.arch{background:#fafbff;border:1px solid #e0e7ff;border-radius:12px;padding:18px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace;line-height:1.9;overflow-x:auto;white-space:pre}
+.arch b{color:var(--violet)}
+.arch i{color:var(--teal);font-style:normal}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+<h1>商品主数据管理维护系统 · 系统架构方案</h1>
+<p>基于《方案二_商品主数据管理维护系统方案 v3.5》的落地架构设计 · 单机内网部署 · 封版主档维护场景</p>
+<div class="meta"><span>版本 v1.0</span><span>2026-11-23</span><span>配套：方案二 v3.5（现行）</span><span>基线：PostgreSQL 14 @ ubuntu-vm 实库</span></div>
+</header>
+
+<div class="kpis">
+<div class="kpi"><div class="n">单体分层</div><div class="l">架构风格 —— 拒绝微服务</div></div>
+<div class="kpi"><div class="n">4 层</div><div class="l">nginx → 应用 → 数据访问 → PG</div></div>
+<div class="kpi"><div class="n">19 项</div><div class="l">功能全量映射 5 个 Blueprint</div></div>
+<div class="kpi"><div class="n">2 周</div><div class="l">骨架可用（含 DDL 迁移）</div></div>
+</div>
+
+<!-- 1 设计约束 -->
+<section>
+<h2><span class="no">1</span>设计约束（架构决策的边界条件）</h2>
+<p class="desc">所有选型均由以下实测约束推导，每条都有验证依据，不做假设。</p>
+<table>
+<tr><th style="width:180px">约束</th><th>实测事实</th><th>架构影响</th></tr>
+<tr><td><b>内网无外网依赖</b></td><td>pip 不通（PyPI 不可达），apt 源可用；npm 同理不可用</td><td>技术栈锁定 apt 原生包：<b>Flask 2.0.1</b> + Jinja2 2.x；前端禁用构建型框架（React/Vue），只做服务端渲染 + 少量原生 JS</td></tr>
+<tr><td><b>单机资源</b></td><td>ubuntu-vm：8 核 / 62G 内存 / 数据盘 433G 空闲；PG 14 在线</td><td>应用与数据库同机部署，连接走 127.0.0.1，无需独立 DB 服务器；无需容器化（Docker 存在但徒增运维面）</td></tr>
+<tr><td><b>数据封版低写入</b></td><td>433 万行主档已治理收尾，写入仅来自管理操作（建档/变更/状态流转），无持续数据流入</td><td>不需要消息队列 / 缓存层 / 读写分离；读多写少，普通连接池足够</td></tr>
+<tr><td><b>用户规模小</b></td><td>内部数据团队为主，预估并发 &lt; 10 人</td><td>单实例无水平扩展设计；会话用服务端存储（内存 + Cookie 签名）即可</td></tr>
+<tr><td><b>端口现状</b></td><td>22 / 80 / 443 / 8080 已占用，nginx 已装未配站点</td><td>应用端口选 <b>8090</b>（nginx 反代），避免 8080 冲突</td></tr>
+<tr><td><b>数据安全基线</b></td><td>PG 已有 CHECK×12 + NOT NULL×66 防线；goods_app 为唯一读写账号</td><td>应用增设只读账号 goods_ro 供报表/隔离区查询；写操作全量落 sys_change_log</td></tr>
+</table>
+<div class="note teal"><b>架构总原则</b>：这是"封版主档的管理维护系统"，不是互联网应用。一切选型以"apt 装得上、单人可运维、十年不过时"为准，凡是方案二 v3.5 附录 B 未触发的演进件（API 分发、扫码闭环、门店价），架构上一律不预留运行时组件，只在代码分层上留扩展缝。</div>
+</section>
+
+<!-- 2 总体架构 -->
+<section>
+<h2><span class="no">2</span>总体架构</h2>
+<p class="desc">四层单体：浏览器 → nginx（静态/反代）→ Flask 应用（5 业务模块 + 3 横切组件）→ 数据访问层（双账号）→ PostgreSQL 14。</p>
+<div class="arch"><b>┌─ 浏览器（内网用户 &lt;10 并发）────────────────────────────┐</b>
+│   服务端渲染页面(Jinja2) + 原生JS增强（树控件/表单校验/trace查看）   │
+
+<b>┌─ 接入层 ────────────────────────────────────────────┐</b>
+│  nginx :8090    → 静态资源(CSS/JS/导出文件) 直出                     │
+│                 → /api/*、/ 反代 127.0.0.1:8000 (gunicorn+Flask)    │
+│                 → HTTPS 可选（内网自签证书，一期可先 HTTP）          │
+
+<b>┌─ 应用层（单体 Flask，5 Blueprint + 3 横切）─────────────┐</b>
+│  BP1 goods    商品管理（5项）：查询/查重建档/维护导入导出/状态流转    │
+│  BP2 category 分类管理（4项）：类目树/调整影响分析/外部码映射/占位规约│
+│  BP3 attribute属性管理（3项）：模板配置/属性维护/批量回填            │
+│  BP4 barcode  条码管理（3项）：别名归并/换码登记/准入校验            │
+│  BP5 admin    基础服务（4项）：单位字典/来源可信度/隔离区只读/权限   │
+│  ── 横切 ── auth(会话+角色) │ audit(操作留痕) │ ironrules(四条铁律)  │
+
+<b>┌─ 数据访问层 ────────────────────────────────────────┐</b>
+│  psycopg2 简易连接池(5~10连接)                                      │
+│  双账号：<i>goods_app</i>(读写·业务操作) / <i>goods_ro</i>(只读·查询报表)      │
+│  DAO 单一入口：所有SQL集中 per-module dao.py，禁止裸SQL散落页面      │
+
+<b>┌─ 数据层 PostgreSQL 14（同机 127.0.0.1:5432）────────────┐</b>
+│  goods_mdm 库：既有10表+4视图 + 新增3表(goods_attribute/            │
+│  sys_change_log/sys_unit_dict) + 扩展(attr_template JSONB/          │
+│  disabled_until/ck_goods_status)                                    │
+└──────────────────────────────────────────────────────────┘</div>
+<div class="note"><b>为什么不用 FastAPI</b>：FastAPI 的核心价值是自动 API 文档与异步高并发——本系统无 API 分发需求（附录 B 未触发）、并发 &lt;10，这两项价值为零；且 apt 版本 0.63 过老（pydantic v1 时代）。Flask 2.0 + Jinja2 服务端渲染与"管理界面"形态最匹配，代码量最少。</div>
+</section>
+
+<!-- 3 模块设计 -->
+<section>
+<h2><span class="no">3</span>应用模块设计（19 项功能 → 路由映射）</h2>
+<p class="desc">与方案二 v3.5 §3 的功能清单逐一对应，每个 Blueprint 内部固定三层：routes.py（HTTP）→ service.py（业务+铁律）→ dao.py（SQL）。</p>
+<table>
+<tr><th style="width:150px">Blueprint</th><th>路由</th><th>承载功能</th><th>关键实现点</th></tr>
+<tr><td rowspan="3"><span class="tag t-violet">BP1 goods</span></td><td><code>GET /goods</code> / <code>/goods/&lt;barcode&gt;</code></td><td>主档查询 + trace 血缘可视化</td><td>barcode 精确查询走 PK；decision_trace JSON 格式化展示治理轨迹</td></tr>
+<tr><td><code>POST /goods/check</code> → <code>/goods/new</code></td><td>查重建档（铁律①②）</td><td>两段式：先查重（barcode + <b>同名精确匹配提示</b>）→ 通过才允许建档；建档事务内写 sys_change_log</td></tr>
+<tr><td><code>POST /goods/&lt;barcode&gt;/status</code></td><td>状态流转（铁律④）</td><td>ACTIVE→INACTIVE→VOIDED 流转表校验合法迁移，DB 层 ck_goods_status 兜底；VOIDED 联动条码禁复用登记</td></tr>
+<tr><td rowspan="2"><span class="tag t-violet">BP2 category</span></td><td><code>GET /category/tree</code></td><td>类目树管理</td><td>171 节点一次全量加载（量小），前端树控件；C00 占位在 UI 显式标注"系统占位，不可挂商品"</td></tr>
+<tr><td><code>POST /category/&lt;id&gt;/impact</code></td><td>调整影响分析</td><td>调整前实时 COUNT 关联商品数（category_id 有索引），DEPRECATED 前置校验（当前 0 引用规则）</td></tr>
+<tr><td rowspan="2"><span class="tag t-violet">BP3 attribute</span></td><td><code>GET/POST /category/&lt;id&gt;/template</code></td><td>模板配置</td><td>读写 <code>mdm_category.attr_template</code> JSONB；表单按 JSON schema 动态生成；必填标记校验在 service 层</td></tr>
+<tr><td><code>GET/POST /goods/&lt;barcode&gt;/attrs</code></td><td>属性维护 + 批量回填</td><td>goods_attribute KV 存储；批量回填走 CSV 上传 + 分批事务（500 行/批）</td></tr>
+<tr><td rowspan="2"><span class="tag t-violet">BP4 barcode</span></td><td><code>POST /barcode/alias</code></td><td>别名归并 + 换码登记</td><td>写 mdm_barcode_alias；VOIDED 条码登记 disabled_until（默认 +90 天），到期前禁复用校验</td></tr>
+<tr><td><code>POST /goods/check</code>（准入分支）</td><td>条码准入校验</td><td>EAN-8/EAN-13 格式校验 + disabled_until 在期拦截 + 别名反向查询提示"该条码已归并至主码 xxx"</td></tr>
+<tr><td rowspan="3"><span class="tag t-violet">BP5 admin</span></td><td><code>/admin/units</code></td><td>单位字典维护</td><td>sys_unit_dict 22 条初始数据从现有 unit_id 值域导入，消除编码不可读</td></tr>
+<tr><td><code>GET /admin/quarantine</code></td><td>隔离区<b>只读</b>入口</td><td>goods_ro 账号查询 dq_quarantine；只展示不裁决（裁决归治理侧，方案二边界）</td></tr>
+<tr><td><code>/admin/users</code></td><td>权限与操作人</td><td>一期：本地用户表 + 3 角色（Viewer/Operator/Steward）应用层校验；操作人以登录名落 sys_change_log.operator</td></tr>
+</table>
+<h3>三条横切组件</h3>
+<div class="grid3">
+<div class="card"><h4>auth 会话与角色</h4><p>Flask-Session 签名 Cookie；密码 PBKDF2 哈希存本地 users 表（一期不做 LDAP）；角色装饰器 <code>@require_role('Operator')</code> 控制 19 项功能的写权限</p></div>
+<div class="card"><h4>audit 操作留痕</h4><p>铁律②的落地件：所有写操作在<b>同一事务</b>内追加 sys_change_log（对象/变更前/变更后/operator/时间）；查询类操作不记，避免流水膨胀</p></div>
+<div class="card"><h4>ironrules 四条铁律</h4><p>集中实现为 service 层守卫函数，被 5 个 Blueprint 复用：①新增必查重 ②变更必留痕 ③停用不删除（只流转状态）④状态流转 CHECK 兜底</p></div>
+</div>
+</section>
+
+<!-- 4 数据架构 -->
+<section>
+<h2><span class="no">4</span>数据架构（DDL 迁移清单）</h2>
+<p class="desc">严格按方案二 v3.5 §4 口径：<b>3 张新表 + 3 处扩展 + 1 项修正</b>，一次幂等迁移脚本完成，全部带 CHECK 约束（延续既有防线风格）。</p>
+<div class="grid2">
+<div>
+<h3>新增 3 表</h3>
+<table>
+<tr><th>表</th><th>关键列</th><th>约束</th></tr>
+<tr><td><code>goods_attribute</code></td><td>barcode, attr_key, attr_value, created_at, updated_at</td><td>PK(barcode, attr_key)；FK(barcode)→mdm_goods；attr_value 非空</td></tr>
+<tr><td><code>sys_change_log</code></td><td>log_id BIGSERIAL, entity_type, entity_id, action, before_json, after_json, operator, created_at</td><td>PK(log_id)；entity_type/action CHECK 枚举；只允许 INSERT（应用账号无 UPDATE/DELETE 权限，DB 层防篡改）</td></tr>
+<tr><td><code>sys_unit_dict</code></td><td>unit_id PK, unit_name, unit_symbol, status</td><td>unit_name 唯一；status CHECK 枚举</td></tr>
+</table>
+</div>
+<div>
+<h3>扩展 3 处 + 修正 1 项</h3>
+<table>
+<tr><th>对象</th><th>变更</th><th>配套</th></tr>
+<tr><td><code>mdm_category</code></td><td>+ <code>attr_template JSONB</code>（模板定义数组）</td><td>应用层 JSON schema 校验</td></tr>
+<tr><td><code>mdm_barcode_alias</code></td><td>+ <code>disabled_until DATE NULL</code></td><td>在期拦截逻辑走索引过滤</td></tr>
+<tr><td><code>mdm_goods.status</code></td><td>值域 ACTIVE/INACTIVE/VOIDED</td><td><b>+ ck_goods_status CHECK（硬依赖，先于应用上线）</b></td></tr>
+<tr><td><code>attr_template_id</code></td><td><span class="tag t-red">废弃</span> 10 行空串清为 NULL 后不迁移该列</td><td>遗留清理，随迁移脚本幂等执行</td></tr>
+</table>
+<h3>索引策略（封版读场景最小集）</h3>
+<ul>
+<li>现有 11 个索引维持不动（barcode PK 已覆盖主查询）</li>
+<li>新增：goods_attribute(barcode)、goods_attribute(attr_key)（属性检索）、sys_change_log(entity_type, entity_id)（对象履历）</li>
+<li><b>不建</b> goods_name 索引——维持评审裁断：查询只有精确匹配场景，同名提示用 <code>WHERE goods_name = ?</code> 一次 PK 式扫描（有界成本）即可，无需 trigram</li>
+</ul>
+</div>
+</div>
+<div class="note amber"><b>权限隔离设计</b>：sys_change_log 对 goods_app 撤销 UPDATE/DELETE（<code>REVOKE</code>），流水表天然只增不改——审计可信度不依赖应用自觉。goods_ro 仅授予 SELECT，供隔离区只读入口与后续报表。</div>
+</section>
+
+<!-- 5 接口设计 -->
+<section>
+<h2><span class="no">5</span>接口设计（一期最小 API 面）</h2>
+<p class="desc">页面用服务端渲染；仅以下 6 个 JSON 端点服务前端交互增强（树控件、查重即时反馈、trace 展开）。不做全量 REST API——分发场景未触发。</p>
+<table>
+<tr><th style="width:260px">端点</th><th>用途</th><th>消费方</th></tr>
+<tr><td><code>GET /api/category/tree</code></td><td>类目树 JSON（171 节点，&lt;50KB）</td><td>类目树控件</td></tr>
+<tr><td><code>GET /api/goods/check?barcode=&amp;name=</code></td><td>建档查重即时反馈（条码命中/同名命中/别名归并提示）</td><td>建档表单</td></tr>
+<tr><td><code>GET /api/goods/&lt;barcode&gt;/trace</code></td><td>decision_trace 结构化 JSON</td><td>trace 展开面板</td></tr>
+<tr><td><code>GET /api/goods/&lt;barcode&gt;/attrs</code></td><td>属性 KV 列表</td><td>属性面板</td></tr>
+<tr><td><code>POST /api/barcode/validate</code></td><td>条码准入校验（格式/禁复用期/别名反向）</td><td>建档 + 换码表单</td></tr>
+<tr><td><code>GET /api/category/&lt;id&gt;/impact</code></td><td>调整影响分析（关联商品数/来源分布）</td><td>类目管理页</td></tr>
+</table>
+<div class="note"><b>错误约定</b>：统一 <code>{ok, code, message, data}</code>；业务拒绝（查重命中/铁律拦截）返回 200+code，参数错误 4xx，服务端异常 5xx 并记 app 日志。为附录 B 未来 API 分发预留 <code>/api/v1/</code> 前缀空间，但一期不实现版本协商。</div>
+</section>
+
+<!-- 6 部署架构 -->
+<section>
+<h2><span class="no">6</span>部署架构与目录规划</h2>
+<p class="desc">单机两进程 + systemd 托管，全部组件 apt/系统自带，零外网依赖。</p>
+<div class="grid2">
+<div>
+<h3>进程与端口</h3>
+<table>
+<tr><th>组件</th><th>方式</th><th>端口</th></tr>
+<tr><td>nginx</td><td>已有安装，新增站点配置 <code>goods-mdm.conf</code></td><td>:8090（对外）</td></tr>
+<tr><td>gunicorn + Flask</td><td>apt: gunicorn（Ubuntu 源有）或 python3-mystery 前置检查；2 worker×8 thread</td><td>127.0.0.1:8000</td></tr>
+<tr><td>PostgreSQL 14</td><td>已有集群，不动</td><td>127.0.0.1:5432</td></tr>
+</table>
+<h3>目录规划（远程 /data/projects/goods-info）</h3>
+<div class="arch">09_管理系统/
+├── app/
+│   ├── __init__.py        # create_app 工厂
+│   ├── goods/  category/  attribute/
+│   ├── barcode/ admin/    # 5 Blueprint（各 routes/service/dao）
+│   ├── core/              # auth/audit/ironrules/db.py(连接池)
+│   ├── templates/  static/
+│   └── config.py          # DSN/密钥/角色，复用 08 既有 config 风格
+├── migrations/
+│   └── m1_init.sql        # 3表+3扩展+1修正，幂等可重放
+├── tests/                 # 铁律守卫的单元测试优先
+├── deploy/
+│   ├── goods-mdm.service  # systemd 单元
+│   └── nginx-goods-mdm.conf
+└── README.md</div>
+</div>
+<div>
+<h3>运维与备份（沿用既有设施）</h3>
+<table>
+<tr><th>项</th><th>方案</th></tr>
+<tr><td>进程守护</td><td>systemd（Restart=always），日志 journald + /data/logs/goods-mdm/ 按天滚动</td></tr>
+<tr><td>数据库备份</td><td>沿用 pg_dump 模式：每日凌晨全量 gzip 至 /data/backups/，保留 14 天（cron）</td></tr>
+<tr><td>回滚</td><td>m1_init.sql 反向脚本 m1_rollback.sql（DROP 3 表 + 移除扩展列）；应用回滚 = git 版本回退 + systemd 重启</td></tr>
+<tr><td>监控</td><td>一期不上监控系统：systemd 状态 + nginx 日志 + PG 连接数告警脚本（异常时邮件/企业微信，复用现有通知通道）</td></tr>
+<tr><td>升级窗口</td><td>管理操作低峰任意时刻可发版；DDL 迁移全部在线完成（加列/建表均不锁全表，433 万行的 FK 校验一次性执行约 1~2 分钟）</td></tr>
+</table>
+<div class="note amber"><b>上线前置检查</b>：gunicorn 与 python3-venv 在 apt 的可用性需在开工首日验证（本次已确认 flask/jinja2 可用）；若 gunicorn 缺失，降级方案 Flask 内置服务器 + systemd（并发 &lt;10 场景可用，不优雅但成立）。</div>
+</div>
+</div>
+</section>
+
+<!-- 7 非功能 -->
+<section>
+<h2><span class="no">7</span>非功能性设计</h2>
+<div class="grid2">
+<div>
+<h3>性能目标（封版读场景）</h3>
+<table>
+<tr><th>场景</th><th>目标</th><th>依据</th></tr>
+<tr><td>条码精确查询</td><td>&lt; 50ms</td><td>PK 索引，433 万行 B-tree 单点</td></tr>
+<tr><td>类目树加载</td><td>&lt; 100ms</td><td>171 行全量 + JSON 缓存 5 分钟</td></tr>
+<tr><td>建档查重（条码+同名）</td><td>&lt; 200ms</td><td>两次有界扫描（PK + 等值 name 过滤）</td></tr>
+<tr><td>属性面板/履历查询</td><td>&lt; 100ms</td><td>新索引覆盖</td></tr>
+<tr><td>列表分页（按类目过滤）</td><td>&lt; 300ms</td><td>category_id 现有索引 + LIMIT 分页</td></tr>
+</table>
+</div>
+<div>
+<h3>安全设计</h3>
+<ul>
+<li><b>网络</b>：服务仅绑内网 IP；PG 仅 127.0.0.1（现状保持）；nginx 层可加内网段 allow/deny</li>
+<li><b>认证</b>：本地账号 + PBKDF2；会话 30 分钟超时；登录失败锁定（5 次锁 10 分钟，应用层实现）</li>
+<li><b>授权</b>：Viewer（只读）/ Operator（建档变更）/ Steward（类目模板/权限管理）三级，服务端装饰器强制</li>
+<li><b>审计</b>：写操作同事务落 sys_change_log（DB 权限防篡改）；登录/权限变更记 app 审计日志</li>
+<li><b>注入防护</b>：DAO 层一律参数化查询，Jinja2 自动转义（默认开启）</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- 8 演进 -->
+<section>
+<h2><span class="no">8</span>演进路径（与方案二附录 B 对齐）</h2>
+<p class="desc">架构不做超前建设，但分层上预留三个明确的"扩展缝"，触发条件出现时按缝切入，不重构。</p>
+<table>
+<tr><th>触发条件（附录 B）</th><th>扩展缝</th><th>动作</th></tr>
+<tr><td>出现新数据源/门店上报（数据解封）</td><td>dao 层与 goods Blueprint 之间的 service 接口</td><td>新增 ingest 模块复用 service 与铁律守卫，应用层不动</td></tr>
+<tr><td>外部系统需要读主档（API 分发）</td><td>/api/v1/ 前缀已预留；Flask app 可平移到 FastAPI 只换路由壳</td><td>加 API Key 认证 + 只读 goods_ro 账号直供</td></tr>
+<tr><td>扫码校准立项</td><td>sys_change_log 的 entity_type 枚举与 JSONB before/after 结构</td><td>新增 scan_price_event 表（独立迁移 m2）+ BP6，主链路不动</td></tr>
+</table>
+<div class="note teal"><b>架构裁决记录</b>：①单体不做微服务 ②Flask 不用 FastAPI ③服务端渲染不引前端构建链 ④不引入 Redis/MQ/容器 ⑤双账号（goods_app/goods_ro）不引入更多角色 ⑥监控一期从简。以上 6 项若未来推翻，均需走方案评审，不允许开发过程中就地升级架构。</div>
+</section>
+
+<!-- 9 里程碑 -->
+<section>
+<h2><span class="no">9</span>实施里程碑（骨架 2 周）</h2>
+<table>
+<tr><th style="width:100px">阶段</th><th>内容</th><th>交付物</th><th>验证标准</th></tr>
+<tr><td><span class="tag t-red">D1</span></td><td>环境验证 + DDL 迁移 m1</td><td>gunicorn 可用性确认；m1_init.sql 执行 + 回滚演练</td><td>3 新表/3 扩展生效；ck_goods_status 上线；回滚脚本可重放</td></tr>
+<tr><td><span class="tag t-amber">D2~D4</span></td><td>core 三横切 + BP1 商品域</td><td>auth/audit/ironrules + 查询/查重建档/状态流转</td><td>四条铁律单元测试全绿；同名提示生效</td></tr>
+<tr><td><span class="tag t-blue">D5~D7</span></td><td>BP2~BP5 四个模块</td><td>类目树/模板/别名/字典/隔离区只读</td><td>19 项功能路由全部可访问</td></tr>
+<tr><td><span class="tag t-teal">D8~D9</span></td><td>nginx 站点 + systemd + 备份 cron</td><td>:8090 可访问；每日备份落 /data/backups</td><td>进程守护重启自愈；备份可恢复演练一次</td></tr>
+<tr><td><span class="tag t-violet">D10</span></td><td>验收</td><td>操作手册（1 页）+ 铁律验收清单</td><td>按方案二 v3.5 §6 验收标准逐条勾验</td></tr>
+</table>
+<div class="note"><b>与既有资产的衔接</b>：governance 的分析脚本全部继续直连 PG（不经应用层）；管理系统上线后其数据写入通过应用层（铁律生效），读写两道口子职责清晰——<b>治理脚本 = 批处理通道，管理系统 = 在线维护通道</b>。</div>
+</section>
+
+</div>
+</body>
+</html>

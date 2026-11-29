@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据管理维护系统 · 系统架构方案 v1.1（Vue3 + FastAPI）</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f5f3ff;color:var(--violet);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.good{color:var(--teal);font-weight:600}.bad{color:var(--red);font-weight:600}
+.arch{background:#fafbff;border:1px solid #e0e7ff;border-radius:12px;padding:18px;font-size:12.5px;font-family:ui-monospace,Menlo,monospace;line-height:1.9;overflow-x:auto;white-space:pre}
+.arch b{color:var(--violet)}
+.arch i{color:var(--teal);font-style:normal}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+.chg{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px 20px;margin-bottom:18px;font-size:13px}
+.chg table{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+<h1>商品主数据管理维护系统 · 系统架构方案 v1.1</h1>
+<p>技术栈修订版：前端 Vue3 + 后端 FastAPI · 离线桥接通道实测验证通过 · 单机内网部署</p>
+<div class="meta"><span>版本 v1.1</span><span>2026-11-23</span><span>配套：方案二 v3.5</span><span>替代：架构方案 v1.0（Flask 版）</span></div>
+</header>
+
+<div class="chg">
+<b>⚠️ v1.0 → v1.1 变更记录</b>（用户决策：技术栈改为 Vue3 + FastAPI；v1.0 的 6 项架构裁决中 2 项推翻、4 项维持）
+<table>
+<tr><th>裁决</th><th>v1.0</th><th>v1.1</th><th>变化说明</th></tr>
+<tr><td>后端框架</td><td>Flask 2.0.1（apt 版）</td><td class="bad">FastAPI 0.162.5（最新版）</td><td><b>推翻</b>。通过 wheel 桥接绕开内网限制（实测通过）；apt 版 0.63 过老的问题不复存在</td></tr>
+<tr><td>前端形态</td><td>服务端渲染 + 原生 JS</td><td class="bad">Vue3 SPA（Vite 构建）</td><td><b>推翻</b>。构建在 Mac 侧完成（node v22 + npm 10.9 实测可用），服务器只部署 dist 产物</td></tr>
+<tr><td>单体分层</td><td colspan="2" style="text-align:center">维持</td><td>前后端分离不改变单体后端的事实，仍无微服务</td></tr>
+<tr><td>无 Redis/MQ/容器</td><td colspan="2" style="text-align:center">维持</td><td>Vue3/FastAPI 均不需要这些组件</td></tr>
+<tr><td>双账号 goods_app/goods_ro</td><td colspan="2" style="text-align:center">维持</td><td>不变</td></tr>
+<tr><td>监控从简</td><td colspan="2" style="text-align:center">维持</td><td>不变</td></tr>
+</table>
+</div>
+
+<div class="kpis">
+<div class="kpi"><div class="n">17 wheels</div><div class="l">离线依赖桥实测下载成功</div></div>
+<div class="kpi"><div class="n">FastAPI 0.162</div><div class="l">与 PyPI 最新同步（非 apt 老版本）</div></div>
+<div class="kpi"><div class="n">Vue3 + Vite</div><div class="l">Mac 构建产物部署，服务器零构建</div></div>
+<div class="kpi"><div class="n">2.5 周</div><div class="l">骨架可用（含前端工程）</div></div>
+</div>
+
+<!-- 1 约束与桥接 -->
+<section>
+<h2><span class="no">1</span>约束修正与离线桥接通道（v1.1 核心变更）</h2>
+<p class="desc">v1.0 的全部选型建立在"服务器无外网"上。经实测，Mac 与服务器同内网且 Mac 有外网，可建立三条桥接通道——约束从"无外网依赖"修正为"服务器零直连，依赖经 Mac 桥接"。</p>
+<table>
+<tr><th style="width:110px">通道</th><th>流程</th><th>实测状态</th><th style="width:190px">承担内容</th></tr>
+<tr><td><b>① wheel 桥</b></td><td>Mac <code>pip download --platform manylinux2014_x86_64 --python-version 3.10</code> → scp → 服务器 venv <code>pip install --no-index --find-links deps/wheels/</code></td><td class="good">✅ 实测通过</td><td>后端全部 Python 依赖</td></tr>
+<tr><td><b>② 构建桥</b></td><td>Mac <code>npm ci && npm run build</code>（Vite）→ scp dist → 服务器 nginx 静态目录</td><td class="good">✅ Mac 构建能力已验证（node v22 / npm 10.9）</td><td>前端全部产物</td></tr>
+<tr><td><b>③ 源码桥</b></td><td>git 仓库 / rsync 增量同步项目源码（既有习惯，迁移时已验证）</td><td class="good">✅ 既有通道</td><td>日常开发同步</td></tr>
+</table>
+<h3>实测 wheel 清单（2026-11-23 下载，目标平台 cp310 / manylinux2014）</h3>
+<table>
+<tr><th>核心包</th><th>版本</th><th>传递依赖（Mac 已一并解析下载）</th></tr>
+<tr><td>fastapi</td><td>0.162.5</td><td>starlette 1.7.0 · pydantic 2.14.4 + pydantic_core 2.50.5 · anyio 4.16 · typing_extensions 4.16 · annotated_types/annotated_doc/typing_inspection</td></tr>
+<tr><td>uvicorn</td><td>0.54.0</td><td>click 8.5.1 · h11 0.16</td></tr>
+<tr><td>psycopg2-binary</td><td>2.9.13</td><td>（自带二进制，无需 libpq-dev）</td></tr>
+<tr><td>python-multipart</td><td>0.0.32</td><td>（CSV/文件上传所需）</td></tr>
+<tr><td>待 D1 补齐</td><td>—</td><td>gunicorn（+UvicornWorker 进程托管）· pyjwt（JWT 认证）——同为纯 wheel，走同一通道</td></tr>
+</table>
+<div class="note amber"><b>桥接纪律</b>：① <code>deps/wheels/</code> 目录与 <code>requirements.lock</code> 提交进版本管理，构建可重复、不依赖"哪台 Mac 下载过"；② 版本升级必须重走 wheel 桥并更新 lock，禁止在服务器上手工 pip；③ 银联内网 pip 镜像（mirrors.yun.unionpay.com）当前不可达，若日后恢复可切回直装，wheel 桥降级为备份通道。④ Mac 是构建单点——dist 与 wheels 均归档至服务器项目目录，任何机器可重建。</div>
+</section>
+
+<!-- 2 总体架构 -->
+<section>
+<h2><span class="no">2</span>总体架构</h2>
+<p class="desc">前后端分离单体：浏览器 → nginx（Vue3 静态 dist + /api 反代）→ FastAPI（5 路由模块 + pydantic 双防线）→ 数据访问层 → PostgreSQL 14。</p>
+<div class="arch"><b>┌─ 浏览器 ─────────────────────────────────────────────┐</b>
+│  Vue3 SPA（Vite 构建 dist）· Pinia 状态 · 原生 fetch           │
+
+<b>┌─ 接入层 nginx :8090 ────────────────────────────────┐</b>
+│  /           → Vue3 dist 静态文件（含 SPA history 回退）        │
+│  /api/v1/*   → 反代 127.0.0.1:8000（同源，无 CORS 问题）        │
+│  /docs       → FastAPI 原生 OpenAPI 文档（内网可见）            │
+
+<b>┌─ 应用层 FastAPI（单进程组，2 worker）────────────────────┐</b>
+│  router 层  5 个 APIRouter（对应 5 功能域，路径见 §3）          │
+│  schema 层  pydantic v2 模型：请求校验 + 响应序列化            │
+│  service 层 业务逻辑 + <i>ironrules 四条铁律守卫</i>               │
+│  dao 层     SQL 集中，psycopg2 连接池，<i>双账号 goods_app/ro</i>   │
+│  ── 横切 ── auth(JWT) │ audit(留痕) │ ironrules │ errors       │
+
+<b>┌─ 数据层 PostgreSQL 14（127.0.0.1:5432）─────────────────┐</b>
+│  既有 10 表 + 4 视图 + 新增 3 表 + 3 扩展（§4，与 v1.0 完全一致）│
+└──────────────────────────────────────────────────────────┘
+
+<b>┌─ 构建/发布流（Mac 侧，一次性动作）───────────────────────┐</b>
+│  后端：pip download → scp wheels → venv 安装                   │
+│  前端：npm run build → scp dist → nginx root                   │</div>
+<div class="note teal"><b>换栈的实际收益</b>：① OpenAPI 交互文档自动生成（/docs），前后端并行开发的契约即代码；② pydantic v2 在 DB CHECK 之前多一道请求校验防线；③ 附录 B 的"API 分发"演进项从"需要改造"变为"原生就绪"。代价：多一套前端工程与构建桥流程，服务器运维面不变（仍是 1 个 systemd 进程 + nginx）。</div>
+</section>
+
+<!-- 3 模块设计 -->
+<section>
+<h2><span class="no">3</span>模块设计（后端 5 Router + 前端 5 视图域）</h2>
+<p class="desc">方案二 v3.5 的 19 项功能不变，映射方式从"页面路由"改为"API 端点 + 前端视图"。后端每模块固定四件套：<code>routers.py</code>（端点）/ <code>schemas.py</code>（pydantic）/ <code>service.py</code>（业务+铁律）/ <code>dao.py</code>（SQL）。</p>
+<div class="grid2">
+<div>
+<h3>后端 APIRouter</h3>
+<table>
+<tr><th style="width:130px">模块</th><th>端点组</th><th>承载功能</th></tr>
+<tr><td><span class="tag t-violet">r_goods</span></td><td><code>/api/v1/goods</code> 前缀，7 端点</td><td>分页查询（类目/来源/等级过滤）、详情+trace、查重、建档、状态流转、属性读写、CSV 批量回填</td></tr>
+<tr><td><span class="tag t-violet">r_category</span></td><td><code>/api/v1/categories</code> 前缀，5 端点</td><td>全量树、节点维护、调整影响分析、外部码映射、模板配置读写</td></tr>
+<tr><td><span class="tag t-violet">r_attribute</span></td><td><code>/api/v1/attributes</code> 前缀，3 端点</td><td>属性批量查询、批量回填（multipart CSV）、属性明细</td></tr>
+<tr><td><span class="tag t-violet">r_barcode</span></td><td><code>/api/v1/barcodes</code> 前缀，3 端点</td><td>准入校验（格式/禁复用期/别名反向）、别名登记、换码登记</td></tr>
+<tr><td><span class="tag t-violet">r_admin</span></td><td><code>/api/v1/admin</code> 前缀，5 端点</td><td>单位字典 CRUD、来源可信度、隔离区只读（goods_ro）、用户与角色管理</td></tr>
+</table>
+<h3>三条横切组件（与 v1.0 一致）</h3>
+<ul>
+<li><b>auth</b>：OAuth2 Password Flow + JWT（pyjwt），令牌 8h 有效（内部系统）；密码 PBKDF2；角色 Viewer/Operator/Steward 以 Depends 依赖注入强制</li>
+<li><b>audit</b>：写操作与 sys_change_log 同事务（铁律②）；FastAPI 依赖注入实现，service 层无法绕过</li>
+<li><b>ironrules</b>：四条铁律守卫函数集中实现（查重/留痕/停用不删除/CHECK 兜底），任何端点写路径必须过守卫</li>
+</ul>
+</div>
+<div>
+<h3>前端 Vue3 工程（Mac 构建）</h3>
+<table>
+<tr><th>视图域</th><th>页面/组件</th><th>交互要点</th></tr>
+<tr><td>商品</td><td>列表页（过滤/分页）· 详情页（含 trace 时间轴组件）· 建档向导</td><td>建档向导内嵌<b>两段式查重</b>（条码+同名即时反馈）；状态流转带确认与原因录入</td></tr>
+<tr><td>分类</td><td>树视图（171 节点全量加载）· 模板编辑器</td><td>调整前弹窗展示影响分析结果；C00 占位节点显式标灰"系统占位"</td></tr>
+<tr><td>属性</td><td>属性面板 · CSV 上传回填页</td><td>模板驱动动态表单（attr_template JSONB → 表单 schema）</td></tr>
+<tr><td>条码</td><td>别名管理页 · 准入校验组件</td><td>准入校验防抖 300ms 即时反馈</td></tr>
+<tr><td>管理</td><td>字典页 · 隔离区只读列表 · 用户管理</td><td>隔离区页显式标注"只读，裁决在治理侧"</td></tr>
+</table>
+<h3>前端技术约定</h3>
+<ul>
+<li>Vue 3.4+ Composition API + <code>&lt;script setup&gt;</code>；Pinia 做会话/角色状态；vue-router history 模式</li>
+<li>UI 组件库选择 <b>Element Plus</b>（Vue3 生态最成熟，构建时打入 dist，无运行时 CDN 依赖）</li>
+<li>禁止 <code>v-html</code> 渲染接口数据（trace 展示走 JSON 结构化组件，防 XSS）</li>
+<li>API 调用统一封装 <code>api/client.js</code>（fetch + JWT 头 + 错误码约定），组件不得裸 fetch</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- 4 数据架构 -->
+<section>
+<h2><span class="no">4</span>数据架构（与 v1.0 完全一致，新增校验防线表述）</h2>
+<p class="desc">3 张新表 + 3 处扩展 + 1 项修正，m1_init.sql 幂等迁移——数据层决策不因技术栈调整而变化。</p>
+<table>
+<tr><th style="width:220px">对象</th><th>变更</th><th>防线</th></tr>
+<tr><td><code>goods_attribute</code>（新）</td><td>barcode/attr_key/attr_value/时间戳</td><td>PK(barcode,attr_key) + FK→mdm_goods</td></tr>
+<tr><td><code>sys_change_log</code>（新）</td><td>实体变更流水 JSONB before/after + operator</td><td>对 goods_app <b>REVOKE UPDATE/DELETE</b>（DB 层防篡改）</td></tr>
+<tr><td><code>sys_unit_dict</code>（新）</td><td>22 条初始值域导入</td><td>unit_name 唯一 + status CHECK</td></tr>
+<tr><td><code>mdm_category</code>（扩展）</td><td>+ attr_template JSONB</td><td>pydantic 模板 schema 校验（应用层）</td></tr>
+<tr><td><code>mdm_barcode_alias</code>（扩展）</td><td>+ disabled_until DATE</td><td>准入校验索引过滤</td></tr>
+<tr><td><code>mdm_goods.status</code>（扩展）</td><td>ACTIVE/INACTIVE/VOIDED</td><td><b>ck_goods_status CHECK 硬依赖，先于应用上线</b></td></tr>
+<tr><td><code>attr_template_id</code>（修正）</td><td>10 行空串清 NULL 后废弃</td><td>遗留清理，随迁移幂等执行</td></tr>
+</table>
+<div class="note"><b>双防线体系（v1.1 强化点）</b>：pydantic v2 请求校验（第一道，拒绝非法输入到达 SQL）→ 事务内铁律守卫（第二道，业务规则）→ DB CHECK×12+新增（第三道，兜底）。三层各司其职，任何绕过应用层的写入（治理脚本直连）仍被 DB 防线拦截。</div>
+</section>
+
+<!-- 5 接口设计 -->
+<section>
+<h2><span class="no">5</span>接口设计（全量 REST API，替代 v1.0 的 6 端点最小面）</h2>
+<p class="desc">FastAPI 下前后端分离是常态，v1.0 "只做 6 个 JSON 端点"的收敛不再必要；API 直接按 19 项功能全量设计，同时成为未来外部分发的地基。</p>
+<table>
+<tr><th style="width:300px">端点</th><th>方法</th><th>角色</th><th>说明</th></tr>
+<tr><td><code>/api/v1/auth/token</code></td><td>POST</td><td>公开</td><td>OAuth2 密码流换 JWT</td></tr>
+<tr><td><code>/api/v1/goods</code></td><td>GET</td><td>Viewer</td><td>分页 + category_id/source/grade/status 过滤</td></tr>
+<tr><td><code>/api/v1/goods/{barcode}</code></td><td>GET</td><td>Viewer</td><td>详情（含 trace 结构化）</td></tr>
+<tr><td><code>/api/v1/goods/check</code></td><td>POST</td><td>Operator</td><td>查重（条码命中/同名命中/别名反向三路结果）</td></tr>
+<tr><td><code>/api/v1/goods</code></td><td>POST</td><td>Operator</td><td>建档（铁律①②生效点）</td></tr>
+<tr><td><code>/api/v1/goods/{barcode}/status</code></td><td>POST</td><td>Steward</td><td>状态流转（合法性表校验 + VOIDED 联动禁复用登记）</td></tr>
+<tr><td><code>/api/v1/goods/{barcode}/attrs</code></td><td>GET/PUT</td><td>Operator</td><td>属性读写（按模板必填校验）</td></tr>
+<tr><td><code>/api/v1/attributes/import</code></td><td>POST</td><td>Operator</td><td>CSV 批量回填（multipart，500 行/批事务）</td></tr>
+<tr><td><code>/api/v1/categories/tree</code></td><td>GET</td><td>Viewer</td><td>171 节点全量（前端缓存 5min）</td></tr>
+<tr><td><code>/api/v1/categories/{id}/impact</code></td><td>POST</td><td>Steward</td><td>调整影响分析</td></tr>
+<tr><td><code>/api/v1/categories/{id}/template</code></td><td>GET/PUT</td><td>Steward</td><td>属性模板 JSONB 读写</td></tr>
+<tr><td><code>/api/v1/barcodes/validate</code></td><td>POST</td><td>Operator</td><td>准入校验（EAN-8/13 格式 + disabled_until 在期拦截 + 别名反向）</td></tr>
+<tr><td><code>/api/v1/barcodes/alias</code> · <code>/reassign</code></td><td>POST</td><td>Steward</td><td>别名归并 / 换码登记</td></tr>
+<tr><td><code>/api/v1/admin/units</code></td><td>GET/POST/PUT</td><td>Steward</td><td>单位字典维护</td></tr>
+<tr><td><code>/api/v1/admin/quarantine</code></td><td>GET</td><td>Viewer</td><td>隔离区<b>只读</b>（goods_ro 执行）</td></tr>
+<tr><td><code>/api/v1/admin/users</code></td><td>GET/POST/PUT</td><td>Steward</td><td>用户与角色管理</td></tr>
+</table>
+<div class="note"><b>约定</b>：统一响应 <code>{ok, code, message, data}</code>；业务拒绝返回 200+业务码，校验失败 422（FastAPI 默认），服务端异常 500 + 错误 ID。OpenAPI 文档由 FastAPI 自动生成于 <code>/docs</code>，作为前后端协作契约，不再单独维护接口文档。</div>
+</section>
+
+<!-- 6 部署 -->
+<section>
+<h2><span class="no">6</span>部署架构与发布流程</h2>
+<p class="desc">服务器运行面与 v1.0 相同（nginx + 1 个应用进程组 + PG）；差异全部在构建/发布侧（Mac 承担）。</p>
+<div class="grid2">
+<div>
+<h3>服务器运行面</h3>
+<table>
+<tr><th>组件</th><th>方式</th><th>端口/路径</th></tr>
+<tr><td>nginx</td><td>新增站点 <code>goods-mdm.conf</code>：root 指 Vue dist，<code>try_files ... /index.html</code>（SPA 回退）；<code>/api/v1</code> 反代</td><td>:8090</td></tr>
+<tr><td>uvicorn (×2 worker)</td><td>gunicorn + UvicornWorker，systemd 托管（Restart=always）</td><td>127.0.0.1:8000</td></tr>
+<tr><td>Python 环境</td><td>venv：<code>apps/goods-mdm-api/.venv</code>（python3-venv apt 已确认），离线安装 wheels</td><td>—</td></tr>
+<tr><td>PostgreSQL 14</td><td>不动，连接池 5~10</td><td>127.0.0.1:5432</td></tr>
+</table>
+<h3>目录规划</h3>
+<div class="arch">apps/
+├── goods-mdm-api/
+│   ├── app/
+│   │   ├── main.py         # FastAPI 工厂 + 中间件
+│   │   ├── routers/        # 5 APIRouter
+│   │   ├── schemas/        # pydantic v2
+│   │   ├── services/       # 业务 + ironrules
+│   │   ├── daos/           # SQL 集中
+│   │   └── core/           # auth/audit/db池/errors
+│   ├── deps/
+│   │   ├── wheels/         # 离线依赖（版本管理）
+│   │   └── requirements.lock
+│   └── tests/              # 铁律 + API 契约测试
+├── goods-mdm-web/
+│   ├── src/                # Vue3 源码（Mac 侧开发）
+│   └── dist/               # 构建产物（发布物）
+├── ../db/migrations/goods-mdm/m1_init.sql  # 与 v1.0 一致，幂等
+├── ../ops/                 # systemd unit + nginx conf
+└── ../README.md</div>
+</div>
+<div>
+<h3>发布流程（两条固定流水线）</h3>
+<div class="arch"><b>后端发布</b>
+  1. Mac: pip download → 更新 deps/wheels + lock
+  2. rsync/scp wheels → 服务器
+  3. 服务器: venv pip install --no-index -r lock
+  4. 迁移: python -m migrations.m1（幂等）
+  5. systemd restart goods-mdm
+  （全程 &lt;3 分钟，可回滚：venv 保留上一版 + DROP/回滚脚本）
+
+<b>前端发布</b>
+  1. Mac: npm ci && npm run build（产物 ~300KB gzip）
+  2. rsync dist/ → 服务器 apps/goods-mdm-web/dist
+  3. nginx 无需重载（静态文件即时生效）
+  （可回滚：dist 按日期目录 + nginx root 切换）</div>
+<h3>运维项（继承 v1.0）</h3>
+<ul>
+<li>备份：pg_dump 每日 gzip 至 /data/backups，保留 14 天（cron）</li>
+<li>日志：uvicorn 访问/错误日志按天滚动至 /data/logs/goods-mdm/</li>
+<li>监控：systemd 状态 + 日志关键字告警脚本（复用现有通知通道）</li>
+</ul>
+<div class="note amber"><b>D1 前置验证清单</b>：① gunicorn/pyjwt wheel 下载补齐 → scp → venv 全量安装冒烟；② Vite 构建 Element Plus 版 dist 并部署走通一次最小闭环；③ m1_init.sql + 回滚脚本演练。三项全绿才进入开发。</div>
+</div>
+</div>
+</section>
+
+<!-- 7 非功能 -->
+<section>
+<h2><span class="no">7</span>非功能性设计</h2>
+<div class="grid2">
+<div>
+<h3>性能目标</h3>
+<table>
+<tr><th>场景</th><th>目标</th><th>依据</th></tr>
+<tr><td>API 条码查询（后端）</td><td>&lt; 80ms</td><td>PK 单点 + pydantic 序列化开销</td></tr>
+<tr><td>建档查重（三路）</td><td>&lt; 250ms</td><td>PK + name 等值 + 别名索引，均有界</td></tr>
+<tr><td>类目树 API</td><td>&lt; 100ms</td><td>171 行全量 + ETag 缓存</td></tr>
+<tr><td>SPA 首屏（内网）</td><td>&lt; 1.5s</td><td>dist gzip ~300KB + 路由懒加载</td></tr>
+<tr><td>列表页翻页（前端感知）</td><td>&lt; 400ms</td><td>category_id 索引 + LIMIT</td></tr>
+</table>
+<h3>可维护性</h3>
+<ul>
+<li>OpenAPI 契约即文档；前端 API client 由契约手工对齐（一期不引代码生成器，避免构建链复杂化）</li>
+<li>测试分层：铁律守卫单元测试 &gt; API 契约测试（pytest + httpx，走 wheel 桥）&gt; 关键页面手工清单</li>
+</ul>
+</div>
+<div>
+<h3>安全设计（v1.0 基础上适配 JWT）</h3>
+<ul>
+<li><b>认证</b>：JWT（HS256，8h 有效），登出采用令牌黑名单内存表（重启即清，内部系统可接受）；登录失败 5 次锁 10 分钟</li>
+<li><b>授权</b>：Viewer/Operator/Steward 三级，FastAPI <code>Depends(require_role(...))</code> 端点级强制；JWT payload 携带角色，后端不信前端</li>
+<li><b>CORS</b>：同源部署（nginx 统一入口），<b>不开启 CORS 中间件</b>——默认即安全</li>
+<li><b>XSS</b>：Vue 模板默认转义 + 禁 v-html 渲染接口数据；CSRF 由"JSON-only API + JWT Header"模式天然规避</li>
+<li><b>注入</b>：dao 层一律参数化；审计 DB 防篡改（REVOKE）不变</li>
+<li><b>传输</b>：内网 HTTP 一期可接受；如需 HTTPS，nginx 层配自签证书即可（应用零改动）</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- 8 演进 -->
+<section>
+<h2><span class="no">8</span>演进路径（v1.0 三条扩展缝的重新表述）</h2>
+<table>
+<tr><th>触发条件（方案二附录 B）</th><th>v1.1 下的动作</th><th>变化</th></tr>
+<tr><td>外部系统读主档（API 分发）</td><td><span class="good">原生就绪</span>：OpenAPI 契约直接输出，加 API Key 中间件 + goods_ro 直供即可</td><td>从"需要改造"变为"配置级动作"——本次换栈最大收益</td></tr>
+<tr><td>新数据源/门店上报（数据解封）</td><td>新增 ingest Router 复用 service+铁律，主链路不动</td><td>不变</td></tr>
+<tr><td>扫码校准立项</td><td>m2 迁移新增 scan_price_event 表 + 新 Router，前端新增视图域</td><td>不变（前后端各有明确挂载点）</td></tr>
+</table>
+<div class="note teal"><b>架构裁决记录（v1.1 现行 6 项）</b>：① 后端单体（FastAPI 不拆微服务）② 前端 Vue3 SPA 不引 SSR/微前端 ③ 依赖只走离线桥，服务器零直连 ④ 不引 Redis/MQ/容器 ⑤ 双账号 + JWT 三角色 ⑥ 监控从简。推翻任一项须走方案评审。</div>
+</section>
+
+<!-- 9 里程碑 -->
+<section>
+<h2><span class="no">9</span>实施里程碑（骨架 2.5 周）</h2>
+<table>
+<tr><th style="width:110px">阶段</th><th>内容</th><th>交付物</th><th>验证标准</th></tr>
+<tr><td><span class="tag t-red">D1</span></td><td>桥接通道落地 + DDL m1</td><td>wheels 补齐（gunicorn/pyjwt）→ venv 冒烟；Vite+Element Plus 最小 dist 部署闭环；m1 迁移+回滚演练</td><td>三项前置全绿；ck_goods_status 上线</td></tr>
+<tr><td><span class="tag t-amber">D2~D3</span></td><td>FastAPI 骨架 + core 横切</td><td>main 工厂 / db 池 / auth(JWT) / audit / ironrules + 铁律单元测试</td><td>铁律测试全绿；/docs 可用</td></tr>
+<tr><td><span class="tag t-blue">D4~D6</span></td><td>后端 5 Router 全量</td><td>约 23 个端点 + pydantic schema + dao</td><td>契约测试覆盖 19 功能；goods_ro 隔离验证</td></tr>
+<tr><td><span class="tag t-teal">D7~D10</span></td><td>Vue3 五视图域（Mac 构建）</td><td>工程脚手架 + 商品/分类/属性/条码/管理页面</td><td>建档两段式查重、状态流转、模板动态表单可演示</td></tr>
+<tr><td><span class="tag t-violet">D11~D12</span></td><td>联调 + nginx/systemd/备份</td><td>:8090 全链路可访问；备份 cron 就绪</td><td>恢复演练一次通过</td></tr>
+<tr><td><span class="tag t-gray">D13</span></td><td>验收</td><td>操作手册 + 铁律验收清单</td><td>方案二 v3.5 §6 验收标准逐条勾验</td></tr>
+</table>
+<div class="note"><b>与既有资产的衔接（不变）</b>：治理脚本 = 批处理通道（直连 PG），管理系统 = 在线维护通道（铁律生效）。管理系统上线后，所有人工数据变更必须走应用层。</div>
+</section>
+
+</div>
+</body>
+</html>

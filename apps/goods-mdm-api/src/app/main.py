@@ -23,6 +23,7 @@ from .routers import categories as categories_router
 from .routers import attributes as attributes_router
 from .routers import barcodes as barcodes_router
 from .routers import admin as admin_router
+from .routers import dq as dq_router
 
 
 def create_app() -> FastAPI:
@@ -54,7 +55,8 @@ def create_app() -> FastAPI:
 
     # 路由：6 域 40 端点全部挂载
     for r in (auth_router.router, goods_router.router, categories_router.router,
-              attributes_router.router, barcodes_router.router, admin_router.router):
+              attributes_router.router, barcodes_router.router, admin_router.router,
+              dq_router.router):
         app.include_router(r, prefix=config.API_PREFIX)
 
     @app.get("/health", tags=["运维"])

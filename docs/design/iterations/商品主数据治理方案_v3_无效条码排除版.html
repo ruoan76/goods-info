@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据治理方案 v3 · 无效条码排除版</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#134e4a,#0d9488);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:22px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f0fdfa;color:var(--teal);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:0 0 20px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:118px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 6px;font-size:16px}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>商品主数据治理方案 v3 · 无效条码排除版</h1>
+  <p>以 GS1 标准为准入门槛：不符合条码规范、非标准商品码、无法跨店使用的数据，直接排除</p>
+  <div class="meta"><span>v3.0（替代 v2 的"独立命名空间/人工核验"策略）</span><span>2026-11-22</span><span>基于 EAN-13/EAN-8 校验位全量验证</span></div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--teal)">446.3 万</div><div class="l">排除后的有效唯一商品</div></div>
+  <div class="kpi"><div class="n" style="color:var(--red)">7.9 万</div><div class="l">被排除的无效商品（1.74%）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">8.4 万</div><div class="l">000 开头店内自编码</div></div>
+  <div class="kpi"><div class="n" style="color:var(--blue)">203.99 万</div><div class="l">有效商品中仍存在的跨店冲突</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>评审：v2 方案对无效条码处理得过于复杂</h2>
+<p class="desc">你的规则澄清了一个重要判断：无效条码不是"需要特殊照顾的数据"，而是根本不该进入主数据。</p>
+<table>
+<tr><th style="width:22%">条码类型</th><th style="width:30%">v2 方案</th><th>问题</th><th>v3 修订</th></tr>
+<tr><td>X 前缀 14 位</td><td>建立"独立命名空间"，与标准条码映射</td><td>行业内部码不能跨店通用，把它们纳入主数据等于承认第二套商品身份体系，与"条码唯一"冲突</td><td><span class="tag t-red">直接排除</span></td></tr>
+<tr><td>异常长度 / 非数字</td><td>标记可疑，进入人工核验队列</td><td>482 条数据不值得占用治理人力，且本身就不具备跨店能力</td><td><span class="tag t-red">直接排除</span></td></tr>
+<tr><td>校验位错误 13 位码</td><td>未专门处理（v2 漏项）</td><td>发现 3.8 万条校验位错误码，扫码设备无法识别，是典型无效数据</td><td><span class="tag t-red">直接排除</span></td></tr>
+<tr><td><code>000</code> 开头 13 位码</td><td>v2 未识别（重要漏项）</td><td>8.4 万条店内自编码，其中约 4.1 万条校验位"恰好正确"，仅靠校验位判断会漏放</td><td><span class="tag t-red">整体排除</span></td></tr>
+</table>
+<div class="note red"><strong>核心修正</strong>：v2 把无效数据当成"待治理对象"，v3 把它们当成"准入失败、直接丢弃"。治理资源因此全部聚焦在<strong>真条码之间的冲突</strong>上。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>全量校验结果：什么该排除</h2>
+<p class="desc">对两份 CSV 全部 659 万行执行 GS1 EAN-13 / EAN-8 校验位验证，并检查前缀与长度。</p>
+<h3>判定规则（三条同时满足才保留）</h3>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-teal">规则 1 · 格式合规</span></h4><p>纯数字，长度 13 位（EAN-13）或 8 位（EAN-8），且校验位计算正确。</p></div>
+<div class="card"><h4><span class="tag t-teal">规则 2 · 标准商品码</span></h4><p>排除 <code>000</code> 开头的店内自编码段。该前缀不属于 GS1 零售商品码，仅在单店内部有意义。</p></div>
+<div class="card"><h4><span class="tag t-teal">规则 3 · 可跨店使用</span></h4><p>排除 X 前缀行业内部码、异常长度码、非数字码。这些码在门店间无法互认。</p></div>
+</div>
+
+<h3>merged 文件（4,249,313 行）</h3>
+<table>
+<tr><th>分类</th><th class="num">数量</th><th class="num">占比</th><th>处置</th></tr>
+<tr><td><span class="tag t-teal">EAN 校验通过且非 000 前缀</span></td><td class="num good">4,172,501</td><td class="num good">98.19%</td><td>保留，进入主数据</td></tr>
+<tr><td><code>000</code> 开头店内自编码</td><td class="num">76,642</td><td class="num">1.804%</td><td><span class="tag t-red">排除</span>（含 3.7 万校验位"看似正确"的）</td></tr>
+<tr><td>校验位错误（非 000）</td><td class="num">58</td><td class="num">0.001%</td><td><span class="tag t-red">排除</span></td></tr>
+<tr><td>X 前缀非数字码</td><td class="num">112</td><td class="num">0.003%</td><td><span class="tag t-red">排除</span></td></tr>
+</table>
+
+<h3>商品信息.csv（2,341,932 行）</h3>
+<table>
+<tr><th>分类</th><th class="num">数量</th><th class="num">占比</th><th>处置</th></tr>
+<tr><td><span class="tag t-teal">EAN 校验通过且非 000 前缀</span></td><td class="num good">2,330,873</td><td class="num good">99.53%</td><td>保留，进入主数据</td></tr>
+<tr><td><code>000</code> 开头店内自编码</td><td class="num">10,566</td><td class="num">0.451%</td><td><span class="tag t-red">排除</span></td></tr>
+<tr><td>校验位错误（非 000）</td><td class="num">10</td><td class="num">0.000%</td><td><span class="tag t-red">排除</span></td></tr>
+<tr><td>X 前缀 / 异常长度 / 非数字</td><td class="num">483</td><td class="num">0.021%</td><td><span class="tag t-red">排除</span></td></tr>
+</table>
+<div class="note amber"><strong>为什么 000 开头必须整体排除</strong>：merged 中 000 开头的 74,117 条里，37,119 条校验位错误、36,998 条校验位正确。后者如果只做校验位判断会被当成"合法商品"放行，但它们同样是店内自编码，换个门店就用不了。这正是" abnormalities 藏在看似正常的数据里"的典型。</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>排除后的治理范围</h2>
+<p class="desc">排除无效条码后，主数据池规模和治理工作量重新计算。</p>
+<table>
+<tr><th>指标</th><th class="num">排除前</th><th class="num">排除后</th><th class="num">变化</th></tr>
+<tr><td>唯一商品（条码去重后）</td><td class="num">4,542,603</td><td class="num good">4,463,464</td><td class="num">−79,139（−1.74%）</td></tr>
+<tr><td>仅 merged 独有</td><td class="num">2,200,672</td><td class="num">2,132,592</td><td class="num">−68,080</td></tr>
+<tr><td>仅商品信息.csv 独有</td><td class="num">293,292</td><td class="num">290,965</td><td class="num">−2,327</td></tr>
+<tr><td>两文件交集（需冲突消解）</td><td class="num">2,048,639</td><td class="num">2,039,907</td><td class="num">−8,732</td></tr>
+</table>
+<div class="note red"><strong>重要提醒</strong>：排除无效条码只减少了 1.74% 的数据量，**115 万条同码冲突几乎原样保留**（交集仅减少 0.43%）。所以排除规则解决的是"准入干净"，不是"冲突消解"——后者仍是治理工程的主战场，不能因为排除了无效数据就低估工作量。</div>
+</section>
+
+<section>
+<h2><span class="no">4</span>修订后的准入与治理流程</h2>
+<div class="flow">
+<div class="step"><div class="sn">GATE 0</div><div class="st">条码准入</div><div class="sd">三条规则校验，不合格直接丢弃并记录原因</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">GATE 1</div><div class="st">去重</div><div class="sd">按条码归并，一条码一条主记录</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">GATE 2</div><div class="st">冲突分型</div><div class="sd">同码同物融合 / 同码异物隔离 / 异码同物别名</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">GATE 3</div><div class="st">字段融合</div><div class="sd">众数投票 + 中位数参考价 + 置信度</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">GATE 4</div><div class="st">质量评分</div><div class="sd">六维评分，A/B/C/D 分级</div></div>
+</div>
+
+<h3>准入规则的技术实现要点</h3>
+<ul>
+<li><strong>校验位算法</strong>：EAN-13 偶数位×3、EAN-8 奇数位×3，模 10 补数；代码须作为公共函数供导入、API、批量上报统一调用。</li>
+<li><strong>000 前缀判断优先于校验位</strong>：先判前缀再算校验位，避免"校验正确的店内码"被误放行。</li>
+<li><strong>排除不等于删除</strong>：被排除记录进入隔离区，保留原始门店来源和条码，用于溯源与后续申诉，不进入正式主数据、不下发下游。</li>
+<li><strong>准入门禁前置到录入端</strong>：新增商品时实时校验，不符合规则直接拒绝，从源头杜绝无效数据产生。</li>
+<li><strong>排除原因可统计</strong>：按"000 前缀 / 校验错 / 非数字 / 长度异常"分类计数，纳入质量看板持续监控。</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">5</span>对前两版方案的最终合并视图</h2>
+<table>
+<tr><th style="width:26%">设计要素</th><th>最终结论</th><th>来源版本</th></tr>
+<tr><td>多级分类（N 级树 + 属性模板）</td><td>保留，从现有 2 级（10 大类 / 144 末级）扩展</td><td><span class="tag t-blue">v1 规划方案</span></td></tr>
+<tr><td>四层系统架构</td><td>保留（数据源 / 治理加工 / 主数据核心 / 服务应用）</td><td><span class="tag t-blue">v1 规划方案</span></td></tr>
+<tr><td>条码为唯一主键</td><td>保留并强化：合规条码才能成为主键</td><td><span class="tag t-red">v2 评审修订版</span></td></tr>
+<tr><td>三路冲突分型与融合规则</td><td>保留，治理主战场</td><td><span class="tag t-red">v2 评审修订版</span></td></tr>
+<tr><td>门店售价与主数据参考价分离</td><td>保留</td><td><span class="tag t-red">v2 评审修订版</span></td></tr>
+<tr><td>无效条码直接排除</td><td><strong>新增并覆盖 v2 的"独立命名空间/人工核验"</strong></td><td><span class="tag t-teal">v3 本版</span></td></tr>
+<tr><td>000 前缀整体排除</td><td><strong>新增（v2 漏项）</strong></td><td><span class="tag t-teal">v3 本版</span></td></tr>
+<tr><td>六步治理闭环与质量评分</td><td>保留，前置一道条码准入关</td><td><span class="tag t-teal">v3 本版</span></td></tr>
+</table>
+<div class="note teal"><strong>一句话总结整个方案</strong>：先用 GS1 规则把 7.9 万无效数据挡在门外 → 用条码做唯一主键归并成 446.3 万商品 → 用三路分型消解 204 万同码记录中的冲突 → 用分档规则和参考价机制生成可信主数据 → 用评分与制度保证它持续干净。</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>仍需业务确认</h2>
+<ul>
+<li><strong>000 前缀是否可以全部排除？</strong>  silencing 规则上应排除，但如果有门店实际在用这些码做内部结算，需要先确认影响范围（merged 7.7 万 / 商品信息 1.1 万）。</li>
+<li><strong>X 前缀卷烟码的处理</strong>：排除后，卷烟类商品（约 1,939 条）在主数据中会大幅减少甚至消失，需确认业务上是否接受，或是否需要为卷烟单独建立映射表。</li>
+<li><strong>排除记录的留存期限</strong>：建议至少保留 12 个月用于溯源，超过后归档。</li>
+<li><strong>准入规则是否写入门店上报系统</strong>：这是让治理成果不反弹的关键，需要下游系统配合改造。</li>
+</ul>
+</section>
+
+<footer>本版基于 659 万行 EAN 校验位全量验证 · 与 v1 规划方案、v2 评审修订版配套阅读，按本版覆盖无效条码处理策略</footer>
+
+</div>
+</body>
+</html>

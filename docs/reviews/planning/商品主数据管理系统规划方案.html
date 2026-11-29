@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品主数据管理系统规划方案</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;border-radius:18px;padding:32px 34px;margin-bottom:24px}
+header h1{font-size:29px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.9}
+header .meta{margin-top:16px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:24px;font-weight:700;color:var(--blue);letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#eff6ff;color:var(--blue);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:0 0 20px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.warn{border-color:var(--amber);background:#fffbeb}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.tree{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:2;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:16px 20px;overflow-x:auto}
+.tree .lv1{color:var(--blue);font-weight:600}
+.tree .lv2{color:var(--teal)}
+.tree .lv3{color:var(--violet)}
+.tree .lv4{color:var(--amber)}
+.tree .cm{color:#9ca3af}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:130px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;position:relative}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 7px;font-size:16px}
+.phase{border-left:3px solid var(--blue);padding:0 0 4px 18px;margin-left:8px;position:relative}
+.phase:before{content:"";position:absolute;left:-7px;top:2px;width:11px;height:11px;background:var(--blue);border-radius:50%}
+.phase .pt{font-size:14px;font-weight:600}
+.phase .pd{font-size:12px;color:var(--mut);margin-top:2px}
+.phase + .phase{margin-top:20px}
+.pri{width:100%;border-collapse:collapse;font-size:12.5px}
+.pri th,.pri td{padding:7px 9px}
+.bad{color:var(--red);font-weight:600}
+.good{color:var(--teal);font-weight:600}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>商品主数据管理系统 规划方案</h1>
+  <p>以多级分类为主干、以数据治理为手段，把 454 万商品打造成可用的主数据资产</p>
+  <div class="meta">
+    <span>版本 v1.0</span><span>日期 2026-11-22</span><span>依据：目录内两份商品 CSV 全量分析 + 字段结构文档</span>
+  </div>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="n">454.3 万</div><div class="l">待纳管唯一商品</div></div>
+  <div class="kpi"><div class="n">2 → N 级</div><div class="l">分类体系升级目标</div></div>
+  <div class="kpi"><div class="n">27.2%</div><div class="l">当前未分类占比（治理重点）</div></div>
+  <div class="kpi"><div class="n">4 期</div><div class="l">实施路线图</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>建设背景与现状判断</h2>
+<p class="desc">方案不是凭空设计，而是直接回应数据分析中暴露的问题。</p>
+<table>
+<tr><th style="width:26%">现状问题</th><th style="width:26%">数据证据</th><th>对系统的要求</th></tr>
+<tr><td>双源并存、口径不一</td><td>两份文件仅 45.1% 条码重叠；共有商品中名称 34%、售价 26% 不一致</td><td>需要统一主档 + 字段级来源优先级 + 冲突待审机制</td></tr>
+<tr><td>分类层级过浅</td><td>仅 2 级（10 大类 / 144 末级），无法承载精细化运营</td><td>支持 N 级分类树、物化路径、分类变更不影响历史</td></tr>
+<tr><td>大量商品未分类</td><td><code>01999999</code> 未分类 63.8 万条（27.2%）</td><td>分类补全工作流 + 批量归类工具 + 分类覆盖率看板</td></tr>
+<tr><td>一物多码 / 一码多物</td><td>3 个重复条码；248 条 X 前缀码；8/13 位混用</td><td>独立条码中心，一物多码，条码唯一性校验</td></tr>
+<tr><td>价格数据失真</td><td>7.96 万 / 1.63 万条进价高于售价；约 140 条极端占位值</td><td>价格合理性规则 + 异常拦截 + 变更审批</td></tr>
+<tr><td>字段大面积空置</td><td>规格、产地、等级、保质期等空值率 98%–100%</td><td>按分类的属性模板，只维护该分类真正需要的字段</td></tr>
+<tr><td>缺乏变更追溯</td><td>merged 创建时间全部相同；TIME_STAMP 32.7 万条与创建日期矛盾</td><td>全字段版本化 + 操作审计 + 生效时间语义统一</td></tr>
+</table>
+<div class="note">一句话结论：<strong>当前是"两份静态档案"，缺的是"一个可治理、可演进的主数据系统"</strong>。分类是主干，治理是手段，最终目标是让每一个商品都有唯一身份、清晰归属、可信属性和完整轨迹。</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>建设目标与设计原则</h2>
+<div class="grid2">
+<div>
+<h3>建设目标</h3>
+<ul>
+<li><strong>统一入口</strong>：一个商品主档，取代两份互相冲突的 CSV，成为全公司唯一事实来源。</li>
+<li><strong>多级分类</strong>：从 2 级扩展到可配置的 N 级分类树，支撑品类精细化管理与属性继承。</li>
+<li><strong>数据可信</strong>：通过规则引擎、去重合并、审批流，把价格异常、重复、未分类降到可控范围。</li>
+<li><strong>可追溯</strong>：任何字段的每一次变更都留痕，能回答"谁在什么时候把它改成了什么"。</li>
+<li><strong>可服务</strong>：以 API 方式向进销存、POS、商城等下游系统分发一致的商品数据。</li>
+</ul>
+</div>
+<div>
+<h3>设计原则</h3>
+<ul>
+<li><strong>分类驱动</strong>：分类决定属性模板、校验规则和展示形态，新增分类无需改代码。</li>
+<li><strong>一物一档、一物多码</strong>：商品主档唯一，但允许多个条形码/行业内码并存。</li>
+<li><strong>来源可溯、冲突待审</strong>：每个字段记录来源，冲突不静默覆盖，进入人工裁决队列。</li>
+<li><strong>渐进式迁移</strong>：先纳管后治理，存量数据分批清洗，新老系统并行运行。</li>
+<li><strong>元数据优先</strong>：字段、编码、规则都作为可配置元数据管理，而非硬编码。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>多级分类体系设计（核心）</h2>
+<p class="desc">分类是整个系统的骨架。设计要点：N 级树 + 物化路径 + 属性模板 + 版本隔离。</p>
+
+<h3>3.1 分类树结构</h3>
+<div class="tree">
+<span class="lv1">根 · 全部商品</span>
+├── <span class="lv1">食品</span> <span class="cm">(02000001 · 56.2万)</span>
+│   ├── <span class="lv2">休闲零食</span> <span class="cm">(03000001 · 33.3万)</span>
+│   │   └── <span class="lv3">膨化食品</span> <span class="cm">→ <span class="lv4">薯片</span> · <span class="lv4">锅巴</span></span>  <span class="cm">← 新增第3/4级</span>
+│   ├── <span class="lv2">饼干糕点</span> <span class="cm">(03000004)</span>
+│   └── <span class="lv2">方便速食</span> <span class="cm">(03000006 · 5.5万)</span>
+├── <span class="lv1">家居用品</span> <span class="cm">(02000004 · 49.7万)</span>
+│   ├── <span class="lv2">美容洗护</span> <span class="cm">(03000301)</span>
+│   └── <span class="lv2">生活日用品</span> <span class="cm">(03000309 · 19.4万)</span>
+├── <span class="lv1">酒类</span> <span class="cm">(02000002 · 14.4万)</span>
+│   └── <span class="lv2">白酒</span> <span class="cm">(03000101 · 9.2万)</span>
+├── <span class="lv1">卷烟</span> <span class="cm">(1,944 · 特殊编码 X 前缀)</span>
+└── <span class="lv1">未分类</span> <span class="cm">(01999999 · 63.8万 · 治理重点)</span>
+</div>
+<div class="note">现有 <code>PARENT_SORT_ID → SORT_ID</code> 可直接映射为分类树的前两级，无需推翻历史编码；新增层级用新生成的分类 ID，旧编码保留为"外部编码"字段，保证下游系统平滑过渡。</div>
+
+<h3>3.2 分类表关键字段</h3>
+<table class="pri">
+<tr><th>字段</th><th>说明</th><th>作用</th></tr>
+<tr><td><code>category_id</code></td><td>分类主键（内部生成）</td><td>系统内唯一标识，与旧编码解耦</td></tr>
+<tr><td><code>parent_id</code></td><td>父分类 ID</td><td>构成树结构，根节点为 0</td></tr>
+<tr><td><code>path</code></td><td>物化路径，如 <code>/1/12/1203/</code></td><td>支持"查某节点全部子孙"的单次查询，避免递归</td></tr>
+<tr><td><code>level</code></td><td>层级深度</td><td>控制展示、权限与校验</td></tr>
+<tr><td><code>external_code</code></td><td>旧编码（如 03000001）</td><td>兼容历史 CSV 与下游系统映射</td></tr>
+<tr><td><code>template_id</code></td><td>属性模板 ID</td><td>决定该分类下商品必填/选填哪些属性</td></tr>
+<tr><td><code>status</code></td><td>草稿 / 生效 / 停用</td><td>分类生命周期管理</td></tr>
+<tr><td><code>version</code></td><td>版本号</td><td>分类调整时生成新版本，历史商品仍关联旧版本</td></tr>
+</table>
+
+<h3>3.3 分类属性模板</h3>
+<p style="font-size:13px">不同品类的商品需要不同属性。系统按叶子类目挂载模板，子分类继承父模板并可覆盖：</p>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-blue">模板 A</span> 食品/零食</h4><p>必填：规格、保质期天数、产地、生产日期规则<br>选填：口味、包装单位、是否在销</p></div>
+<div class="card"><h4><span class="tag t-teal">模板 B</span> 酒类</h4><p>必填：酒精度、香型、容量、产地<br>选填：年份、等级（对应当前空置的 GODS_GRADE）</p></div>
+<div class="card"><h4><span class="tag t-violet">模板 C</span> 卷烟</h4><p>必填：行业内码、卷烟 ID、X 前缀条码<br>选填：焦油量、包装支数</p></div>
+</div>
+<div class="note warn"><strong>关键价值</strong>：现状中规格、产地、等级等字段 98%–100% 为空，本质是"用一套通用字段套所有品类"。属性模板让系统只要求该品类真正有意义的字段，从源头提升完整率，而不是事后补数据。</div>
+</section>
+
+<section>
+<h2><span class="no">4</span>商品主数据模型设计</h2>
+<p class="desc">从"一张宽表"拆成"商品主档 + 若干子域"，既保持查询效率，又支持一对多和版本化。</p>
+<div class="grid2">
+<div>
+<table class="pri">
+<tr><th>实体</th><th>核心内容</th></tr>
+<tr><td><span class="tag t-teal">商品主档</span></td><td>goods_id、主名称、简称、拼音码、状态、生命周期、创建/生效时间、版本</td></tr>
+<tr><td><span class="tag t-blue">条码中心</span></td><td>barcode、类型（主码/副码/大包装/X 码）、是否唯一主码、来源</td></tr>
+<tr><td><span class="tag t-violet">分类关联</span></td><td>goods_id ↔ category_id，支持主分类 + 辅助分类（多归属）</td></tr>
+<tr><td><span class="tag t-amber">属性表</span></td><td>goods_id、attr_key、attr_value，按模板存储，避免宽表空列</td></tr>
+<tr><td><span class="tag t-gray">价格表</span></td><td>价格类型（进/售/网售）、金额、生效时间、来源、审核状态</td></tr>
+<tr><td><span class="tag t-gray">单位字典</span></td><td>UNIT_ID ↔ UNIT_NAME 映射，统一 22 种单位编码</td></tr>
+</table>
+</div>
+<div>
+<table class="pri">
+<tr><th>实体</th><th>核心内容</th></tr>
+<tr><td><span class="tag t-red">质量规则</span></td><td>规则定义、适用分类、严重级别、启用状态</td></tr>
+<tr><td><span class="tag t-red">质量问题</span></td><td>命中规则的记录、处理状态、责任人、处理意见</td></tr>
+<tr><td><span class="tag t-blue">来源映射</span></td><td>source_system + source_id → goods_id，支持双源追溯</td></tr>
+<tr><td><span class="tag t-teal">变更审计</span></td><td>字段级 before/after、操作人、时间、原因</td></tr>
+<tr><td><span class="tag t-violet">审批记录</span></td><td>新增/变更/停用申请、审批人、结论</td></tr>
+<tr><td><span class="tag t-gray">码表管理</span></td><td>单位、产地、等级等可枚举值的统一字典</td></tr>
+</table>
+</div>
+</div>
+<div class="note"><strong>设计说明</strong>：价格独立成表并带生效时间，才能记录"历史价"和"当前价"，解决现状里无法判断价格何时被改、以哪份为准的问题；条码独立成表才能实现"一个商品多个条码"，而不是把 <code>BIG_BARCODE</code> 当成一个几乎全空的列。</div>
+</section>
+
+<section>
+<h2><span class="no">5</span>主数据治理机制</h2>
+<p class="desc">治理不是一次性清洗，而是嵌入日常运转的闭环：标准 → 校验 → 去重 → 审批 → 监控。</p>
+
+<h3>5.1 治理闭环流程</h3>
+<div class="flow">
+<div class="step"><div class="sn">STEP 1</div><div class="st">接入</div><div class="sd">多源数据进入暂存区，保留原始快照</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">STEP 2</div><div class="st">标准化</div><div class="sd">编码映射、单位归一、格式校验</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">STEP 3</div><div class="st">去重合并</div><div class="sd">精确 + 模糊匹配，生成黄金记录</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">STEP 4</div><div class="st">质量校验</div><div class="sd">规则引擎扫描，命中项进入问题池</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">STEP 5</div><div class="st">审批发布</div><div class="sd">人工裁决冲突，审批后生效并分发</div></div>
+</div>
+
+<h3>5.2 质量规则库（对应已发现问题）</h3>
+<table>
+<tr><th style="width:18%">维度</th><th style="width:34%">规则示例</th><th style="width:20%">依据</th><th>处理方式</th></tr>
+<tr><td><span class="tag t-red">唯一性</span></td><td>主条码在商品主档中唯一；同一商品不可重复建档</td><td>3 个重复条码</td><td>自动合并 + 人工确认</td></tr>
+<tr><td><span class="tag t-amber">有效性</span></td><td>售价 ≥ 进价；价格 ≤ 合理上限（如 10 万）；条码为数字或合规 X 码</td><td>7.96 万倒挂 / 140 条极端值 / 248 条 X 码</td><td>拦截入库，进入异常队列</td></tr>
+<tr><td><span class="tag t-blue">完整性</span></td><td>主名称非空；按分类模板校验必填属性；应有主分类</td><td>116 条空名称 / 27.2% 未分类</td><td>标记待补，纳入补全任务</td></tr>
+<tr><td><span class="tag t-teal">一致性</span></td><td>SORT_ID 与 PARENT_SORT_ID 归属一致；单位编码在字典内</td><td>双源分类编码不一致</td><td>按映射表归一</td></tr>
+<tr><td><span class="tag t-violet">规范性</span></td><td>创建时间与生效时间语义统一；名称不得为 URL/乱码/纯数字</td><td>创建时间被覆盖 / 垃圾名称</td><td>规则识别 + 人工复核</td></tr>
+</table>
+
+<h3>5.3 黄金记录的字段优先级</h3>
+<p style="font-size:13px">两份数据融合时，不能随机覆盖。建议按字段指定权威来源，冲突项交人工裁决：</p>
+<table class="pri">
+<tr><th>字段组</th><th>建议权威来源</th><th>理由</th><th>冲突处理</th></tr>
+<tr><td>分类 / 单位 / 在销状态</td><td><span class="tag t-blue">商品信息.csv</span></td><td>有中文分类名、单位名、IS_SALE，语义完整</td><td>直接采用</td></tr>
+<tr><td>商品名称</td><td><span class="tag t-amber">规则择优 + 人工</span></td><td>merged 名称更完整，商品信息更规范，各有优势</td><td>保留双版本，待审</td></tr>
+<tr><td>进价 / 售价</td><td><span class="tag t-amber">待业务确认</span></td><td>26% 共有商品售价不同，无法自动判断新旧</td><td>标记冲突，按生效时间裁决</td></tr>
+<tr><td>商品池（独有商品）</td><td><span class="tag t-teal">merged 补充</span></td><td>含 220 万商品信息.csv 没有的商品</td><td>直接纳管</td></tr>
+<tr><td>创建时间</td><td><span class="tag t-blue">商品信息.csv</span></td><td>merged 全部为 2024-07-03 初始化时间，不真实</td><td>采用真实时间</td></tr>
+</table>
+<div class="note warn"><strong>务必确认</strong>：价格与名称的权威来源是业务决策，上表是建议默认值。项目启动时应组织业务方签字确认，并写入"字段来源优先级"配置，避免后期反复。</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>功能模块规划</h2>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-teal">核心</span> 分类管理</h4><p>树形拖拽、分类增删改、属性模板配置、编码映射、版本与调整影响分析</p></div>
+<div class="card"><h4><span class="tag t-teal">核心</span> 商品管理</h4><p>单条/批量新建编辑、条码管理、属性录入、状态流转、Excel 导入导出</p></div>
+<div class="card"><h4><span class="tag t-amber">治理</span> 数据质量中心</h4><p>规则配置、问题池、批量修复、质量评分、分类覆盖率与完整率看板</p></div>
+<div class="card"><h4><span class="tag t-amber">治理</span> 去重合并工作台</h4><p>相似商品推荐、字段级比对、合并预览、合并后追溯</p></div>
+<div class="card"><h4><span class="tag t-blue">流程</span> 审批中心</h4><p>新增/变更/停用流程、冲突裁决、审批留痕、驳回与申诉</p></div>
+<div class="card"><h4><span class="tag t-violet">服务</span> 数据服务</h4><p>商品查询 API、变更订阅、批量下发、下游系统对接与权限控制</p></div>
+<div class="card"><h4><span class="tag t-gray">基础</span> 权限与组织</h4><p>按分类授权、角色管理、操作范围控制（如只能维护食品类）</p></div>
+<div class="card"><h4><span class="tag t-gray">基础</span> 码表管理</h4><p>单位、产地、等级、规格等枚举值统一维护，支持停用与合并</p></div>
+<div class="card"><h4><span class="tag t-gray">基础</span> 审计与版本</h4><p>字段级变更历史、版本对比、任意时点数据回溯</p></div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">7</span>存量数据迁移策略</h2>
+<p class="desc">454 万商品不可能一次清洗干净，采用"先纳管、后治理、分批推进"。</p>
+<div class="flow">
+<div class="step"><div class="sn">批次 1</div><div class="st">基座导入</div><div class="sd">以商品信息.csv 为主，导入 234 万条含完整分类的商品</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">批次 2</div><div class="st">增量补充</div><div class="sd">并入 merged 独有的 220 万商品，标记来源</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">批次 3</div><div class="st">字段融合</div><div class="sd">204 万共有商品按优先级融合，冲突入待审</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">批次 4</div><div class="st">持续治理</div><div class="sd">按质量问题分批清理，逐步提升质量分</div></div>
+</div>
+<h3>迁移中的清洗动作</h3>
+<ul>
+<li><strong>去重</strong>：3 个已知重复条码强制合并；X 前缀码建立白名单，不误判为非法。</li>
+<li><strong>价格拦截</strong>：约 140 条 ≥99,999 元及 36.9 亿级极端值，导入时即标记为"待核"，不进入正式价格。</li>
+<li><strong>未分类归集</strong>：63.8 万未分类商品进入"待归类"队列，按名称关键词、条码前缀、来源系统推荐分类，人工批量确认。</li>
+<li><strong>编码映射</strong>：保留旧 <code>SORT_ID</code> / <code>UNIT_ID</code> 到新分类/单位的映射表，确保历史数据可回溯。</li>
+<li><strong>双跑校验</strong>：迁移完成后新旧系统并行 1–2 周，比对商品数量、条码覆盖、价格总额，确认无遗漏再切换。</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="no">8</span>实施路线图</h2>
+<p class="desc">四期推进，每期都有可验收的交付物，避免"大爆炸式"上线。</p>
+<div class="phase">
+<div class="pt">第一期 · 基础平台与分类主干（建议 6–8 周）</div>
+<div class="pd">搭建数据模型与权限框架；导入 10 大类 / 144 末级分类并建立 N 级扩展能力；实现分类管理与属性模板；完成商品主档与条码中心的 CRUD。验收：分类树可维护、商品可建档、旧编码可映射。</div>
+</div>
+<div class="phase">
+<div class="pt">第二期 · 数据迁移与治理规则（建议 8–10 周）</div>
+<div class="pd">分批导入 454 万商品；落地质量规则库与去重合并工作台；建立字段来源优先级；处理价格异常、重复条码、未分类归集。验收：全量商品纳管，质量规则可运行，问题池可处理。</div>
+</div>
+<div class="phase">
+<div class="pt">第三期 · 流程闭环与数据服务（建议 6–8 周）</div>
+<div class="pd">上线审批中心与冲突裁决；建设质量看板与分类覆盖率监控；开放商品查询 API 与变更订阅；对接 1–2 个下游系统试点。验收：日常变更走审批，下游可消费一致数据。</div>
+</div>
+<div class="phase">
+<div class="pt">第四期 · 持续优化与智能化（长期）</div>
+<div class="pd">基于使用反馈优化属性模板；引入名称相似度与分类推荐模型，提升自动归类准确率；建立数据质量 KPI 考核。验收：未分类占比与价格异常率持续下降并稳定在目标区间。</div>
+</div>
+<div class="note"><strong>周期说明</strong>：以上为人力充足、需求明确前提下的相对工作量估算，实际排期需结合团队规模与业务方配合度调整。若需压缩，可优先保证第一、二期，把审批流与服务化后置。</div>
+</section>
+
+<section>
+<h2><span class="no">9</span>关键成功指标（KPI）</h2>
+<table>
+<tr><th>指标</th><th>当前基线</th><th>阶段目标</th><th>说明</th></tr>
+<tr><td>分类覆盖率</td><td class="bad">72.8%</td><td class="good">≥ 95%</td><td>有明确末级分类的商品占比，直接反映未分类治理成效</td></tr>
+<tr><td>主条码唯一率</td><td class="bad">存在 3 个重复</td><td class="good">100%</td><td>主档中主条码不重复</td></tr>
+<tr><td>价格合规率</td><td class="bad">倒挂约 1.9%</td><td class="good">≥ 99.5%</td><td>满足 0 &lt; 进价 ≤ 售价 ≤ 合理上限</td></tr>
+<tr><td>关键属性完整率</td><td class="bad">多数字段 &gt;98% 空</td><td class="good">按模板 ≥ 90%</td><td>只统计该分类模板要求的必填属性</td></tr>
+<tr><td>变更留痕率</td><td class="bad">无</td><td class="good">100%</td><td>所有字段变更均有审计记录</td></tr>
+<tr><td>问题闭环时效</td><td class="bad">无</td><td class="good">≤ 3 工作日</td><td>质量问题的平均处理时长</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">10</span>风险与应对</h2>
+<table>
+<tr><th style="width:24%">风险</th><th style="width:12%">等级</th><th>应对措施</th></tr>
+<tr><td>业务方对价格/名称权威来源无法达成一致</td><td><span class="tag t-red">高</span></td><td>项目启动会即明确并签字，写入可配置的字段优先级；争议项走审批流而非系统默认</td></tr>
+<tr><td>454 万数据迁移性能与存储压力</td><td><span class="tag t-amber">中</span></td><td>分批迁移、批量导入、分区表；历史快照归档而非全量在线</td></tr>
+<tr><td>下游系统仍按旧编码取数</td><td><span class="tag t-amber">中</span></td><td>保留 external_code 映射；API 同时提供新旧编码；设置过渡期</td></tr>
+<tr><td>未分类商品量太大，补全难以推进</td><td><span class="tag t-amber">中</span></td><td>按业务价值排序（先在销、高动销品类），关键词+来源推荐批量归类，而非逐条人工</td></tr>
+<tr><td>分类调整影响历史统计口径</td><td><span class="tag t-blue">低</span></td><td>分类版本化，历史交易关联当时版本；调整前做影响分析预览</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">11</span>下一步建议</h2>
+<ul>
+<li><strong>先定三件事</strong>：价格与名称的权威来源、分类体系的最终层级深度、下游系统清单。这三项决定后续所有设计细节。</li>
+<li><strong>做一个小样验证</strong>：选一个品类（如"酒类"，14.4 万条，结构清晰）做端到端试点，跑通"分类 → 建档 → 校验 → 审批 → 分发"，再全量推广。</li>
+<li><strong>把数据清洗前置</strong>：即使系统尚未开发，也可先按本报告的规则对两份 CSV 做一次离线清洗，产出"干净基线"，为迁移减负。</li>
+<li><strong>明确 owner</strong>：商品主数据必须有明确的业务归口部门（如商品部）负责裁决与维护，否则治理机制无法长期运转。</li>
+</ul>
+</section>
+
+<footer>本方案基于目录内数据全量分析结果制定 · 可与《商品数据分析报告.html》配套阅读</footer>
+
+</div>
+</body>
+</html>

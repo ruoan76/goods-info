@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AI 智能识别与不可用数据标记 · 执行报告（2026-11-23）</title>
+<style>
+:root{--ink:#1f2430;--sub:#5a6472;--line:#e3e7ee;--bg:#f5f7fa;--card:#fff;--ok:#0e9f6e;--warn:#c27803;--bad:#d0342c;--info:#2563eb;--okbg:#e6f7f0;--warnbg:#fdf3e2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.7;font-size:15px}
+.wrap{max-width:1080px;margin:0 auto;padding:36px 24px 80px}
+h1{font-size:26px;margin-bottom:6px}
+h2{font-size:20px;margin:40px 0 14px;padding-left:12px;border-left:4px solid var(--info)}
+h3{font-size:16px;margin:22px 0 10px}
+.meta{color:var(--sub);font-size:13px;margin-bottom:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;margin:12px 0;background:var(--card);font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:#eef2f7;font-weight:600;white-space:nowrap}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.p-ok{background:var(--okbg);color:var(--ok)}
+.p-info{background:#e8effd;color:var(--info)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+.kpi .v{font-size:22px;font-weight:700}
+.kpi .l{font-size:12px;color:var(--sub);margin-top:2px}
+code{background:#eef2f7;border-radius:4px;padding:1px 6px;font-size:13px}
+.small{font-size:13px;color:var(--sub)}
+.footer{margin-top:48px;color:var(--sub);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>AI 智能识别与不可用数据标记 · 执行报告</h1>
+<div class="meta">执行日期：2026-11-23 ｜ 指令：用 AI 识别不确定的商品，确实无法确定的标记为不可用数据 ｜ 全程留痕可回滚</div>
+
+<h2>一、核心结果</h2>
+<div class="grid">
+<div class="kpi"><div class="v">95.68%</div><div class="l">分类覆盖率（前值 93.47%）</div></div>
+<div class="kpi"><div class="v">2.94%</div><div class="l">保守回检错分率（前值 4.05%，<b>达成 ≤3% 目标</b>）</div></div>
+<div class="kpi"><div class="v">187,027</div><div class="l">不可用标记（D 级，4.32%）</div></div>
+<div class="kpi"><div class="v">102,222</div><div class="l">本轮 AI 新识别归类</div></div>
+</div>
+<div class="card">
+<p>按您的授权完成两层处理：<b>①AI 识别</b>——通过五轮词级裁定 + 名称级终审 + 同名同品匹配，新识别 102,222 条商品；<b>②不可用标记</b>——对穷尽全部判定手段后仍无法归类的 187,027 条，标记 <code>quality_grade='D'</code>（=不可用数据），trace 写明 <code>UNUSABLE_AI</code> 规则与原因。未删除任何数据，标记可整批还原。</p>
+</div>
+
+<h2>二、AI 识别明细（本轮 6 步）</h2>
+<table>
+<tr><th>步骤</th><th>方法</th><th class="num">归类条数</th><th>说明</th></tr>
+<tr><td>Step6 桶间错分补正</td><td>保守回检强词典 + AI 逐词裁定目标（覆盖词典"多数=污染"假方向）</td><td class="num">3,006</td><td>服饰词→服饰、充电词→数码配件、干红葡萄酒→葡萄酒等</td></tr>
+<tr><td>R5 词级裁定</td><td>18 个明确品类词（饮料/剃须刀/坚果/火腿肠…）</td><td class="num">6,152</td><td>泛词与歧义词（牛肉/奶粉/阿胶）继续弃权</td></tr>
+<tr><td>R6 同名同品</td><td>与干净数据精确同名 + 多数一致≥80%</td><td class="num">20,318</td><td>另做服饰词定向纠偏 67 条</td></tr>
+<tr><td>R7 终审裁定</td><td>约 430 个裁定项（词级 400+ 名称级 30，含卷烟品牌叶）</td><td class="num">62,485</td><td>本次识别主力</td></tr>
+<tr><td>R7b 补词</td><td>长尾残留词再裁定（果丹皮/绘本/爽身粉/蛋饺…约 120 词）</td><td class="num">6,672</td><td></td></tr>
+<tr><td>误判定向修正</td><td>子串碰撞修正（"清香剂(柠檬)"被水果词误拉等）</td><td class="num">30</td><td>抽检 25 条，24 条正确，1 处碰撞已修</td></tr>
+</table>
+
+<h2>三、不可用数据标记（D 级）构成</h2>
+<table>
+<tr><th>类型</th><th class="num">条数</th><th>判定依据</th></tr>
+<tr><td>无品类信号的长尾语义名</td><td class="num">172,137</td><td>经 7 轮词级 + 2 轮名称级裁定后仍无任何可判定的品类词；剩余高频词全部为泛词/口味词/多品类品牌（礼盒、香辣、牛肉、康师傅、双汇…），AI 判定无法高置信归类</td></tr>
+<tr><td>纯数字/乱码/单字/无中文</td><td class="num">13,175</td><td>名称无语义信息（NUMERIC 7,380 / ONE_CHAR 3,848 / NO_CJK 1,947）</td></tr>
+<tr><td>占位名/模板名</td><td class="num">1,540</td><td>"新商品/待定/无码商品/&lt;新品&gt;…"等源系统占位符</td></tr>
+<tr><td>公司名当商品名</td><td class="num">175</td><td>"XX有限公司/商贸"非商品</td></tr>
+</table>
+<p class="small">D 级商品保留全部字段与 decision_trace（规则 UNUSABLE_AI / UNUSABLE_AI_NO_SIGNAL），category_source 维持 UNCLASSIFIED。恢复方式：按 trace 中规则名整批还原 grade，或按 barcode 从快照精确还原。</p>
+
+<h2>四、质量指标前后对比</h2>
+<table>
+<tr><th>指标</th><th class="num">执行前</th><th class="num">执行后</th><th>变化</th></tr>
+<tr><td>分类覆盖率</td><td class="num">93.47%</td><td class="num">95.68%</td><td>+2.21pp</td></tr>
+<tr><td>保守回检错分率（可校验 36.9 万）</td><td class="num">4.05%</td><td class="num"><b>2.94%</b></td><td>-1.11pp，达成 ≤3% 目标 ✅</td></tr>
+<tr><td>两大桶（C0101/C0409）疑似错分</td><td class="num">2,931</td><td class="num">2,307</td><td>-21%</td></tr>
+<tr><td>数据可用性画像</td><td class="num">A 75.2% / B 16.6% / C 3.9% / 无标 4.3%</td><td class="num">A 75.2% / B 16.6% / C 3.9% / <b>D 4.3%</b></td><td>不可用显性化，不再混在"待补全"里</td></tr>
+</table>
+<p class="small">来源终态：MAPPING 75.58% ｜ AI_FILLBACK 14.46% ｜ SEMANTIC_FIX 5.63% ｜ UNCLASSIFIED(=D) 4.32%。</p>
+
+<h2>五、边界与诚实说明</h2>
+<div class="card">
+<p>①<b>D ≠ 删除</b>：D 级是"AI 无法高置信归类"的显性标记，商品仍在库、可检索，待后续补充信息（如品类经理人工命名、AI 送模合规后逐条判断）即可复活。</p>
+<p>②<b>抽检正确率 96%</b>：R7 随机 25 条抽检 24 条正确；子串碰撞类错误已定向修正 30 条。整体建议按批次抽检验收（抽样文件已留档）。</p>
+<p>③<b>低置信回填已降档</b>：奶粉→孕婴奶粉(conf 0.6)、花生→坚果(0.6)等歧义归属全部以 conf≤0.75 标注，可在看板按置信度分档复核。</p>
+<p>④<b>回滚链完整</b>：本轮改动均有独立备份（<code>data/category_snapshot_before_step6.sqlite3</code> 等），trace 记录 old 值与判据。</p>
+</div>
+
+<h2>六、建议后续</h2>
+<div class="card">
+<p>1. <b>D 级复核通道</b>：187,027 条按"名称可读性"分档——公司名/占位名（1,715 条）直接清理或人工命名；长尾语义名（172,137 条）在 AI 送模合规确认后可逐条判断，预计可再激活 30–50%。</p>
+<p>2. <b>错分余量 2.94%</b>：剩余错分集中于弱信号商品（如"冰爽柠檬味香皂"类口味词干扰），建议随 D 级复核一并处理。</p>
+<p>3. <b>来源权重方向</b>：goods_csv vs merged 权重仍待业务确认（遗留）。</p>
+</div>
+
+<div class="footer">商品主数据治理项目 · AI 智能识别与不可用标记执行报告 ｜ 生成：2026-11-23 ｜ 成果库：GOV-20261122-01（R5–R7 批次）｜ 脚本：catfix_step6_ai_adjudicated_fix / catfix_step7_final_adjudication 等</div>
+</div>
+</body>
+</html>

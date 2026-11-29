@@ -194,17 +194,26 @@ def set_category(cur, barcode: str, category_id: str) -> None:
     )
 
 
-def export_rows(cur, params: dict, limit: int = 200000):
-    where_sql, args = _build_filter(params)
-    where_clause = ("WHERE " + where_sql) if where_sql else ""
-    cur.execute(
-        f"""SELECT g.barcode, g.goods_name, p.category_name, c.category_name, u.name,
-                   g.inprice, g.outprice, g.quality_grade, g.status, g.updated_at
+EXPORT_SQL = """SELECT g.barcode, g.goods_name, p.category_name, c.category_name
             FROM mdm_goods g
             LEFT JOIN mdm_category c ON c.category_id=g.category_id
-            LEFT JOIN mdm_category p ON p.category_id=c.parent_id
-            LEFT JOIN sys_unit u ON u.code=g.unit_id
-            {where_clause} LIMIT %s""",
-        args + [limit],
-    )
+            LEFT JOIN mdm_category p ON p.category_id=c.parent_id"""
+
+
+def export_where(params: dict) -> tuple[str, list]:
+    """导出条件构造（与 _build_filter 同口径，供流式导出与计数复用）。"""
+    return _build_filter(params)
+
+
+def export_rows(cur, params: dict, limit: int | None = None):
+    """兼容旧调用：limit=None 时不设上限（流式导出走 export_where + 命名游标）。"""
+    where_sql, args = _build_filter(params)
+    where_clause = ("WHERE " + where_sql) if where_sql else ""
+    if limit is not None:
+        cur.execute(
+            EXPORT_SQL + f" {where_clause} ORDER BY g.barcode LIMIT %s",
+            args + [limit],
+        )
+    else:
+        cur.execute(EXPORT_SQL + f" {where_clause} ORDER BY g.barcode", args)
     return cur.fetchall()

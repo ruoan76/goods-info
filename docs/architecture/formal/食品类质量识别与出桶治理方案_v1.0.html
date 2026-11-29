@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>食品类（C01）质量识别与出桶治理方案 v1.0</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1000px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #27ae60;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:38px;border-left:4px solid #27ae60;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:24px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:14px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#eaf7ee;}
+  tr:nth-child(even) td{background:#fcfdfc;}
+  .ok{color:#1e8449;font-weight:600;}
+  .warn{color:#b9770e;font-weight:600;}
+  .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#eaf7ee;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#1e8449;}
+  .metric.red{background:#fdecea;}
+  .metric.red b{color:#c0392b;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:13px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12.5px;line-height:1.6;}
+  pre code{background:none;color:inherit;padding:0;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+  .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin-right:6px;}
+  .tag.p0{background:#fdecea;color:#c0392b;}
+  .tag.p1{background:#fef5e7;color:#b9770e;}
+  .tag.p2{background:#eaf2f8;color:#2471a3;}
+</style>
+</head>
+<body>
+
+<h1>食品类（C01）质量识别与出桶治理方案 v1.0</h1>
+<p class="small">编制时间：2026-11-24 ｜ 数据源：PostgreSQL <code>goods_mdm</code>（实测，非报告引用）｜ 范围：C01 食品全树 7 个叶子桶 ｜ 本方案为<strong>只读诊断 + 待批方案</strong>，未改动任何数据</p>
+
+<h2>一、摘要</h2>
+<div>
+  <span class="metric">食品总量 <b>1,097,232</b></span>
+  <span class="metric red">明显不正确 <b>9,706</b>（0.88%）</span>
+  <span class="metric">桶内错位 <b>152,766</b>（13.9%）</span>
+  <span class="metric">名称不可判 <b>63,426</b>（5.8%）</span>
+  <span class="metric">同名跨桶 <b>407,100</b> 行</span>
+</div>
+<p><strong>结论：</strong>食品类可以直接执行一轮「确定正确」的出桶清理，但规模比直觉小得多——真正能无争议移出食品类的只有 <strong>9,706 条（0.88%）</strong>。食品内部桶间错位（152,766 条）是更大的问题，但它属于「改类目」而非「踢出食品」，应当与出桶分阶段做。</p>
+<p><strong>关键发现：错分主因不是 AI，是历史映射表。</strong>非食品铁证 1,879 条中 <span class="bad">1,718 条（91.4%）来源为 <code>MAPPING</code></span>；桶内错位 152,766 条中 131,785 条（86.3%）来源为 <code>MAPPING</code>。也就是说这批脏数据是 ODS 的 <code>SORT_ID</code> 直接映射进 C01x 带来的，AI 轮次反而在修它。这决定了治理策略：<strong>必须从映射层下手，靠判词修是修不完的</strong>。</p>
+
+<h2>二、现状基线（实测）</h2>
+<h3>2.1 桶规模</h3>
+<table>
+<tr><th>类目</th><th>名称</th><th>行数</th><th>占比</th><th>去重名称数</th><th>MAPPING 来源占比</th></tr>
+<tr><td>C0101</td><td>休闲零食</td><td>509,378</td><td>46.4%</td><td>294,302</td><td>91.1%</td></tr>
+<tr><td>C0103</td><td>饼干糕点</td><td>110,116</td><td>10.0%</td><td>73,272</td><td>72.4%</td></tr>
+<tr><td>C0105</td><td>方便速食</td><td>107,516</td><td>9.8%</td><td>68,007</td><td>86.6%</td></tr>
+<tr><td>C0106</td><td>粮油干货</td><td>105,261</td><td>9.6%</td><td>67,063</td><td>65.7%</td></tr>
+<tr><td>C0107</td><td>厨房调味</td><td>102,747</td><td>9.4%</td><td>65,982</td><td>82.5%</td></tr>
+<tr><td>C0102</td><td>糖果巧克力</td><td>95,524</td><td>8.7%</td><td>62,546</td><td>75.8%</td></tr>
+<tr><td>C0104</td><td>坚果蜜饯肉干</td><td>66,690</td><td>6.1%</td><td>45,930</td><td>51.3%</td></tr>
+<tr><th>合计</th><th>食品 C01</th><th>1,097,232</th><th>100%</th><th>633,508¹</th><th>81.8%</th></tr>
+</table>
+<p class="small">注 1：633,508 为全树去重名称数，不是各桶去重数之和（同名可跨桶存在）。<br>注 2：截图口径 1,097,199 与实时库 1,097,232 差 33 行，系 r15 名称级 AI 批次仍在推进导致的微增（09:38 后仍在落库）。</p>
+
+<h3>2.2 结构性问题：C0101 一个桶吃掉 46%</h3>
+<p>七个叶子桶的设计意图是「零食 / 糖巧 / 烘焙 / 坚果 / 速食 / 粮油 / 调味」互斥，但 C0101 装了 509,378 条，是第二大桶（C0103）的 4.6 倍。抽样显示 C0101 里同时住着面包、饼干、罐头、挂面、调味粉、花生瓜子——<strong>C0101 实际上退化成了「其他食品」的兜底桶</strong>。这是 ODS 映射层把无法识别的 SORT_ID 一律塞进 C0101 的历史遗留。</p>
+<h2>三、质量问题识别（四层）</h2>
+
+<h3>3.1 第 1 层 · 明显不正确（可立即出桶）—— 9,706 条</h3>
+<p>判定标准：<strong>名称中出现了只可能在非食品类目成立的商品词</strong>，且食物语义无法解释。三类实测互不重叠（A∩C、A∩D、C∩D 均为 0）。</p>
+<table>
+<tr><th>子类</th><th>识别口径</th><th>条数</th><th>建议目标</th><th>置信</th></tr>
+<tr><td>A1 纸品 / 卫品</td><td>卫生巾 / 抽纸 / 卷纸 / 纸尿裤 / 拉拉裤 / 湿巾 / 洗脸巾 / 棉柔巾</td><td>271</td><td>C0402 纸品湿巾</td><td class="ok">高</td></tr>
+<tr><td>A2 洗护 / 日化</td><td>洗发露 / 沐浴露 / 洗面奶 / 牙膏 / 牙刷 / 香皂 / 护手霜 / 身体乳</td><td>402</td><td>C0401 美容洗护</td><td class="ok">高</td></tr>
+<tr><td>A3 家庭清洁</td><td>洗洁精 / 洗衣液 / 洗衣粉 / 洗手液 / 洁厕灵 / 84 消毒 / 消毒液</td><td>204</td><td>C0405 家庭清洁</td><td class="ok">高</td></tr>
+<tr><td>A4 烟具</td><td>烟弹 / 雾化器 / 电子烟 / 烟杆 / 悦刻 / YOOZ</td><td>270</td><td>C0700 烟具配件</td><td class="ok">高</td></tr>
+<tr><td>A5 数码 / 电器</td><td>数据线 / 充电头 / 充电宝 / 蓝牙耳机 / 路由器 / Type-C</td><td>47</td><td>C1101 数码配件</td><td class="ok">高</td></tr>
+<tr><td>A6 药品 / 保健</td><td>胶囊 / 口服液 / 感冒灵 / 退热贴 / 创可贴 / 眼药水 / 云南白药</td><td>175</td><td>C1201 健康用品</td><td class="ok">高</td></tr>
+<tr><td>A7 服饰 / 鞋袜</td><td>男袜 / 女袜 / 丝袜 / 内裤 / T恤 / 雨伞 / 双肩包 / 打底裤</td><td>377</td><td>C1001 服饰鞋帽</td><td class="ok">高</td></tr>
+<tr><td>A8 五金</td><td>螺丝刀 / 扳手 / 电钻 / 批头 / 挂锁 / 铁锁</td><td>15</td><td>C1102 五金工具</td><td class="ok">高</td></tr>
+<tr><td>A9 宠物</td><td>猫粮 / 狗粮 / 猫砂 / 猫条 / 猫罐头</td><td>118</td><td>C00（无宠物类目，建议新增）</td><td class="warn">中</td></tr>
+<tr><th>小计 A</th><th>非食品铁证</th><th>1,879</th><th>—</th><th>—</th></tr>
+<tr><td>C1 数字 / 符号名</td><td>名称仅由数字或标点组成（<code>589269+62</code>、<code>??</code>、<code>+</code>）</td><td>364</td><td>C00 未分类</td><td class="ok">高</td></tr>
+<tr><td>D 已判不可用</td><td>历史 AI 轮次已标 <code>quality_grade=D</code> 却仍留在食品桶</td><td>7,463</td><td>C00 未分类（尊重既有裁决）</td><td class="ok">高</td></tr>
+<tr><th>合计</th><th>第 1 层可执行</th><th>9,706</th><th>—</th><th>—</th></tr>
+</table>
+
+<h3>3.2 抽样验证：A 类精度 93%+</h3>
+<p>随机抽 60 条 A 类人工判读，58 条确认非食品（判对率 96.7%），2 条误判：</p>
+<table>
+<tr><th>误判样例</th><th>问题</th><th>修正</th></tr>
+<tr><td><code>雨伞巧克力</code></td><td>命中「雨伞」，实为巧克力</td><td>加入排除词 <code>雨伞巧克力</code></td></tr>
+<tr><td><code>千焙屋丝袜奶茶</code></td><td>命中「丝袜」，实为奶茶</td><td>加入排除词 <code>丝袜奶茶</code></td></tr>
+</table>
+<p class="small">两条排除词已在本方案口径中生效；上表 1,879 条为已扣除后的净值。</p>
+
+<h3>3.3 第 2 层 · 桶内错位（应改类目，非出桶）—— 152,766 条</h3>
+<p>判定方法：对名称按「最长命中词胜出」做单次归属，与现有桶比对。抽 60 条人工判读，<span class="ok">55 条确认为真实错位（91.7%）</span>，5 条为判词局限（如「双汇无淀粉加盖王」命中「淀粉」应属肉禽蛋、<code>核桃仁糖果</code> 实为糖果）。</p>
+<table>
+<tr><th>错位方向</th><th>条数</th><th>典型样例</th></tr>
+<tr><td>C0101 零食 → C0103 烘焙饼干</td><td class="bad">33,960</td><td>面包、饼干、月饼、曲奇、煎饼、蛋卷</td></tr>
+<tr><td>C0101 零食 → C0104 坚果蜜饯</td><td class="bad">17,747</td><td>五香花生、纸皮核桃、开口榛子、酒鬼花生、瓜子</td></tr>
+<tr><td>C0101 零食 → C0102 糖果</td><td>14,728</td><td>棉花糖、棒棒糖、口香糖、巧克力</td></tr>
+<tr><td>C0101 零食 → C0105 速食</td><td>13,021</td><td>罐头、年糕、泡面、挂面</td></tr>
+<tr><td>C0106 粮油 → C0105 速食</td><td>9,215</td><td>挂面、粉丝、米粉</td></tr>
+<tr><td>C0107 调味 → C0106 粮油</td><td>8,025</td><td>花生油、香菇、小米椒</td></tr>
+<tr><td>C0104 坚果 → C0101 零食</td><td>5,699</td><td>牛肉干、肉松饼、豆干</td></tr>
+<tr><td>C0103 烘焙 → C0101 零食</td><td>5,456</td><td>肉松面包、麻花、雪饼</td></tr>
+<tr><td>C0101 零食 → C0106 粮油</td><td>5,263</td><td>大米、面粉、香菇</td></tr>
+<tr><td>C0101 零食 → C0107 调味</td><td>3,526</td><td>花椒、孜然、椒盐</td></tr>
+<tr><td>C0106 粮油 → C0107 调味</td><td>3,312</td><td>孜然粉、鸡精、火锅底料</td></tr>
+<tr><td>其余 13 项</td><td>32,814</td><td>—</td></tr>
+<tr><th>合计</th><th>152,766</th><th>占食品 13.9%</th></tr>
+</table>
+<div class="note"><strong>为什么这一层不能并入第 1 层一起做？</strong>第 1 层是「踢出食品」，风险低、可回滚、有铁证；第 2 层是「食品内部改桶」，涉及 7 个桶的边界口径（如「肉松面包」算烘焙还是零食），必须业务先定口径。混在一起做，一旦口径要改就得整体回滚。</div>
+
+<h3>3.4 第 3 层 · 名称不可判 —— 63,426 条</h3>
+<table>
+<tr><th>类型</th><th>条数</th><th>样例</th><th>处置</th></tr>
+<tr><td>全拼 / 英文名 ≥6 字符</td><td>29,442</td><td><code>tangguo</code>、<code>chunlinyuebing</code>、<code>mianbao</code>、<code>gaipian</code></td><td class="ok">可救</td></tr>
+<tr><td>短码 4-5 位</td><td>13,912</td><td><code>gouya</code>、<code>chaye</code>、<code>guoba</code>、<code>htjzg</code></td><td class="warn">部分可救</td></tr>
+<tr><td>缩写 ≤3 位</td><td>21,002</td><td><code>hjm</code>、<code>sjz</code>、<code>qqq</code>、<code>kjh</code></td><td class="bad">不可判</td></tr>
+<tr><td>数字 / 符号 / 空</td><td>579</td><td><code>589269+62</code>、<code>?</code>、<code>+</code></td><td class="bad">不可判</td></tr>
+</table>
+<div class="note"><strong>关键提示：全拼名不是垃圾。</strong><code>chunlinyuebing</code> = 春林月饼、<code>gaipian</code> = 钙片、<code>zaorenpai</code> = 枣仁派——这些是有语义的，只需拼音转中文即可归位，<strong>不应该直接丢 C00</strong>。真正不可判的只有 21,581 条（缩写 + 数字符号）。</div>
+
+<h3>3.5 第 4 层 · 重复与口径问题</h3>
+<table>
+<tr><th>问题</th><th>规模</th><th>说明</th></tr>
+<tr><td>同名跨桶</td><td class="bad">31,019 个名称 / 407,100 行</td><td><code>面包</code> 出现 5,733 次散布在全部 7 个桶；<code>糖</code> 5,332 次在 6 个桶。同一名称在不同门店被映射到不同桶</td></tr>
+<tr><td>价格缺失</td><td>32,316 行无进价 / 21,137 行无售价</td><td>占食品 3.0%</td></tr>
+<tr><td>价格为零</td><td>14,647 行进价=0 / 4,316 行售价=0</td><td>其中进价=0 且售价&gt;0 共 10,384 行，可直接补价</td></tr>
+<tr><td>倒挂</td><td class="ok">0 行</td><td>售价 &lt; 进价的情况为零，此项健康</td></tr>
+<tr><td>空名称</td><td>9 行</td><td>建议删除或补名</td></tr>
+</table>
+
+<h2>四、治理方案</h2>
+
+<h3>4.1 总体路线</h3>
+<pre><code>阶段 0  备份 + 基线快照                      （不变动数据）
+阶段 1  明显不正确出桶  9,706 条  → C00/C04x   【本次建议先做】
+阶段 2  桶内错位归位  152,766 条  → 食品内部   【需口径确认】
+阶段 3  名称可判性恢复  63,426 条 → 拼音转中文
+阶段 4  映射层根治（治本）        → 修 ODS SORT_ID 映射表</code></pre>
+<p>本次请求聚焦「先把明显不正确的转移到未分类」，对应<strong>阶段 1</strong>。以下给出完整可执行方案。</p>
+
+<h3>4.2 阶段 1 方案明细</h3>
+<p><span class="tag p0">P0</span><strong>处置原则：一律先转 C00 未分类，不做跨类目直迁。</strong></p>
+<p>虽然 A 类 1,879 条已经能判定正确目标（如卫生巾→C0402），但本方案建议<strong>全部先落 C00</strong>，理由：</p>
+<ol>
+<li>符合你的要求「先转移到未分类里」，风险最低，一步可回滚；</li>
+<li>避免引入第二层判断错误（C0402 还是 C0403 女性护理？口径未定）；</li>
+<li>C00 是既有的待办工作台，业务员在管理系统里能看到并批量处理；</li>
+<li>目标类目信息可写入 <code>decision_trace.AI_SUGGEST</code>，转 C00 时不丢失，后续一键归位。</li>
+</ol>
+<table>
+<tr><th>步骤</th><th>动作</th><th>数据影响</th></tr>
+<tr><td>S0 备份</td><td>建 <code>gov_f1_snapshot</code> 快照表（barcode / 原 category_id / path / source / conf / grade）</td><td>0 行改动</td></tr>
+<tr><td>S1 登记批次</td><td><code>sys_gov_batch</code> 插入 <code>F1_FOOD_EVICT_20261124</code>，类型 CATEGORY_FIX，状态 RUNNING</td><td>1 行</td></tr>
+<tr><td>S2 执行出桶</td><td>单事务 UPDATE：<code>category_id=C00, category_path=/C00/, category_source=UNCLASSIFIED, category_confidence=0</code></td><td>9,706 行</td></tr>
+<tr><td>S3 写历史</td><td><code>mdm_goods_history</code> 逐行插入（field_name=category_id，old/new，rule_code=F1-FOOD-EVICT）</td><td>9,706 行</td></tr>
+<tr><td>S4 trace 留痕</td><td><code>decision_trace.AI_SUGGEST</code> 写入建议目标类目（不改变当前 <code>CATEGORY</code>）</td><td>1,879 行</td></tr>
+<tr><td>S5 关闭批次</td><td>回填 affected/moved 计数，状态 SUCCESS</td><td>1 行</td></tr>
+<tr><td>S6 对账</td><td>9 项一致性校验</td><td>只读</td></tr>
+</table>
+<h3>4.3 阶段 1 规则清单（可执行口径）</h3>
+<p>每条规则均为<strong>正词 + 排除词</strong>双重封闭，命中后进 C00。任一条命中即出桶，多条命中只记第一条。</p>
+<table>
+<tr><th>#</th><th>规则</th><th>正词（封闭）</th><th>排除词</th><th>命中</th></tr>
+<tr><td>F1-1</td><td>纸品卫品</td><td>卫生巾｜卫生护垫｜护垫｜抽纸｜卷纸｜面巾纸｜手帕纸｜纸尿裤｜尿不湿｜拉拉裤｜成人纸尿裤｜湿巾｜洗脸巾｜棉柔巾</td><td>纸巾糖｜卫生巾糖</td><td>271</td></tr>
+<tr><td>F1-2</td><td>洗护日化</td><td>洗发露｜洗发水｜洗发膏｜护发素｜沐浴露｜沐浴乳｜洗面奶｜牙膏｜牙刷｜香皂｜透明皂｜身体乳｜护手霜</td><td>牙膏糖｜牙刷糖</td><td>402</td></tr>
+<tr><td>F1-3</td><td>家庭清洁</td><td>洗洁精｜洗衣液｜洗衣粉｜洗衣凝珠｜洗手液｜洁厕灵｜84消毒｜消毒液</td><td>洗衣糖</td><td>204</td></tr>
+<tr><td>F1-4</td><td>烟具</td><td>烟弹｜雾化器｜电子烟｜烟杆｜烟油｜悦刻｜YOOZ｜柚子烟</td><td>烟熏｜腊烟｜烟薯</td><td>270</td></tr>
+<tr><td>F1-5</td><td>数码电器</td><td>数据线｜充电线｜充电头｜充电器｜充电宝｜移动电源｜蓝牙耳机｜蓝牙音箱｜路由器｜快充头｜USB线｜Type-C</td><td>糖果线｜糖线</td><td>47</td></tr>
+<tr><td>F1-6</td><td>药品保健</td><td>胶囊｜软胶囊｜口服液｜抑菌膏｜感冒灵｜退热贴｜创可贴｜滴眼液｜眼药水｜云南白药｜藿香正气｜阿莫西林｜布洛芬｜红霉素软膏</td><td>胶囊糖</td><td>175</td></tr>
+<tr><td>F1-7</td><td>服饰鞋袜</td><td>男袜｜女袜｜船袜｜丝袜｜棉袜｜短袜｜中筒袜｜内裤｜文胸｜T恤｜卫衣｜雨伞｜双肩包｜连衣裙｜打底裤｜秋衣｜保暖内衣｜裤袜</td><td>袜底酥｜裤带面｜雨伞巧克力｜丝袜奶茶</td><td>377</td></tr>
+<tr><td>F1-8</td><td>五金</td><td>螺丝刀｜扳手｜钳子｜锤子｜电钻｜批头｜合页｜挂锁｜铁锁｜砂纸｜电工胶带</td><td>螺丝糖｜螺蛳｜螺丝粉｜螺丝土豆粉｜锤子糖｜吃个锤子</td><td>15</td></tr>
+<tr><td>F1-9</td><td>宠物</td><td>猫粮｜狗粮｜猫砂｜猫条｜狗绳｜宠物零食｜犬粮｜猫罐头</td><td>猫耳朵｜狗不理｜单身狗粮</td><td>118</td></tr>
+<tr><td>F1-C</td><td>数字符号名</td><td>名称匹配 <code>^[0-9.]+$</code> 或 全为非中文标点符号</td><td>—</td><td>364</td></tr>
+<tr><td>F1-D</td><td>既有 D 级</td><td><code>quality_grade = D</code> 且类目属于 C01 食品</td><td>—</td><td>7,463</td></tr>
+<tr><th colspan='4'>合计</th><th>9,706</th></tr>
+</table>
+
+<h3>4.4 执行 SQL（预览版，未运行）</h3>
+<pre><code>-- ============ 阶段 1 预览 SQL（先只读核对，不执行）============
+-- 0. 建候选表，把口径固化下来，后续执行只认这张表
+CREATE TABLE gov_f1_candidates AS
+SELECT g.barcode, g.category_id AS old_cat, g.category_path AS old_path,
+       g.category_source AS old_src, g.category_confidence AS old_conf,
+       g.quality_grade AS old_grade, g.goods_name,
+       CASE
+         WHEN g.quality_grade = 'D'                             THEN 'F1-D'
+         WHEN g.goods_name ~ '^[0-9.]+$'                        THEN 'F1-C'
+         WHEN g.goods_name ~ '^[^0-9A-Za-z一-龥]+$'              THEN 'F1-C'
+         WHEN g.goods_name ~ '(卫生巾|抽纸|纸尿裤|湿巾|洗脸巾)'   THEN 'F1-1'
+         WHEN g.goods_name ~ '(洗发露|沐浴露|洗面奶|牙膏|牙刷)'   THEN 'F1-2'
+         WHEN g.goods_name ~ '(洗洁精|洗衣液|洗手液|消毒液)'      THEN 'F1-3'
+         WHEN g.goods_name ~ '(烟弹|雾化器|电子烟|烟杆|悦刻)'     THEN 'F1-4'
+         WHEN g.goods_name ~ '(数据线|充电头|充电宝|蓝牙耳机)'    THEN 'F1-5'
+         WHEN g.goods_name ~ '(胶囊|口服液|感冒灵|退热贴|眼药水)' THEN 'F1-6'
+         WHEN g.goods_name ~ '(男袜|女袜|丝袜|内裤|T恤|雨伞)'     THEN 'F1-7'
+         WHEN g.goods_name ~ '(螺丝刀|扳手|电钻|批头|挂锁)'       THEN 'F1-8'
+         WHEN g.goods_name ~ '(猫粮|狗粮|猫砂|猫条|猫罐头)'       THEN 'F1-9'
+       END AS rule_code
+FROM mdm_goods g
+WHERE g.category_id LIKE 'C01%';
+-- 实际执行时每条规则还须叠加 NOT (goods_name ~ '<排除词>')，此处为排版省略
+
+-- 1. 预检（必须全部通过才允许执行）
+SELECT count(*)                                        AS 候选数,      -- 期望 9706
+       count(*) FILTER (WHERE rule_code IS NULL)         AS 未命中,      -- 期望 1,087,526
+       count(*) FILTER (WHERE old_cat !~ '^C01[0-9]{2}$') AS 非食品桶,    -- 期望 0
+FROM gov_f1_candidates;
+
+-- 2. 快照（回滚依据）
+CREATE TABLE gov_f1_snapshot AS
+SELECT barcode, category_id, category_path, category_source,
+       category_confidence, quality_grade, now() AS snap_at
+FROM mdm_goods WHERE barcode IN (SELECT barcode FROM gov_f1_candidates);
+
+-- 3. 执行（单事务）
+BEGIN;
+UPDATE mdm_goods g
+   SET category_id = 'C00', category_path = '/C00/',
+       category_source = 'UNCLASSIFIED', category_confidence = 0,
+       governance_batch = 'F1_FOOD_EVICT_20261124',
+       updated_at = now()::text, version = g.version + 1
+  FROM gov_f1_candidates c
+ WHERE g.barcode = c.barcode;
+-- 期望 UPDATE 9706
+
+INSERT INTO mdm_goods_history (barcode, field_name, old_value, new_value, rule_code, batch_id)
+SELECT c.barcode, 'category_id', c.old_cat, 'C00', c.rule_code, 'F1_FOOD_EVICT_20261124'
+  FROM gov_f1_candidates c;
+-- 期望 INSERT 0 9706
+COMMIT;</code></pre>
+
+<h3>4.5 验收标准</h3>
+<table>
+<tr><th>#</th><th>验收项</th><th>判定</th></tr>
+<tr><td>1</td><td>出桶条数 = 9,706（±0）</td><td>C00 增量与候选表精确一致</td></tr>
+<tr><td>2</td><td>食品桶总量 1,097,232 → 1,087,526</td><td>精确差额</td></tr>
+<tr><td>3</td><td>history 新增 = 9,706</td><td>逐条可追溯</td></tr>
+<tr><td>4</td><td>path 与 category_id 一致性 = 0 异常</td><td>C00 行的 path 必须为 <code>/C00/</code></td></tr>
+<tr><td>5</td><td>UNCLASSIFIED 行的 conf 必须 = 0</td><td>不允许 NULL</td></tr>
+<tr><td>6</td><td>倒挂价 = 0</td><td>本次不涉及价格字段</td></tr>
+<tr><td>7</td><td>回滚演练</td><td>用快照表还原 1 个 barcode 验证成功</td></tr>
+<tr><td>8</td><td>非食品桶无新增</td><td>C04x/C07/C10x/C11x/C12x 行数不变</td></tr>
+</table>
+
+<h2>五、阶段 2-4 概要（本次不执行）</h2>
+<table>
+<tr><th>阶段</th><th>内容</th><th>规模</th><th>前置条件</th></tr>
+<tr><td>阶段 2</td><td>食品内部桶间归位</td><td>152,766（13.9%）</td><td class='warn'>需先定 4 项口径：肉松面包算烘焙还是零食、罐头算速食还是零食、花生油算粮油还是调味、挂面算粮油还是速食</td></tr>
+<tr><td>阶段 3</td><td>全拼名转中文并归位</td><td>29,442</td><td>拼音→中文映射表（可由现有中文名反查构建）</td></tr>
+<tr><td>阶段 4</td><td>ODS <code>SORT_ID</code> 映射表根治</td><td>—</td><td class='bad'>治本项：86%+ 的错分源自映射层，不修映射会持续产生新脏数据</td></tr>
+</table>
+
+<h2>六、风险与回滚</h2>
+<table>
+<tr><th>风险</th><th>影响</th><th>缓解</th></tr>
+<tr><td>排除词覆盖不全导致误伤</td><td>个别正常食品被转 C00</td><td>已按 60 条抽样扣除 2 个已知误判；执行前再抽 100 条复核</td></tr>
+<tr><td>D 级 7,463 条转 C00 后与「D 必须挂 C00」规则冲突</td><td>无冲突，反而修复现有 43,720 条不一致的一部分</td><td>本次正好顺手修复 D 级对齐问题</td></tr>
+<tr><td>C00 未分类量从 350,124 涨到 359,830（+2.8%）</td><td>覆盖率指标下降 0.22pp</td><td>这是「诚实降级」——把错分变成明确待办，比留错更好</td></tr>
+<tr><td>r15 AI 批次仍在运行</td><td>可能与本次改动冲突</td><td class='bad'>执行前必须先停 r15 或确认其已跑完</td></tr>
+<tr><th colspan='3'>回滚：<code>UPDATE mdm_goods g SET category_id=s.category_id, category_path=s.category_path, category_source=s.category_source, category_confidence=s.category_confidence FROM gov_f1_snapshot s WHERE g.barcode=s.barcode;</code></th></tr>
+</table>
+
+<h2>七、待你决策的 3 项</h2>
+<table>
+<tr><th>#</th><th>决策项</th><th>选项</th><th>建议</th></tr>
+<tr><td>1</td><td>A 类 1,879 条是「先转 C00」还是「直接归目标类目」</td><td>A. 全转 C00（安全）<br>B. 直迁目标类目（省一步）</td><td class='ok'>A —— 符合你的要求，且口径未定时不引入二次错误</td></tr>
+<tr><td>2</td><td>宠物 118 条怎么办</td><td>A. 转 C00 挂起<br>B. 新增「宠物用品」类目<br>C. 暂归 C0409 生活日用品</td><td class='warn'>A —— 先转 C00，类目决策单独立项</td></tr>
+<tr><td>3</td><td>r15 AI 批次是否先停</td><td>A. 停掉，先做出桶<br>B. 等它跑完再做出桶</td><td class='ok'>A —— r15 正在往食品桶写新分类，与出桶并发会互相干扰</td></tr>
+</table>
+
+<hr>
+<p class='small'>本报告数据均由 <code>goods_mdm</code> 实时查询得出，未引用历史报告数字。诊断全程只读，未改动任何数据。<br>
+查询脚本：<code>/tmp/dsh_scan*.py</code>、<code>/tmp/dsh_s1*.py</code>（临时，未归档）<br>
+关联报告：《商品分类三维度检查报告（第四轮·R10后）》《商品分类错分修复 R11 判词批量·执行报告》</p>
+
+</body>
+</html>

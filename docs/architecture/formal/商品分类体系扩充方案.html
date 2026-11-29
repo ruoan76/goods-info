@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品分类体系扩充方案</title>
+<style>
+:root{--ink:#1a2230;--sub:#5a6675;--line:#e2e7ee;--bg:#f7f9fc;--red:#c8382f;--green:#1f8a53;--amber:#b8791a;--blue:#2563b0;--violet:#7c3aed;--card:#fff;--soft:#eef2f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.72 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1140px;margin:0 auto;padding:36px 26px 90px}
+h1{font-size:27px;margin:0 0 6px}
+.lead{color:var(--sub);font-size:14px;margin-bottom:24px}
+h2{font-size:20px;margin:36px 0 14px;padding-bottom:9px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 21px;margin:13px 0}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:5px;color:#fff;margin-right:7px;vertical-align:middle}
+.t-new{background:var(--violet)}.t-fix{background:var(--amber)}.t-keep{background:var(--blue)}.t-ok{background:var(--green)}
+table{border-collapse:collapse;width:100%;margin:11px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}td.num{text-align:right;font-variant-numeric:tabular-nums}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-family:"SF Mono",Menlo,monospace;font-size:12.5px}
+.kpis{display:flex;gap:13px;flex-wrap:wrap;margin:16px 0}
+.kpi{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:14px 16px}
+.kpi .v{font-size:23px;font-weight:700}.kpi .l{font-size:12px;color:var(--sub);margin-top:3px;line-height:1.5}
+.note{background:#fff9ec;border-left:4px solid var(--amber);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.goodbox{background:#eefaf3;border-left:4px solid var(--green);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.redbox{background:#fdf0ef;border-left:4px solid var(--red);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+.infobox{background:#eef4fc;border-left:4px solid var(--blue);padding:11px 15px;border-radius:0 6px 6px 0;font-size:14px;margin:11px 0}
+ul,ol{margin:8px 0;padding-left:22px}li{margin:5px 0}
+.small{font-size:12.5px;color:var(--sub)}
+.tree{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.95;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:16px 20px;overflow-x:auto}
+.tree .l1{color:var(--blue);font-weight:600}.tree .l2{color:var(--teal)}.tree .new{color:var(--violet);font-weight:600}.tree .cm{color:#9ca3af}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>商品分类体系扩充方案</h1>
+<div class="lead">回应"现有分类放不下的商品可新增分类处理"。核心立场：<b>不为了扩充而扩充</b>。先把 64.8 万未分类拆成"现有分类能放（只是词典没覆盖）"与"真的无处安放"两类，只对后者动分类体系。所有新增分类都有商品规模、锚点词和归属依据支撑。</div>
+<div class="meta small">编制 2026-11-22 · 依据：未分类品类聚集分析（<code>analyze_unclassified.py</code>）+ 严格锚点探针 + 152 个末级分类全量盘点 · 配套《商品分类准确性优化方案》及其评审意见</div>
+
+<div class="kpis">
+<div class="kpi"><div class="v" style="color:var(--blue)">648,232</div><div class="l">未分类商品总量<br>(14.99%)</div></div>
+<div class="kpi"><div class="v" style="color:var(--amber)">≈6.8万</div><div class="l">真·无处安放<br>(需新增分类)</div></div>
+<div class="kpi"><div class="v" style="color:var(--green)">大头</div><div class="l">现有分类可放<br>(词典污染导致没回填)</div></div>
+<div class="kpi"><div class="v" style="color:var(--violet)">+6 / 3</div><div class="l">拟新增末级 / 大类</div></div>
+</div>
+
+<h2>一、关键判断：未分类要拆成两类，只有一类需要扩充</h2>
+<div class="card">
+<p>评审中已证实：大量名称清晰的未分类商品（奥利奥饼干、海飞丝洗发水、浪莎袜子…）并非"分类体系缺失"，而是<b>词典被大桶串类污染、纯度不达标而没回填</b>。因此必须先分流：</p>
+<table>
+<tr><th>类别</th><th>特征</th><th>典型高频词</th><th>处置</th></tr>
+<tr><td><span class="tag t-keep">A 类</span>现有分类能放</td><td>名称含现有品类词，被词典污染卡住</td><td>饼干 5,629 · 洗发 5,067 · 牛肉 4,695 · 牙刷 4,043 · 牛奶 3,815 · 袜子/内裤/毛巾/巧克力…</td><td><b>不新增分类</b>，靠"重分类大桶→重建词典→回填"解决</td></tr>
+<tr><td><span class="tag t-new">B 类</span>真无处安放</td><td>现有 152 末级无合适归属，塞进 C0409 只会造新大桶</td><td>内裤/男袜 3.98万 · 毛巾 1.04万 · 数码配件 · 清洁工具 · 保健食品…</td><td><b>新增分类</b>（本方案主体）</td></tr>
+</table>
+<div class="note"><b>为什么必须区分</b>：若对 A 类也新增分类，会造出"休闲零食/饼干糕点/新饼干类"并存的混乱；若对 B 类不新增，只能塞进 C0409 生活日用品，制造第二个"大杂烩桶"。两条路都会让分类质量倒退。</div>
+</div>
+
+<h2>二、现有分类体系的结构性问题（扩充前先修）</h2>
+<div class="card">
+<table>
+<tr><th>问题</th><th>实证</th><th>处理</th></tr>
+<tr><td><span class="tag t-fix">僵尸末级</span>编码当名称</td><td>C0001~C0009 共 9 个末级、1,023 条商品，名称为裸编码（03000106…），内容是鸡尾酒/手套/打火机/烟丝大杂烩</td><td>废弃这 9 个末级，商品按语义重新归位（并入 B 类扩充流程）</td></tr>
+<tr><td><span class="tag t-fix">品牌当末级</span>C07 卷烟 100+ 品牌</td><td>红塔山/云烟/中华…每个品牌一个末级分类，共 100+ 个，多数仅个位数商品（C0792潮牌、C0798唐若丝为0）</td><td>本次<b>不动</b>（卷烟有特殊监管口径，改动风险高）；列入方案二长期优化，把品牌降为属性</td></tr>
+<tr><td><span class="tag t-fix">大桶</span>C0101/C0409</td><td>61万 / 48万，串类高发区</td><td>由《优化方案》的重分类处理，本方案不重复</td></tr>
+</table>
+</div>
+
+<h2>三、新增分类设计（6 个末级 + 3 个大类）</h2>
+<p class="lead">设计原则：①大类按业务领域组织，②末级粒度足够区分语义，③每个新分类都有锚点词可自动归类，④命名唯一不重复（修掉 C09/C0902 同名"饮料"的毛病）。</p>
+
+<h3>3.1 新增 3 个大类</h3>
+<div class="card">
+<table>
+<tr><th>大类编码</th><th>大类名称</th><th>设立理由</th><th class="num">承载规模</th></tr>
+<tr><td><code>C10</code></td><td>服饰纺织</td><td>服饰鞋帽、家居纺织、箱包在现有 10 大类里完全无归属，塞进"家居用品"语义不符且会造大桶</td><td class="num">≈5.2万</td></tr>
+<tr><td><code>C11</code></td><td>数码五金</td><td>手机配件、个护电器、五金工具、清洁工具是便利店常见品类，现有分类完全空白</td><td class="num">≈1.0万</td></tr>
+<tr><td><code>C12</code></td><td>健康用品</td><td>保健食品、医药护理需独立归类（合规敏感，便于单独管理资质与陈列）</td><td class="num">≈3,314</td></tr>
+</table>
+<div class="note"><b>克制说明</b>：宠物、户外、祭祀、烟具等虽有真实商品但规模小（81~1,721），本次<b>不单设大类</b>，先挂靠到邻近现有大类（详见 3.3），避免分类树为长尾过度膨胀。等规模起来或业务有明确运营需求再升级。</div>
+</div>
+
+<h3>3.2 新增 6 个核心末级分类</h3>
+<div class="card">
+<table>
+<tr><th>末级编码</th><th>分类名称</th><th>所属大类</th><th class="num">未分类命中</th><th>锚点词（判定依据）</th><th>样例</th></tr>
+<tr><td><code>C1001</code></td><td>服饰鞋帽</td><td>C10 服饰纺织</td><td class="num">39,788</td><td>内裤/男袜/女袜/袜子/手套/拖鞋/背心/T恤/泳衣/帽子/围巾</td><td>宝娜斯女袜、红豆男士手套、鸿源女凉拖</td></tr>
+<tr><td><code>C1002</code></td><td>家居纺织</td><td>C10 服饰纺织</td><td class="num">10,363</td><td>毛巾/浴巾/床单/被套/四件套/枕头/毛毯/枕套（排除"口水巾/纱布"）</td><td>洁丽雅毛巾6337、提缎绣童巾</td></tr>
+<tr><td><code>C1003</code></td><td>箱包袋类</td><td>C10 服饰纺织</td><td class="num">1,818</td><td>购物袋/收纳袋/保鲜袋/垃圾袋/钱包/手提袋/包装袋</td><td>妙洁保鲜袋、小号购物袋</td></tr>
+<tr><td><code>C1101</code></td><td>数码配件</td><td>C11 数码五金</td><td class="num">3,265</td><td>手机壳/数据线/充电器/充电宝/钢化膜/耳机/手机膜（排除"蓝牙膏"）</td><td>苹果数据线、奥力科充电器</td></tr>
+<tr><td><code>C1102</code></td><td>五金清洁工具</td><td>C11 数码五金</td><td class="num">5,127</td><td>螺丝/扳手/钳子/电钻/铁丝/胶带/剪刀/钢丝球/百洁布/拖把/扫把/抹布/簸箕</td><td>永利胶带、妙洁钢丝球、生胶带</td></tr>
+<tr><td><code>C1201</code></td><td>保健食品</td><td>C12 健康用品</td><td class="num">3,314</td><td>维生素/钙片/鱼油/蛋白粉/益生菌/口服液/DHA/阿胶</td><td>阿胶十全口服液、益生菌、DHA</td></tr>
+</table>
+<div class="small">注：规模为严格锚点词在未分类商品中的命中数（去重前），含少量噪声，实际归位数以人工抽检后为准；个护电器（1,721）暂并入 C1102 或后续细分。</div>
+</div>
+
+<h3>3.3 小规模长尾：挂靠现有分类，不单设</h3>
+<div class="card">
+<table>
+<tr><th>品类</th><th class="num">规模</th><th>挂靠到</th><th>说明</th></tr>
+<tr><td>个护电器（剃须刀/电吹风）</td><td class="num">1,721</td><td>C0408 家用小电器</td><td>语义贴近，直接挂靠</td></tr>
+<tr><td>烟具配件（打火机/烟嘴）</td><td class="num">516</td><td>C07 卷烟（新增末级 C0700 烟具配件）</td><td>与卷烟强关联，加一个末级即可</td></tr>
+<tr><td>节庆礼品（红包/灯笼/喜字）</td><td class="num">518</td><td>C0602 文化礼品</td><td>语义贴近</td></tr>
+<tr><td>户外运动（瑜伽垫/跳绳）</td><td class="num">903</td><td>C0505 玩具 → 更名"玩具运动用品"</td><td>或新增末级 C0506 运动户外</td></tr>
+<tr><td>祭祀用品（烧纸/元宝）</td><td class="num">231</td><td>C0602 文化礼品</td><td>暂挂靠，规模小</td></tr>
+<tr><td>宠物用品 / 图书音像</td><td class="num">81 / 125</td><td>暂留 UNCLASSIFIED 看板</td><td>规模太小，不值得设类，长期观察</td></tr>
+</table>
+</div>
+
+<h3>3.4 扩充后的分类树（局部）</h3>
+<div class="tree">
+<span class="l1">C01 食品</span> <span class="cm">（C0101 休闲零食 / C0102 糖巧 / C0103 饼干… 由优化方案重分类清洗）</span>
+<span class="l1">C04 家居用品</span> <span class="cm">（C0409 生活日用品 清洗；个护电器并入 C0408）</span>
+<span class="l1">C06 文具礼品</span>
+&nbsp;&nbsp;└── C0602 文化礼品 <span class="cm">← 节庆礼品、祭祀用品挂靠</span>
+<span class="l1">C07 卷烟</span> <span class="cm">（100+ 品牌末级保持不动）</span>
+&nbsp;&nbsp;└── <span class="new">C0700 烟具配件</span> <span class="cm">← 新增末级</span>
+<span class="new"><span class="l1">C10 服饰纺织</span>  ← 新增大类</span>
+&nbsp;&nbsp;├── <span class="new">C1001 服饰鞋帽</span> <span class="cm">(3.98万)</span>
+&nbsp;&nbsp;├── <span class="new">C1002 家居纺织</span> <span class="cm">(1.04万)</span>
+&nbsp;&nbsp;└── <span class="new">C1003 箱包袋类</span> <span class="cm">(1,818)</span>
+<span class="new"><span class="l1">C11 数码五金</span>  ← 新增大类</span>
+&nbsp;&nbsp;├── <span class="new">C1101 数码配件</span> <span class="cm">(3,265)</span>
+&nbsp;&nbsp;└── <span class="new">C1102 五金清洁工具</span> <span class="cm">(5,127)</span>
+<span class="new"><span class="l1">C12 健康用品</span>  ← 新增大类</span>
+&nbsp;&nbsp;└── <span class="new">C1201 保健食品</span> <span class="cm">(3,314)</span>
+<span class="cm">× C0001~C0009 僵尸末级 → 废弃，商品按语义归位</span>
+</div>
+
+<h2>四、落地步骤（与优化方案协同）</h2>
+<div class="card">
+<ol>
+<li><b>建分类</b>：在 <code>mdm_category</code> 插入 3 大类 + 7 末级（含 C0700），填 external_code 延续编码体系、is_leaf、category_path；标记 status=ACTIVE、version=1。废弃 C0001~C0009（status=DEPRECATED，保留历史关联）。</li>
+<li><b>固化快照</b>：按评审 P1-3，改动前把当前 CATEGORY 原值另存快照，保证可回滚。</li>
+<li><b>重分类大桶</b>：先执行优化方案第 1 步清洗 C0101/C0409——<b>必须先做</b>，否则新词典仍被污染。</li>
+<li><b>重建词典</b>：在清洗后的干净数据上，从 MAPPING 商品重新统计"词→分类"词典（含新分类的锚点词），阈值重新标定。</li>
+<li><b>回填未分类</b>：A 类商品回填到现有分类；B 类商品用新分类锚点词回填到 C10/C11/C12 及挂靠分类。</li>
+<li><b>验证</b>：分层抽样（每个新分类≥200 条）人工核对准确率≥95%；复核未分类占比是否降到目标区间。</li>
+</ol>
+<div class="infobox"><b>与优化方案的先后关系</b>：扩充方案的第 1 步（建分类）必须在优化方案的重分类<b>之前</b>完成——因为重分类需要知道"纠到哪里去"，若新分类尚未建立，被纠出的服饰/数码商品只能塞回 C0409，等于白改。这是评审 P1-4 的核心结论。</div>
+</div>
+
+<h2>五、验收标准</h2>
+<div class="card">
+<table>
+<tr><th>指标</th><th>当前</th><th>目标</th></tr>
+<tr><td>分类树有效末级数</td><td>152（含9僵尸+100+品牌）</td><td>159（+7新末级，-9僵尸，品牌暂留）</td></tr>
+<tr><td>B类"无处安放"商品归位率</td><td class="num">0</td><td class="num">≥ 90%（约6万条）</td></tr>
+<tr><td>新分类抽样准确率</td><td>—</td><td>≥ 95%</td></tr>
+<tr><td>整体分类覆盖率</td><td class="num">85.01%</td><td class="num">≥ 92%</td></tr>
+<tr><td>僵尸分类商品残留</td><td class="num">1,023</td><td class="num">0</td></tr>
+</table>
+</div>
+
+<h2>六、风险与边界</h2>
+<div class="card">
+<ul>
+<li><b>不碰卷烟品牌末级</b>：C07 的 100+ 品牌分类涉及监管口径，本次保持原样，仅新增 C0700 烟具配件。</li>
+<li><b>保健食品合规</b>：C1201 涉及经营资质，归类仅用于数据组织，不代表经营许可，需业务方知悉。</li>
+<li><b>规模含噪声</b>：所有命中数为锚点词统计（去重前），正式归位前必须人工抽检，不能直接全量写入。</li>
+<li><b>分类扩充不可逆地影响下游</b>：新增大类和末级后，下游系统需同步分类字典；按方案二的变更通知机制处理。</li>
+<li><b>克制原则</b>：长尾品类（宠物/图书/祭祀等）暂不设类，避免分类树膨胀；后续按业务运营需求再评估。</li>
+</ul>
+</div>
+
+<div class="goodbox">
+<b>总结</b>：分类扩充不是"看到新商品就加类"，而是先分清"词典污染导致的没回填"（靠清洗解决）和"分类体系真的缺位"（靠扩充解决）。本方案只对后者动手——新增 3 个大类（服饰纺织/数码五金/健康用品）+ 7 个末级，废弃 9 个僵尸分类，承接约 6 万条无处安放的商品。所有新增都有锚点词、规模和样例支撑，且与优化方案明确了先后依赖：先建分类、再清大桶、后用干净数据重建词典、最后回填。分类是基石，扩充的目的是让每一类商品都有准确、唯一的归宿，而不是制造新的大杂烩桶。
+</div>
+
+</div></body>
+</html>

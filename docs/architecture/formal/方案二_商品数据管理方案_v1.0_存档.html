@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案二 · 商品数据管理方案</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1f2329;--mut:#6b7280;--line:#e5e7eb;--blue:#2563eb;--teal:#0d9488;--amber:#d97706;--red:#dc2626;--violet:#7c3aed;--soft:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+header{background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff;border-radius:18px;padding:30px 34px;margin-bottom:20px}
+header h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+header p{margin:0;font-size:14px;opacity:.92}
+header .meta{margin-top:14px;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;opacity:.85}
+.scope{display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.scope .s{flex:1;min-width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:12.5px}
+.scope .s.in{border-left:4px solid var(--violet)}
+.scope .s.out{border-left:4px solid var(--teal)}
+.scope b{display:block;font-size:13px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .n{font-size:23px;font-weight:700;letter-spacing:-.5px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 28px;margin-bottom:18px}
+h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:#f5f3ff;color:var(--violet);border-radius:8px;font-size:14px;font-weight:700}
+.desc{color:var(--mut);font-size:13px;margin:-6px 0 18px}
+h3{font-size:14px;margin:22px 0 10px;color:#374151}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.t-red{background:#fef2f2;color:var(--red)}.t-amber{background:#fffbeb;color:var(--amber)}.t-blue{background:#eff6ff;color:var(--blue)}.t-teal{background:#f0fdfa;color:var(--teal)}.t-violet{background:#f5f3ff;color:var(--violet)}.t-gray{background:#f3f4f6;color:var(--mut)}
+.note{background:#f8fafc;border-left:3px solid var(--blue);padding:12px 15px;border-radius:6px;font-size:13px;color:#374151;margin-top:14px}
+.note.red{border-color:var(--red);background:#fef2f2}
+.note.amber{border-color:var(--amber);background:#fffbeb}
+.note.teal{border-color:var(--teal);background:#f0fdfa}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;font-size:12px;color:var(--mut)}
+ul{margin:8px 0 0;padding-left:20px;font-size:13px}li{margin-bottom:7px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px;color:#374151}
+.bad{color:var(--red);font-weight:600}.good{color:var(--teal);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tree{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:2;background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:16px 20px;overflow-x:auto}
+.tree .lv1{color:var(--blue);font-weight:600}.tree .lv2{color:var(--teal)}.tree .lv3{color:var(--violet)}.tree .cm{color:#9ca3af}
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:108px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.step .sn{font-size:11px;color:var(--mut)}
+.step .st{font-size:13px;font-weight:600;margin:3px 0}
+.step .sd{font-size:11px;color:var(--mut)}
+.arrow{align-self:center;color:#9ca3af;padding:0 5px;font-size:16px}
+.phase{border-left:3px solid var(--violet);padding:0 0 4px 18px;margin-left:8px;position:relative}
+.phase:before{content:"";position:absolute;left:-7px;top:2px;width:11px;height:11px;background:var(--violet);border-radius:50%}
+.phase .pt{font-size:14px;font-weight:600}
+.phase .pd{font-size:12px;color:var(--mut);margin-top:2px}
+.phase + .phase{margin-top:18px}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:34px}
+@media(max-width:820px){.kpis,.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>方案二 · 商品数据管理方案</h1>
+  <p>治理产出可信主数据之后，如何用多级分类、全生命周期、价格机制和责任体系长期管好它</p>
+  <div class="meta"><span>管理对象：治理交付的 446 万条主数据</span><span>版本 v1.0</span><span>2026-11-22</span></div>
+</header>
+
+<div class="scope">
+  <div class="s in"><b>本方案负责（管理）</b>接收治理基线 → 多级分类体系 → 商品主档与属性模板 → 参考价 + 门店实际价与扫码校准 → 组织责任与门店上报 → 系统功能与服务分发 → 质量运营与考核。</div>
+  <div class="note teal" style="margin-top:12px"><strong>v3.2 价格语义对齐</strong>：方案一主档 <code>outprice</code> 明确定位为<strong>参考价</strong>（比价/统计基线），<strong>不是门店必须执行的权威售价</strong>。各店真实成交价由本方案独立管理。原"主数据唯一售价"表述已全部改为"参考价"。</div>
+  <div class="s out"><b>来自方案一（治理）</b>接收：446 万条唯一商品主档（含 <code>decision_trace</code> 血缘）、质量等级、同码异物隔离清单、条码别名表、治理规则。<strong>血缘就在主档的 trace 字段里，不另建投票表。</strong></div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" style="color:var(--violet)">2 → N 级</div><div class="l">分类体系升级</div></div>
+  <div class="kpi"><div class="n" style="color:var(--blue)">10 / 144</div><div class="l">现有大类 / 末级分类</div></div>
+  <div class="kpi"><div class="n" style="color:var(--amber)">27.2%</div><div class="l">当前未分类占比（管理重点）</div></div>
+  <div class="kpi"><div class="n" style="color:var(--teal)">1 个</div><div class="l">主数据每个商品一个参考价</div></div>
+</div>
+
+<section>
+<h2><span class="no">1</span>管理目标与原则</h2>
+<div class="grid2">
+<div>
+<h3>管理目标</h3>
+<ul>
+<li><strong>持续可信</strong>：治理成果不反弹，新增数据不再产生新的"一物多档"。</li>
+<li><strong>分类精细</strong>：从 2 级扩展到 N 级，支撑品类精细化运营。</li>
+<li><strong>价格可用</strong>：主数据参考价 + 扫码校准，让比价与统计有真实业务依据；门店实际价独立存储。</li>
+<li><strong>服务一致</strong>：向进销存、POS、商城分发一致的商品数据。</li>
+</ul>
+</div>
+<div>
+<h3>管理原则</h3>
+<ul>
+<li><strong>条码即身份</strong>：延续治理阶段的主键定义，一条码一商品。</li>
+<li><strong>分类驱动</strong>：分类决定属性模板与校验规则，新增分类不改代码。</li>
+<li><strong>先查主档再建档</strong>：门店新增商品必须查重，从源头防反弹。</li>
+<li><strong>责任到人</strong>：每条主数据有 Owner，质量问题有闭环。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">2</span>多级分类体系</h2>
+<p class="desc">分类是主数据管理的骨架。现有 10 大类 / 144 末级分类可直接映射为树的前两级，向上扩展 N 级。</p>
+<div class="tree">
+<span class="lv1">根 · 全部商品</span>
+├── <span class="lv1">食品</span> <span class="cm">(02000001 · 56.2万)</span>
+│   ├── <span class="lv2">休闲零食</span> <span class="cm">(03000001 · 33.3万)</span>
+│   │   └── <span class="lv3">膨化食品</span> <span class="cm">→ <span class="lv3">薯片</span> · <span class="lv3">锅巴</span></span>  <span class="cm">← 新增第 3/4 级</span>
+│   ├── <span class="lv2">饼干糕点</span> <span class="cm">(03000004)</span>
+│   └── <span class="lv2">方便速食</span> <span class="cm">(03000006 · 5.5万)</span>
+├── <span class="lv1">家居用品</span> <span class="cm">(02000004 · 49.7万)</span>
+│   └── <span class="lv2">生活日用品</span> <span class="cm">(03000309 · 19.4万)</span>
+├── <span class="lv1">酒类</span> <span class="cm">(02000002 · 14.4万)</span>
+│   └── <span class="lv2">白酒</span> <span class="cm">(03000101 · 9.2万)</span>
+└── <span class="lv1">未分类</span> <span class="cm">(01999999 · 63.8万 · 27.2% 治理重点)</span>
+</div>
+<h3>分类表关键字段</h3>
+<table>
+<tr><th>字段</th><th>说明</th><th>作用</th></tr>
+<tr><td><code>category_id</code></td><td>内部主键</td><td>系统唯一标识，与旧编码解耦</td></tr>
+<tr><td><code>parent_id</code></td><td>父分类 ID</td><td>构成 N 级树</td></tr>
+<tr><td><code>path</code></td><td>物化路径 <code>/1/12/1203/</code></td><td>一次查询取全部子孙，避免递归</td></tr>
+<tr><td><code>external_code</code></td><td>旧编码 03000001</td><td>兼容历史数据与下游系统</td></tr>
+<tr><td><code>template_id</code></td><td>属性模板 ID</td><td>决定该分类下商品必填属性</td></tr>
+<tr><td><code>version</code></td><td>版本号</td><td>分类调整生成新版本，历史商品关联旧版本</td></tr>
+</table>
+<h3>按分类挂属性模板</h3>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-blue">模板 A</span> 食品/零食</h4><p>必填：规格、保质期天数、产地；选填：口味、包装单位</p></div>
+<div class="card"><h4><span class="tag t-teal">模板 B</span> 酒类</h4><p>必填：酒精度、香型、容量、产地；选填：年份、等级</p></div>
+<div class="card"><h4><span class="tag t-violet">模板 C</span> 卷烟</h4><p>必填：行业内码、卷烟 ID；选填：焦油量、包装支数</p></div>
+</div>
+<div class="note"><strong>为什么重要</strong>：现状中规格、产地、等级字段 98%–100% 为空，根因是"用一套通用字段套所有品类"。属性模板让系统只要求该品类真正有意义的字段，从源头提升完整率。</div>
+<div class="note amber"><strong>未分类治理</strong>：63.8 万条未分类商品按业务价值排序（先在销、高动销品类），用名称关键词 + 条码前缀 + 来源推荐批量归类，人工只做批量确认，不逐条处理。目标分类覆盖率 ≥95%。</div>
+</section>
+
+<section>
+<h2><span class="no">3</span>商品主档与数据模型</h2>
+<table>
+<tr><th style="width:22%">实体</th><th>核心内容</th><th>管理要点</th></tr>
+<tr><td><span class="tag t-teal">商品主档</span></td><td>barcode(PK)、标准名称、主分类、单位、属性、<strong>参考价</strong>、质量等级、版本</td><td>一条码一条记录，治理成果的落地载体</td></tr>
+<tr><td><span class="tag t-blue">条码别名表</span></td><td>alias_barcode、主 barcode、类型（BIG_PACK 大包装 / OLD_CODE 历史码）、来源</td><td>一物多码归并；EAN-8 不升位、X 码已去除，故删除升位/X 码类型。不同码同物归并属本方案运营期能力</td></tr>
+<tr><td><span class="tag t-violet">决策血缘 trace</span></td><td>主档 <code>decision_trace</code>：每字段采纳值/来源/规则，冲突字段加票数</td><td>不另建投票表；续记与读取都在这一个字段，避免重表</td></tr>
+<tr><td><span class="tag t-amber">分类关联</span></td><td>goods_id ↔ category_id，主分类 + 辅助分类</td><td>支持多归属与分类版本</td></tr>
+<tr><td><span class="tag t-blue">属性表</span></td><td>goods_id、attr_key、attr_value</td><td>按模板存储，避免宽表空列</td></tr>
+<tr><td><span class="tag t-red">门店价格 / 促销价</span></td><td>门店、商品、实际售价、在售状态、生效时间</td><td>与主档参考价分离，促销/会员价另存；这是门店真实成交价</td></tr>
+<tr><td><span class="tag t-gray">变更流水</span></td><td>改了什么、旧值→新值、操作人、时间、原因</td><td>仅记录主档的少量日常变更；批量回滚靠治理批次重跑覆盖，不用字段级全量日志</td></tr>
+</table>
+<div class="note teal"><strong>来自治理的血缘（实用版）</strong>：治理把众数决策压在主档 <code>decision_trace</code> 里——每个字段的采纳值、来源、规则都在，冲突字段还有票数。这就是治理与管理之间的桥梁，<strong>不另建投票表</strong>。价格校准、分类调整需要看"当初为什么是这个值"时，直接读这个字段，续记也写回这里。</div>
+<div class="note"><strong>唯一新增的表：扫码价格事件</strong>。你明确要求"未来结合销售扫码数据校准价格"，这需要一张极简事件表 <code>scan_price_event</code>（条码、成交价、门店、时间、是否促销），只记校准所需的字段，交易明细仍在 POS 系统。没有这张表，校准闭环就是空话——这是本方案唯一新增的落库表。</div>
+</section>
+
+<section>
+<h2><span class="no">4</span>商品全生命周期管理</h2>
+<div class="flow">
+<div class="step"><div class="sn">01</div><div class="st">新增</div><div class="sd">先查重 + 条码准入，系统自动校验</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">02</div><div class="st">生效</div><div class="sd">分类归属 + 属性模板校验</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">03</div><div class="st">变更</div><div class="sd">字段变更记录 + 票数更新</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">04</div><div class="st">停用</div><div class="sd">下架不删除，保留历史</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">05</div><div class="st">作废/回收</div><div class="sd">条码回收、限期禁复用</div></div>
+</div>
+<div class="note red"><strong>防反弹的核心制度</strong>：新增商品必须<strong>先查主档再建门店记录</strong>。门店不允许自行创建新商品档案，系统实时查重 + 条码准入校验。否则治理一次，很快又会乱。这是专家评审反复强调的一条。</div>
+<table>
+<tr><th style="width:24%">场景</th><th>管理方式</th></tr>
+<tr><td>新品引进</td><td>系统自动查重，命中已有条码直接复用主档；新品类自动归入"待分类"并推荐分类</td></tr>
+<tr><td>淘汰下架</td><td>停用而非删除，保留历史交易关联；停用商品不参与新订货</td></tr>
+<tr><td>季节性休眠复活</td><td>休眠状态保留主档，复活时重新生效，不新建记录</td></tr>
+<tr><td>重大变更换码</td><td>生成新主档，旧码登记为别名并限期禁用，避免同码异物再生</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">5</span>价格管理：参考价 + 门店实际价 + 扫码校准闭环</h2>
+<p class="desc">主档参考价用于比价与统计，门店实际价独立存储；扫码成交价持续校准参考价。</p>
+<div class="flow">
+<div class="step"><div class="sn">当前</div><div class="st">众数参考价</div><div class="sd">治理阶段取票数最多的价格作为参考价</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">日常</div><div class="st">门店实际价</div><div class="sd">各店真实成交价独立存储，不与参考价混同</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">持续</div><div class="st">扫码投票</div><div class="sd">POS 真实成交价作为参考价的新票数</div></div>
+<span class="arrow">→</span>
+<div class="step"><div class="sn">校准</div><div class="st">偏差触发</div><div class="sd">持续偏离超阈值则重新投票更新参考价</div></div>
+</div>
+<table>
+<tr><th style="width:30%">场景</th><th>处理</th></tr>
+<tr><td>扫码成交价 = 参考价</td><td>为参考价增加一票，巩固众数，无需变更</td></tr>
+<tr><td>持续偏离（连续 N 笔偏差 &gt; X%）</td><td>把成交价纳入投票，若成新众数则自动更新参考价</td></tr>
+<tr><td>促销价 / 会员价 / 时段价</td><td>识别为交易特例，不计入参考价投票，单独存促销价体系</td></tr>
+<tr><td>差异巨大且长期存在</td><td>判定参考价错误，用成交价众数覆盖并记录变更原因</td></tr>
+<tr><td>门店自主定价差异</td><td>属正常经营，保留在门店价格表，<strong>不动主档参考价</strong></td></tr>
+</table>
+<div class="note teal"><strong>价值</strong>：参考价从"一次性猜测"变成"持续自我修正"。即使当初众数选错，也会被真实交易数据逐步纠正——这回应了专家"众数可能把错误合法化"的担忧。</div>
+<div class="note amber"><strong>待定义</strong>：校准阈值（偏差多少、持续多少笔触发重新投票）。<strong>来源可信度已在方案一预置默认值</strong>（goods_csv 0.9 / merged 0.7），如需按门店细分可在本方案扩展。</div>
+</section>
+
+<section>
+<h2><span class="no">6</span>组织与责任体系</h2>
+<p class="desc">专家评审指出 v4 删除 Owner/Steward 导致责任真空，本方案恢复并重新定位。</p>
+<div class="grid3">
+<div class="card"><h4>数据 Owner</h4><p>按品类指定品类经理，对质量指标负责，裁决同码异物与重大争议，签字确认。</p></div>
+<div class="card"><h4>数据 Steward</h4><p>日常治理执行者：处理异常、维护码表、优化规则、跟进门店上报质量。</p></div>
+<div class="card"><h4>门店上报规范</h4><p>统一新品上报流程，强制条码校验与必填属性，从源头减少脏数据。</p></div>
+</div>
+<div class="note"><strong>人工角色的重新定位</strong>：不再是"逐条核实者"（数据量大不可能），而是<strong>抽检者 + 规则训练师 + 异常裁决者</strong>。抽检分层抽样（高置信 0.1%、低置信提高比例），根据错误反馈优化规则与模型。门店保留申诉通道。</div>
+</section>
+
+<section>
+<h2><span class="no">7</span>系统功能与服务分发</h2>
+<h3>7.1 四层架构</h3>
+<table>
+<tr><th style="width:20%">层</th><th>内容</th></tr>
+<tr><td>数据源层</td><td>存量 CSV、业务系统、门店上报、外部商品库、扫码交易数据</td></tr>
+<tr><td>治理加工层</td><td>承接方案一：清洗标准化、编码映射、去重合并、质量校验（持续运行）</td></tr>
+<tr><td>主数据核心层</td><td>商品主档（含决策 trace）、多级分类树、属性模板、条码中心</td></tr>
+<tr><td>服务应用层</td><td>分类管理、商品管理、质量看板、API 服务</td></tr>
+</table>
+<h3>7.2 功能模块</h3>
+<div class="grid3">
+<div class="card"><h4><span class="tag t-teal">核心</span> 分类管理</h4><p>树形拖拽、属性模板配置、编码映射、版本与调整影响分析</p></div>
+<div class="card"><h4><span class="tag t-teal">核心</span> 商品管理</h4><p>单条/批量维护、条码管理、属性录入、状态流转、导入导出</p></div>
+<div class="card"><h4><span class="tag t-amber">运营</span> 质量看板</h4><p>分类覆盖率、质量分分布、价格偏差、问题闭环时效</p></div>
+<div class="card"><h4><span class="tag t-blue">流程</span> 审批中心</h4><p>同码异物裁决、重大变更审批、申诉处理、留痕</p></div>
+<div class="card"><h4><span class="tag t-violet">服务</span> 数据服务</h4><p>商品查询 API、变更订阅、批量下发、下游对接与权限</p></div>
+<div class="card"><h4><span class="tag t-gray">基础</span> 码表与审计</h4><p>单位/产地/等级字典、权限、字段级变更历史</p></div>
+</div>
+<div class="note amber"><strong>工程要素（实用版，评审后收敛）</strong>：保留三样——<strong>失败重试</strong>（任务失败可重跑）、<strong>变更通知</strong>（主档变更后通知下游刷新，替代"订正表"）、<strong>质量看板</strong>（覆盖率/价格偏差可查）。砍掉：批流双链路、向量库、死信队列、灰度发布、独立灾备——这些是超大规模场景才需要的，446 万行单机 MySQL 用不上，等真遇到瓶颈再加。不预先堆机制。</div>
+</section>
+
+<section>
+<h2><span class="no">8</span>持续运营指标与考核</h2>
+<table>
+<tr><th>指标</th><th>当前基线</th><th>管理目标</th></tr>
+<tr><td>分类覆盖率</td><td class="bad">72.8%</td><td class="good">≥ 95%</td></tr>
+<tr><td>主条码唯一率</td><td class="bad">存在冲突</td><td class="good">100%</td></tr>
+<tr><td>参考价合规率（有值且合理）</td><td class="bad">倒挂约 1.9%</td><td class="good">≥ 99.5%</td></tr>
+<tr><td>关键属性完整率（按模板）</td><td class="bad">多数字段 &gt;98% 空</td><td class="good">≥ 90%</td></tr>
+<tr><td>变更留痕率</td><td class="bad">无</td><td class="good">100%</td></tr>
+<tr><td>价格校准偏差率</td><td class="bad">无校准机制</td><td class="good">持续下降</td></tr>
+<tr><td>问题闭环时效</td><td class="bad">无</td><td class="good">≤ 3 工作日</td></tr>
+</table>
+</section>
+
+<section>
+<h2><span class="no">9</span>实施路线图</h2>
+<div class="phase">
+<div class="pt">第一期 · 承接基线 + 分类主干（建议 6–8 周）</div>
+<div class="pd">接收治理交付的 446 万主档（含 <code>decision_trace</code> 血缘）；导入分类树与属性模板；实现商品主档 CRUD 与条码别名管理。验收：分类可维护、商品可建档、旧编码可映射。</div>
+</div>
+<div class="phase">
+<div class="pt">第二期 · 价格机制 + 组织制度（建议 4–6 周）</div>
+<div class="pd">上线参考价 + 门店实际价与扫码校准闭环；建立 Owner/Steward 与门店上报规范；落实"先查主档再建档"强校验。验收：参考价与门店价分离、责任到人、新增数据不再产生新冲突。</div>
+</div>
+<div class="phase">
+<div class="pt">第三期 · 服务分发 + 质量运营（建议 6–8 周）</div>
+<div class="pd">开放 API 与变更订阅；对接 1–2 个下游系统试点；上线质量看板与问题闭环；补齐工程要素（双链路、回滚、监控）。验收：下游消费一致数据，质量指标可度量。</div>
+</div>
+<div class="phase">
+<div class="pt">第四期 · 持续优化（长期）</div>
+<div class="pd">根据抽检反馈优化属性模板与规则；推进未分类商品批量归类；价格随扫码数据持续收敛；按季度复盘质量考核。</div>
+</div>
+</section>
+
+<section>
+<h2><span class="no">10</span>待业务确认</h2>
+<ul>
+<li><strong>票源可信度分级</strong>：方案一已预置默认值（goods_csv 0.9 / merged 0.7）使破局规则可运行；如业务认同可直接采用，如需按门店细分再在本方案扩展。</li>
+<li><strong>价格校准阈值</strong>：扫码价偏差多少、持续多少笔触发重新投票。</li>
+<li><strong>分类最终层级深度</strong>：N 级具体是 3 级还是 4 级，涉及属性模板设计。</li>
+<li><strong>下游系统清单</strong>：哪些系统要消费主数据，决定 API 与分发方式。</li>
+<li><strong>同码异物处置权限</strong>：是否接受"多数即真值、少数商品被覆盖"，需书面确认。</li>
+</ul>
+</section>
+
+<footer>方案二 · 商品数据管理方案 · 与《方案一 · 商品数据治理方案》配套阅读 · 治理交给方案一，管理交给本方案</footer>
+
+</div>
+</body>
+</html>

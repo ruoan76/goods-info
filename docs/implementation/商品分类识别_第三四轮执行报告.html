@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>商品分类识别_第三四轮执行报告</title>
+<style>
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f5f6f8;color:#2c3e50;line-height:1.7}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 24px}
+h1{font-size:26px;border-bottom:3px solid #2f6fed;padding-bottom:12px}
+h2{font-size:20px;margin-top:36px;border-left:5px solid #2f6fed;padding-left:12px}
+h3{font-size:16px;margin-top:24px}
+table{border-collapse:collapse;width:100%;margin:16px 0;background:#fff}
+th,td{border:1px solid #d8dde5;padding:8px 12px;text-align:left;font-size:14px}
+th{background:#eef3fd}
+.up{color:#c0392b;font-weight:bold}.ok{color:#27ae60;font-weight:bold}
+.card{background:#fff;border-radius:8px;padding:20px 24px;margin:16px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.warn{background:#fff8e6;border-left:4px solid #f0a020;padding:12px 16px;margin:12px 0;font-size:14px}
+.small{font-size:13px;color:#7f8c8d}
+code{background:#f0f2f5;padding:1px 6px;border-radius:4px;font-size:13px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>商品分类识别 · 第三、四轮执行报告</h1>
+<p class="small">执行日期：2026-11-23 ｜ 前序：<a href="商品分类准确性优化_执行报告.html">分类准确性优化执行报告（Step1-3）</a> ｜ 触发：用户指令"继续识别"</p>
+
+<h2>一、本轮成果总览</h2>
+<table>
+<tr><th>指标</th><th>本轮前</th><th>本轮后</th><th>变化</th></tr>
+<tr><td>分类覆盖率</td><td>90.11%</td><td class="ok">93.47%</td><td class="up">+3.36pp</td></tr>
+<tr><td>剩余未分类</td><td>427,612</td><td>282,654（6.53%）</td><td>-144,958</td></tr>
+<tr><td>保守回检错分率</td><td>4.01%</td><td>4.05%</td><td>持平（±0.04pp）</td></tr>
+<tr><td>AI_FILLBACK 总量</td><td>—</td><td>530,274</td><td>—</td></tr>
+</table>
+<p>本轮共识别回填 <b>144,958</b> 条，全程快照可回滚、trace 留痕。</p>
+
+<h2>二、执行过程（含两次质量闸门）</h2>
+<div class="card">
+<h3>第三轮：专家词典扩容（+124,719 条）</h3>
+<p>基于 682 个候选词（含干净数据分布上下文），AI 逐词裁定 <b>249 个品类词</b>：按"坚果蜜饯肉干=C0104、糖果=C0102、速冻=C0305"等<b>精确末级归属</b>裁定（如话梅→C0104 而非笼统零食）；另提取高纯度品牌词典（纯度≥0.90）命中 107 条（美肤宝→美容洗护、美宝莲→美容洗护等）。</p>
+</div>
+<div class="warn"><b>质量闸门 1（R4 放宽触发）：</b>第四轮品牌词典放宽至纯度 0.85 后，抽检发现 3 类真实错误——<b>"红酒杯"被子串"红酒"误判为葡萄酒</b>、"黄桃圣代"是冷藏冰品、"小鱼儿馄饨"被品牌词误判。立即执行 4b 修正通道（54 条）并固化修正词。</div>
+<div class="card">
+<h3>第四轮：R4 词典 + 放宽品牌（+20,239 条）</h3>
+<p>新增 85 个裁定词（红酒/可乐/陈醋/眼影/尤尼克斯/打火机→烟具/整理箱/枕巾等），品牌词典放宽至纯度 0.85 提取 51 个品牌，命中 1,304 条。</p>
+</div>
+<div class="card">
+<h3>4c：碎片误伤修正 + trace 修复</h3>
+<p>终态抽样发现统计词典碎片词误伤：<b>男拖 198 条</b>（被"宜男"碎片分到美容洗护）、女拖 109、粉饼 10（被"白干"碎片分到白酒），共修正 <b>317 条</b>。</p>
+<p>同时发现 163,101 条早期回填商品的 trace 因 json 路径转义缺陷未记录判据——已逐条追加 <code>TRACE_REPAIR</code> 诚实标记（注明"判据未逐条记录，回滚以快照为准"），<b>未篡改任何分类</b>。SEMANTIC_FIX 批次 trace 经查完整无损。</p>
+</div>
+
+<h2>三、终态质量抽检</h2>
+<table>
+<tr><th>抽样批次</th><th>样本</th><th>准确</th><th>问题</th></tr>
+<tr><td>R3 随机抽样</td><td>30</td><td>28（93%↑，2 条边缘粒度已修正）</td><td>调料缸/火锅丸子→已加长词纠正</td></tr>
+<tr><td>R4 专家词抽样</td><td>20</td><td>18（3 类错误→4b 修正）</td><td>红酒杯/圣代/可乐儿</td></tr>
+<tr><td>R4 品牌抽样</td><td>20</td><td>19</td><td>小鱼儿馄饨→4b 修正</td></tr>
+<tr><td>终态混抽</td><td>40</td><td>38（男拖/粉饼→4c 修正）</td><td>碎片词误伤</td></tr>
+</table>
+<p>所有抽检发现的错误模式均已固化为修正词或长词覆盖，可复现验证。</p>
+
+<h2>四、收敛判断与剩余 28.3 万的处置建议</h2>
+<p>本轮边际收益递减明显（R3 +12.5万 → R4 +2.0万），剩余 282,654 条（6.53%）的构成为：</p>
+<ul>
+<li><b>歧义词组合</b>（牛肉/玉米/奶粉/阿胶等多态词，词典无法安全裁决）</li>
+<li><b>纯品牌名/型号</b>（无品类语义）</li>
+<li><b>长尾组合词</b>（频次&lt;100 的碎片）</li>
+</ul>
+<p><b>建议：</b>规则通道至此收敛，剩余部分应转入两条通道：① AI 逐条判断（盲测准确率 94.2%，待送模合规确认后批处理）；② 按词聚合后由品类经理批量确认中置信判断。不建议继续堆叠词典轮次。</p>
+
+<h2>五、TOP15 末级分类终态</h2>
+<table>
+<tr><th>分类</th><th>商品数</th><th>分类</th><th>商品数</th></tr>
+<tr><td>C0101 休闲零食</td><td>605,198</td><td>C0107 厨房调味</td><td>99,227</td></tr>
+<tr><td>C0601 学生文具</td><td>407,688</td><td>C0408 家用小电器</td><td>97,745</td></tr>
+<tr><td>C0409 生活日用品</td><td>390,095</td><td>C0102 糖果巧克力</td><td>95,070</td></tr>
+<tr><td>C0201 白酒</td><td>252,008</td><td>C0902 饮料</td><td>92,546</td></tr>
+<tr><td>C0401 美容洗护</td><td>232,344</td><td>C0106 粮油干货</td><td>86,882</td></tr>
+<tr><td>C1001 服饰鞋帽</td><td>177,639</td><td colspan="2" class="small">（完整分布见成果库视图）</td></tr>
+<tr><td>C0505 玩具</td><td>154,571</td><td colspan="2"></td></tr>
+<tr><td>C0407 厨具用品</td><td>128,647</td><td colspan="2"></td></tr>
+</table>
+
+<h2>六、交付物与脚本</h2>
+<table>
+<tr><th>类型</th><th>文件</th></tr>
+<tr><td>脚本</td><td>catfix_step4_round3.py（R3词典+品牌）、catfix_step5_round4.py（R4）、catfix_step5b_correction.py（4b修正）、catfix_step5c_fix.py（4c修正+trace修复）</td></tr>
+<tr><td>数据</td><td>catfix_step4_result.json、catfix_step5_result.json、catfix_step5b_correction.json、catfix_step5c_result.json、category_accuracy_conservative_after_r34.json、expert_lexicon_candidates_r3/r4.json</td></tr>
+<tr><td>回滚</td><td>data/goods_mdm_backup_before_catfix.sqlite3、data/category_snapshot_before_catfix.sqlite3（全量 4,325,381 条分类快照）</td></tr>
+</table>
+<p class="small">报告归档：governance/output/ ＋ docs/implementation/</p>
+</div></body>
+</html>

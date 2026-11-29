@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>评审 v8 —— 深度识别与方案优化</title>
+<style>
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;max-width:1080px;margin:0 auto;padding:32px;color:#2c3e50;line-height:1.75;background:#fafbfc;}
+  h1{font-size:24px;border-bottom:3px solid #0e6655;padding-bottom:12px;}
+  h2{font-size:19px;color:#2c6e9e;margin-top:40px;border-left:4px solid #0e6655;padding-left:10px;}
+  h3{font-size:16px;color:#34495e;margin-top:26px;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;background:#fff;font-size:13.5px;}
+  th,td{border:1px solid #d5dbdb;padding:7px 10px;text-align:left;vertical-align:top;}
+  th{background:#e8f8f5;}
+  tr:nth-child(even) td{background:#fdfefe;}
+  .ok{color:#1e8449;font-weight:600;} .warn{color:#b9770e;font-weight:600;} .bad{color:#c0392b;font-weight:600;}
+  .metric{display:inline-block;background:#e8f8f5;border-radius:6px;padding:6px 14px;margin:4px 6px 4px 0;font-size:14px;}
+  .metric b{font-size:17px;color:#0e6655;}
+  .metric.r{background:#fdecea;} .metric.r b{color:#c0392b;}
+  .note{background:#fef9e7;border-left:4px solid #f1c40f;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .danger{background:#fdecea;border-left:4px solid #c0392b;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .key{background:#eaf7ee;border-left:4px solid #27ae60;padding:10px 14px;font-size:13.5px;margin:12px 0;}
+  .alert{background:#e8f8f5;border:2px solid #0e6655;border-radius:8px;padding:16px 20px;margin:16px 0;}
+  .alert h3{margin-top:0;color:#0e6655;}
+  code{background:#eef1f4;padding:1px 5px;border-radius:3px;font-size:12.5px;}
+  pre{background:#2c3e50;color:#ecf0f1;padding:14px 16px;border-radius:6px;overflow-x:auto;font-size:12px;line-height:1.65;}
+  .small{font-size:12.5px;color:#7f8c8d;}
+  .bar{display:inline-block;height:11px;border-radius:2px;vertical-align:middle;background:#0e6655;}
+</style>
+</head>
+<body>
+
+<h1>评审 v8：深度识别与方案优化</h1>
+<p class="small">评审时间：2026-11-24 15:36~16:10 ｜ 方法：<strong>从数据自动挖掘品类词（n-gram + 桶纯度），不做任何先验假设</strong> ｜ 数据冻结，只读</p>
+
+<div class="alert">
+<h3>结论：找到了可量化的「方法论天花板」，方案必须据此重构</h3>
+<p>前七轮我一直在问「哪个桶不对」。这一轮换了个问法：<strong>「在现有数据条件下，最多能把多少商品分对？」</strong></p>
+<p>答案是可以精确算出来的，而且它决定了整个方案的规模。</p>
+<div>
+  <span class="metric r">桶名覆盖率最低 <b>0.2%</b></span>
+  <span class="metric r">组合法天花板 <b>37.7%</b></span>
+  <span class="metric">仍有 <b>62.3% 无信号</b></span>
+</div>
+</div>
+
+<h2>一、发现一：桶名只描述了极小一部分内容</h2>
+
+<h3>1.1 用「桶名主题词」测该桶的纯度</h3>
+<table>
+<tr><th>桶</th><th>桶名</th><th>总行数</th><th>主题词命中</th><th>覆盖率</th></tr>
+<tr><td class="bad">C1001</td><td>服饰鞋帽</td><td>220,451</td><td>333（仅 T恤/衬衫/裙）</td><td class="bad">0.2%</td></tr>
+<tr><td class="bad">C0409</td><td>生活日用品</td><td>299,311</td><td>8,097</td><td class="bad">2.7%</td></tr>
+<tr><td class="bad">C0101</td><td>休闲零食</td><td>515,438</td><td>32,107</td><td class="bad">6.2%</td></tr>
+<tr><td>C0201</td><td>白酒</td><td>242,656</td><td>20,998</td><td>8.7%</td></tr>
+<tr><td>C0505</td><td>玩具</td><td>165,032</td><td>14,320</td><td>8.7%</td></tr>
+<tr><td>C0401</td><td>美容洗护</td><td>267,213</td><td>40,588</td><td>15.2%</td></tr>
+<tr><td>C0407</td><td>厨具用品</td><td>139,973</td><td>22,655</td><td>16.2%</td></tr>
+<tr><td class="ok">C0601</td><td>学生文具</td><td>340,639</td><td>74,557</td><td class="ok">21.9%</td></tr>
+</table>
+<div class="danger"><strong>「C1001 服饰鞋帽」里只有 0.2% 是衣服。</strong><br>
+实际装的是：袜 80,221（36.4%）、裤 67,043（30.4%）、内裤 54,771（24.8%）、鞋拖 33,441（15.2%）、手套 16,932（7.7%）。<br>
+<strong>桶名叫「服饰鞋帽」，但里面 36% 是袜子——这是一个用「上位概念」当叶子的典型。</strong></div>
+
+<h3>1.2 每个大桶的真实子簇</h3>
+<p>用严格多字词（避免「锅巴」被当成「锅」这类假阳性）跑出每个大桶的自然子簇：</p>
+
+<h4>C0101 休闲零食（515,438 行）</h4>
+<table>
+<tr><th>子簇</th><th>行数</th><th>占比</th></tr>
+<tr><td>肉干肉脯</td><td>22,398</td><td>4.3%</td></tr>
+<tr><td>糕点面包</td><td>22,345</td><td>4.3%</td></tr>
+<tr><td>膨化薯片</td><td>22,275</td><td>4.3%</td></tr>
+<tr><td>饼干曲奇</td><td>16,533</td><td>3.2%</td></tr>
+<tr><td>坚果炒货</td><td>13,278</td><td>2.6%</td></tr>
+<tr><td>辣条素肉</td><td>11,702</td><td>2.3%</td></tr>
+<tr><td>糖果巧克力</td><td>11,091</td><td>2.2%</td></tr>
+<tr><td>蜜饯果干</td><td>10,923</td><td>2.1%</td></tr>
+<tr><td>海苔</td><td>7,625</td><td>1.5%</td></tr>
+<tr><td>果冻布丁</td><td>6,840</td><td>1.3%</td></tr>
+<tr><td>豆干素菜</td><td>5,771</td><td>1.1%</td></tr>
+<tr><td>肉肠火腿</td><td>4,960</td><td>1.0%</td></tr>
+<tr><td>鱼干海味</td><td>3,043</td><td>0.6%</td></tr>
+<tr><td class="bad">未匹配</td><td class="bad">356,654</td><td class="bad">69.2%</td></tr>
+</table>
+
+<h4>C1001 服饰鞋帽（220,451 行）—— 覆盖最好</h4>
+<table>
+<tr><th>子簇</th><th>行数</th><th>占比</th></tr>
+<tr><td class="bad">袜类</td><td class="bad">80,221</td><td class="bad">36.4%</td></tr>
+<tr><td>内裤</td><td>54,769</td><td>24.8%</td></tr>
+<tr><td>鞋拖</td><td>33,433</td><td>15.2%</td></tr>
+<tr><td>手套</td><td>16,930</td><td>7.7%</td></tr>
+<tr><td>内衣</td><td>6,493</td><td>2.9%</td></tr>
+<tr><td>裤装</td><td>3,768</td><td>1.7%</td></tr>
+<tr><td>上衣</td><td>1,201</td><td>0.5%</td></tr>
+<tr><td>腰带</td><td>1,035</td><td>0.5%</td></tr>
+<tr><td>帽</td><td>927</td><td>0.4%</td></tr>
+<tr><td>未匹配</td><td>21,674</td><td>9.8%</td></tr>
+</table>
+<div class="key"><strong>C1001 是唯一「未匹配率 &lt; 10%」的大桶</strong>——因为服饰的子品类词（袜/裤/内裤/鞋）都是高度标准化的。<br>
+<strong>这给出了一个可复制的方法论：越接近「标准化实物」的域，词典法越有效；越接近「长尾杂货」的域，越无效。</strong></div>
+
+<h4>其他大桶一览</h4>
+<table>
+<tr><th>桶</th><th>总行</th><th>最大子簇</th><th>未匹配率</th></tr>
+<tr><td>C0601 学生文具</td><td>340,639</td><td>笔类 69,612（20.4%）</td><td class="warn">57.9%</td></tr>
+<tr><td>C0401 美容洗护</td><td>267,213</td><td>口腔 42,421（15.9%）</td><td class="warn">50.7%</td></tr>
+<tr><td>C0407 厨具用品</td><td>139,973</td><td>餐具 19,318（13.8%）</td><td class="bad">64.9%</td></tr>
+<tr><td>C0409 生活日用品</td><td>299,311</td><td>水杯 23,526（7.9%）</td><td class="bad">81.6%</td></tr>
+<tr><td>C0201 白酒</td><td>242,656</td><td>清香 11,822（4.9%）</td><td class="bad">84.3%</td></tr>
+<tr><td>C0505 玩具</td><td>165,032</td><td>积木拼插 10,967（6.6%）</td><td class="bad">79.4%</td></tr>
+</table>
+<h2>二、发现二：未匹配不是「垃圾」，是「词汇长尾」</h2>
+
+<h3>2.1 诊断</h3>
+<p>把每个大桶的「未匹配」样本抽出来看：</p>
+<table>
+<tr><th>桶</th><th>未匹配行数</th><th>其中无中文</th><th>占比</th></tr>
+<tr><td>C0101</td><td>356,654</td><td>39,237</td><td>11.0%</td></tr>
+<tr><td>C0601</td><td>197,245</td><td>16,685</td><td>8.5%</td></tr>
+<tr><td>C0409</td><td>244,139</td><td>16,693</td><td>6.8%</td></tr>
+<tr><td>C0201</td><td>204,480</td><td>13,943</td><td>6.8%</td></tr>
+<tr><td>C0407</td><td>90,872</td><td>3,907</td><td>4.3%</td></tr>
+<tr><td>C0505</td><td>131,023</td><td>7,926</td><td>6.0%</td></tr>
+<tr><td>C1001</td><td>21,674</td><td>84</td><td class="ok">0.4%</td></tr>
+</table>
+<div class="danger"><strong>未匹配里 90%+ 是正常中文商品名，不是垃圾。</strong><br>
+看样本：<code>阿胶固元膏</code>、<code>珍珠笋</code>、<code>绿豆糕</code>、<code>港友蔓越莓</code>、<code>香辣味鱼皮</code>、<code>手撕素蟹柳</code>、<code>折纸</code>、<code>手账贴</code>、<code>白乳胶</code>、<code>马克杯</code>…<br>
+<strong>它们只是没被预置词汇覆盖到。</strong>这意味着：<strong>扩词典的边际收益会持续递减，但永远到不了 100%。</strong></div>
+
+<h2>三、发现三：自动挖掘品类词——比手写词典强得多</h2>
+
+<h3>3.1 方法</h3>
+<p>不靠人工写词表，而是从 432 万个商品名里统计 <strong>3-gram（三字组合）</strong>，然后计算每个 3-gram 的「桶纯度」：</p>
+<pre><code>纯度 = 该 3-gram 出现的商品中，落在同一个桶的比例
+若纯度 ≥ 95%，说明这个三字组合几乎等价于该桶
+→ 它可以作为该桶的确定性锚点词</code></pre>
+
+<h3>3.2 挖掘结果（纯度 ≥ 99% 的 Top 20）</h3>
+<table>
+<tr><th>3-gram</th><th>出现次数</th><th>主桶</th><th>纯度</th></tr>
+<tr><td class="ok">数据线</td><td>10,128</td><td>C1101</td><td class="ok">100.0%</td></tr>
+<tr><td class="ok">干红葡</td><td>12,938</td><td>C0202</td><td class="ok">100.0%</td></tr>
+<tr><td class="ok">牙耳机</td><td>2,538</td><td>C1101</td><td class="ok">100.0%</td></tr>
+<tr><td>充电器</td><td>5,110</td><td>C1101</td><td>99.9%</td></tr>
+<tr><td>士袜子</td><td>1,456</td><td>C1001</td><td>99.9%</td></tr>
+<tr><td>铅笔盒</td><td>1,348</td><td>C0601</td><td>99.9%</td></tr>
+<tr><td>棉拖鞋</td><td>3,623</td><td>C1001</td><td>99.8%</td></tr>
+<tr><td>充电宝</td><td>2,800</td><td>C1101</td><td>99.7%</td></tr>
+<tr><td>二锅头</td><td>9,012</td><td>C0201</td><td>99.1%</td></tr>
+<tr><td>垃圾袋</td><td>6,408</td><td>C0409</td><td>98.9%</td></tr>
+<tr><td>士内裤</td><td>17,789</td><td>C1001</td><td>99.4%</td></tr>
+<tr><td>果汁饮</td><td>2,837</td><td>C0902</td><td>99.1%</td></tr>
+<tr><td>人教版</td><td>1,068</td><td>C0604</td><td>99.6%</td></tr>
+<tr><td>棉拖把</td><td>1,108</td><td>C1102</td><td>99.4%</td></tr>
+</table>
+<div class="key"><strong>这是本轮最有方法论价值的东西。</strong><br>
+纯度 ≥ 99% 的 3-gram 实际上是「已经验证过的锚点词」——它在 99% 以上的情况都指向同一个桶。<br>
+<strong>方案完全可以把这个挖掘过程自动化，作为「锚点词生成器」，而不是让专家手写。</strong></div>
+
+<h3>3.3 但纯度高的词很少</h3>
+<table>
+<tr><th>纯度门槛</th><th>词数（n≥200）</th><th>覆盖行数</th><th>占全库</th></tr>
+<tr><td>≥ 99.9%</td><td>7</td><td>30,669</td><td>0.7%</td></tr>
+<tr><td>≥ 99.0%</td><td>44</td><td>130,728</td><td>3.0%</td></tr>
+<tr><td>≥ 95.0%</td><td>121</td><td>352,525</td><td>8.2%</td></tr>
+<tr><td>≥ 90.0%</td><td>176</td><td>474,728</td><td>11.0%</td></tr>
+<tr><td>≥ 80.0%</td><td>270</td><td>684,940</td><td>15.8%</td></tr>
+</table>
+<p><strong>纯度越高，词越少，覆盖越小。</strong>这是必然的——真正「一词一桶」的品类词本来就少。</p>
+
+<h2>四、核心发现：组合方法的天花板是 37.7%</h2>
+
+<h3>4.1 四条路线的实测覆盖</h3>
+<table>
+<tr><th>方法</th><th>覆盖行数</th><th>占比</th><th>说明</th></tr>
+<tr><td>同名多数（≥3 次且纯度≥0.8）</td><td>841,051</td><td>19.4%</td><td class="warn">62,937 个名称可用</td></tr>
+<tr><td>词典（170 个品类词）</td><td>711,998</td><td>16.5%</td><td class="warn">去掉已被同名覆盖的部分</td></tr>
+<tr><td>高纯度 3-gram（≥95%，121 词）</td><td>75,697</td><td>1.8%</td><td>补充</td></tr>
+<tr><td class="ok"><strong>三者组合</strong></td><td class="ok"><strong>1,628,746</strong></td><td class="ok"><strong>37.7%</strong></td><td>互不重叠部分合计</td></tr>
+<tr><td class="bad"><strong>仍无任何信号</strong></td><td class="bad"><strong>2,696,635</strong></td><td class="bad"><strong>62.3%</strong></td><td class="bad">只能靠 AI 或人工</td></tr>
+</table>
+
+<h3>4.2 这个数字为什么重要</h3>
+<div class="danger"><strong>前七轮我给的所有「锚点词归位」估算，都是在这个 37.7% 的天花板之下的。</strong><br>
+v2 我估「阶段 A 覆盖 49%」——<strong>现在证明那个数偏高了</strong>，实际天花板是 37.7%。<br>
+v6 我估「高频优先 1 天覆盖 30.9%」——<strong>这个数是对的</strong>，因为高频名称恰好大量落在「同名多数」这一类里。<br>
+<strong>关键是：无论怎么组合确定性方法，62.3% 的行必须交给 AI 或人工。</strong></div>
+
+<h3>4.3 但这 62.3% 里有相当一部分是真垃圾</h3>
+<p>前面测过：全库纯数字名 147,874 行（3.4%）、拼音/英文 217,022 行（5.0%）、符号 1,382 行。<br>
+<strong>真正「有语义但确定性方法覆盖不到」的约 54%，即约 233 万行。</strong></p>
+
+<h2>五、方案优化：从「一次性全量归位」改为「分层递进」</h2>
+
+<h3>5.1 四个层次的容量与成本</h3>
+<table>
+<tr><th>层</th><th>方法</th><th>可覆盖</th><th>成本</th><th>可靠性</th></tr>
+<tr><td class="ok">L1</td><td>高纯度锚点词（≥95%，自动挖掘）</td><td>352,525（8.2%）</td><td class="ok">零成本，离线生成</td><td class="ok">≥95%</td></tr>
+<tr><td class="ok">L2</td><td>同名多数表决（≥3 次，纯度≥0.8）</td><td>841,051（19.4%）</td><td class="ok">零成本</td><td class="ok">≥80%</td></tr>
+<tr><td class="warn">L3</td><td>人工词典 + AI 边界判别</td><td>约 711,998（16.5%）</td><td class="warn">中</td><td class="warn">需抽检</td></tr>
+<tr><td class="bad">L4</td><td>纯 AI 逐名称判定</td><td class="bad">2,330,345（53.9%）</td><td class="bad">2,620 批 = 638 小时 = 26.6 天</td><td class="bad">需人工复核</td></tr>
+<tr><td>—</td><td>真垃圾（无中文名）</td><td>366,290（8.5%）</td><td class="ok">不处理</td><td class="ok">—</td></tr>
+<tr><th>合计</th><th>—</th><th>4,325,381（100%）</th><th>—</th><th>—</th></tr>
+</table>
+
+<h3>5.2 关键优化点</h3>
+<div class="key">
+<p><strong>优化 1：锚点词不要人工写，自动挖掘。</strong></p>
+<p>用 3-gram 纯度算法，从现有 432 万名称里自动生成候选锚点词，纯度 ≥95% 的直接用，95%~80% 的给人工确认。<strong>这比专家手写快 100 倍，且质量可量化。</strong></p>
+</div>
+
+<div class="key">
+<p><strong>优化 2：L4 不要把 200 万行都跑一遍。</strong></p>
+<p>L1+L2+L3 已覆盖 37.7%。剩下 62.3% 里再剔除 8.5% 真垃圾，还有 54%。<br>
+<strong>对这 54%，只跑「高频名称」部分</strong>（≥10 次，22,609 个名称，覆盖 30.9% 行）——但这部分里大部分已被 L2 覆盖。<br>
+实测净量：<strong>「有语义 + 未被确定性覆盖」共 233 万行（53.9%）</strong>，对应约 <strong>131 万个去重名称 = 2,620 批 × 14.6 分 = 638 小时 = 26.6 天</strong>。<br>
+虽然仍是 26.6 天，但这是<strong>真实需要</strong>的工作量（不是「全量 52 天」那种虚数），且可分层：先做高频部分，低频部分接受长期驻留。</p>
+</div>
+
+<div class="key">
+<p><strong>优化 3：C1001 类「标准化域」应优先做。</strong></p>
+<p>C1001 服饰鞋帽未匹配率只有 9.8%——因为子品类词高度标准化。<br>
+<strong>方案应按「可标准化程度」排序施工，而不是按桶的大小排序。</strong></p>
+</div>
+
+<h3>5.3 修订后的施工顺序（按可标准化程度排序）</h3>
+<pre><code>第一批（未匹配率 &lt; 20%，词典法高效）
+  · C1001 服饰鞋帽（9.8%）
+  · C1101 数码配件
+  · C1002 家居纺织
+  · C0604 图书报刊（ISBN 确定性）
+
+第二批（未匹配率 50~65%）
+  · C0101 休闲零食（69.2%）
+  · C0601 学生文具（57.9%）
+  · C0401 美容洗护（50.7%）
+  · C0407 厨具用品（64.9%）
+
+第三批（未匹配率 &gt; 75%，必须靠 AI）
+  · C0409 生活日用品（81.6%）
+  · C0201 白酒（84.3%）
+  · C0505 玩具（79.4%）
+
+第四批（专题治理，规模小但合规重要）
+  · C12 药品拆分（1.2 万行）
+  · C07 卷烟归位（2.2 万行散落）
+</code></pre>
+
+<h2>六、对方案 v1.0 的修订清单</h2>
+<table>
+<tr><th>#</th><th>原方案</th><th>v8 修订</th><th>依据</th></tr>
+<tr><td>1</td><td>专家手写锚点词</td><td class="ok"><strong>改为 3-gram 纯度自动挖掘 + 人工确认阈值</strong></td><td>纯度≥95% 的 121 个词覆盖 8.2%，可自动生成</td></tr>
+<tr><td>2</td><td>「锚点词可覆盖大部分」</td><td class="bad"><strong>明确天花板 37.7%</strong></td><td>三法组合实测</td></tr>
+<tr><td>3</td><td>S5 全量 AI（52 天）</td><td class="ok"><strong>明确为「有语义+未被确定性覆盖」233 万行，26.6 天；分层执行，低频部分接受长期驻留</strong></td><td>剔除 L1-L3 覆盖 + 真垃圾后的净量</td></tr>
+<tr><td>4</td><td>按桶大小排序施工</td><td class="ok"><strong>按未匹配率（可标准化程度）排序</strong></td><td>C1001 仅 9.8%，C0201 达 84.3%</td></tr>
+<tr><td>5</td><td>叶子容量按行数算</td><td class="warn"><strong>同时看「子簇数」</strong></td><td>C0101 有 13 个自然子簇，C1001 有 9 个</td></tr>
+</table>
+
+<h2>七、结论</h2>
+<div class="alert">
+<h3>本轮最有价值的三个数字</h3>
+<p><strong>0.2%</strong>——C1001「服饰鞋帽」里真正的衣服占比。桶名与内容严重脱节。</p>
+<p><strong>37.7%</strong>——确定性方法（锚点词 + 同名多数 + 高纯度 3-gram）的覆盖率天花板。<strong>前七轮的估算都在这个天花板之下，但没有一轮说清楚这个上限在哪。</strong></p>
+<p><strong>26.6 天</strong>——真正需要 AI 的净工作量（233 万行 / 131 万个名称 / 2,620 批）。<strong>这是真实需求，不是「全量 52 天」的虚数；但也不必一次做完，低频部分可长期驻留。</strong></p>
+
+<p><strong>方案优化的核心是：不要试图用一套方法覆盖全部。</strong></p>
+<p>正确的做法是分层：<strong>确定性方法先吃掉 37.7%，垃圾名永久驻留 8.5%，剩下的 53.8% 按「可标准化程度」分批用 AI + 人工消化。</strong></p>
+
+<p>而且<strong>锚点词应该自动挖掘，不该手写</strong>——这是本轮最可落地的方法论改进。</p>
+</div>
+
+<hr>
+<p class="small">本轮方法：① 用 8 个大桶的严格多字词测子簇分布；② 从 4,325,381 个名称统计 823,761 个 2-gram 与 2,720,849 个 3-gram；③ 用桶纯度筛选出 121 个高置信锚点词；④ 测试三种确定性方法的组合覆盖率。<strong>全部只读，未改动任何数据。</strong><br>
+复算脚本：<code>/tmp/dsh_x*.py</code>、<code>/tmp/dsh_y*.py</code><br>
+前序报告：v1~v7</p>
+
+</body>
+</html>

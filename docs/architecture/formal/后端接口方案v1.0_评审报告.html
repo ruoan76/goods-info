@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后端接口设计方案 v1.0 评审报告</title>
+<style>
+:root{--primary:#409eff;--success:#67c23a;--warning:#e6a23c;--danger:#f56c6c;--info:#909399;--text:#303133;--text2:#606266;--text3:#909399;--border:#dcdfe6;--bg:#f5f7fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:13.5px;line-height:1.75;color:var(--text);background:var(--bg)}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+.hd{background:#1d2535;color:#fff;border-radius:10px 10px 0 0;padding:30px 36px}
+.hd h1{font-size:21px;font-weight:600;margin-bottom:8px}
+.hd .meta{font-size:12px;color:#9fb3d9;line-height:2}
+.hd .meta b{color:#c6d4f0}
+.body{background:#fff;border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;padding:30px 36px}
+h2{font-size:16px;font-weight:600;margin:32px 0 14px;padding-left:11px;border-left:3px solid var(--primary)}
+h2:first-child{margin-top:0}
+h3{font-size:14px;font-weight:600;margin:20px 0 10px;color:var(--text2)}
+p{margin:9px 0;color:var(--text2)}
+.verdict{background:#f0f9eb;border:1px solid #e1f3d8;border-left:4px solid var(--success);border-radius:6px;padding:16px 20px;margin:4px 0 8px}
+.verdict b{color:#4a7a2a;font-size:14px}
+.verdict .score{display:flex;gap:26px;margin-top:12px;flex-wrap:wrap}
+.verdict .score div{font-size:12.5px;color:var(--text2)}
+.verdict .score b{font-size:19px;color:var(--text);display:block}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin:12px 0}
+th,td{text-align:left;padding:9px 11px;border:1px solid var(--border);vertical-align:top}
+th{background:#fafbfc;color:var(--text2);font-weight:600}
+.tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;white-space:nowrap;font-weight:600}
+.t-p0{background:#fef0f0;color:var(--danger)}.t-p1{background:#fdf6ec;color:var(--warning)}.t-p2{background:#ecf5ff;color:var(--primary)}.t-ok{background:#f0f9eb;color:var(--success)}.t-dim{background:#f4f4f5;color:var(--info)}
+code{font-family:ui-monospace,Menlo,monospace;background:#f5f7fa;border:1px solid #ebeef5;border-radius:3px;padding:1px 5px;font-size:11.5px;color:#c0392b}
+.note{background:#f4f4f5;border-left:3px solid var(--info);padding:10px 14px;border-radius:4px;font-size:12.5px;color:var(--text2);margin:12px 0}
+.good{background:#f0f9eb;border-left:3px solid var(--success);padding:10px 14px;border-radius:4px;font-size:12.5px;color:#4a7a2a;margin:12px 0}
+.warn{background:#fdf6ec;border-left:3px solid var(--warning);padding:10px 14px;border-radius:4px;font-size:12.5px;color:#8a6d3b;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;color:var(--text2)}
+li{margin:5px 0}
+.foot{text-align:center;color:var(--text3);font-size:11.5px;margin-top:30px;padding-top:18px;border-top:1px dashed var(--border)}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;margin-right:6px}
+.b-red{background:#fef0f0;color:var(--danger)}.b-org{background:#fdf6ec;color:var(--warning)}.b-grn{background:#f0f9eb;color:var(--success)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hd">
+  <h1>后端接口设计方案 v1.0 · 评审报告</h1>
+  <div class="meta">
+    评审对象：<b>后端接口设计方案_v1.0.html（接口契约基线）</b>　|　评审时间：<b>2026-11-23 20:28</b><br>
+    评审依据：<b>架构方案 v1.1 原文端点契约表</b> · <b>PostgreSQL goods_mdm 实库实测</b> · <b>前端原型 v1.7 交互</b> · <b>机器静态扫描</b>
+  </div>
+</div>
+<div class="body">
+
+<h2>一、总体结论</h2>
+<div class="verdict">
+  <b>结论：方案可作为 D4~D6 开发基线，但有 6 处契约级问题需在编码前修订，其中 1 处会导致留痕写入失败。</b>
+  <p style="margin-top:8px">方案最大的价值是<b>显式区分「实库现状」与「m1 迁移目标态」</b>，并把 4 个前端倒逼的新增端点标注出来，这比泛泛列接口扎实得多。本轮用机器扫描 + 架构原文逐端点比对 + 实库约束/枚举核对，发现 <b>6 项问题</b>（P0×1 / P1×3 / P2×2），同时确认 <b>9 项通过</b>。没有方向性错误，都是可快速修补的契约裂缝。</p>
+  <div class="score">
+    <div><b>1</b> P0 严重</div><div><b>3</b> P1 重要</div><div><b>2</b> P2 一般</div><div><b>9</b> 通过项</div><div><b>33</b> 端点核对</div>
+  </div>
+</div>
+
+<h2>二、分维度评审</h2>
+<table>
+<tr><th style="width:110px">维度</th><th style="width:75px">评价</th><th>要点</th></tr>
+<tr><td>架构对齐</td><td><span class="tag t-ok">良好</span></td><td>5 Router 分层、三层防线、双账号、JWT 三角色、错误包格式全部继承架构 v1.1；4 个新增端点明确标注需回写架构 v1.2</td></tr>
+<tr><td>数据保真</td><td><span class="tag t-p1">有裂缝</span></td><td>字段/枚举取自实库实测（22 字段、grade A-D、source 四值、171 节点均对账）；但响应示例路径格式与实库 <code>/C02/C0203/</code> 不一致</td></tr>
+<tr><td>契约完整性</td><td><span class="tag t-p1">有缺口</span></td><td>33 端点计数准确（GET12/POST15/PUT6）；但错误码 3009 引用未定义、架构要求的「外部码映射」端点漏列</td></tr>
+<tr><td>可落地性</td><td><span class="tag t-p0">有硬伤</span></td><td>PATCH 端点要求写 mdm_goods_history，但该表 batch_id 为 NOT NULL 且无默认值，方案未说明填充规则——按现契约实现会直接违反非空约束</td></tr>
+<tr><td>权限一致性</td><td><span class="tag t-p1">有偏离</span></td><td>三角色映射前端 v1.7 正确；但 <code>/categories/{id}/template</code> GET 与 <code>/admin/units</code> GET 的权限从架构的 Steward 放宽到 Viewer，未说明理由</td></tr>
+<tr><td>前端覆盖</td><td><span class="tag t-ok">完整</span></td><td>左树右表、即点即改、分类弹窗、两段式查重、批量导入、用户管理、三档角色逐项有端点对照</td></tr>
+<tr><td>安全设计</td><td><span class="tag t-ok">扎实</span></td><td>审计表 REVOKE UPDATE/DELETE、goods_ro 只读隔离区、幂等键、乐观锁 CAS、JWT 不信任前端角色</td></tr>
+<tr><td>非功能设计</td><td><span class="tag t-ok">合理</span></td><td>近似计数、深分页上限、500 行/批事务、监控从简、m2 演进挂载点均对齐架构裁决</td></tr>
+</table>
+
+<h2>三、P0 严重问题</h2>
+
+<h3><span class="tag t-p0">P0-1</span> 留痕写入的 batch_id 无填充规则，PATCH 端点按现契约实现必然失败</h3>
+<p><b>现象：</b>方案 §6「字段即点即改」端点承诺「逐字段写 <code>mdm_goods_history</code>（old/new + rule_code + operator）」，但实库实测 <code>mdm_goods_history.batch_id</code> 是 <b>NOT NULL 且无默认值</b>（<code>is_nullable=NO, column_default=NULL</code>）。方案全文未说明单条字段修改时 batch_id 取什么值。</p>
+<p><b>影响：</b>录入员在详情页点改一次价格 → 业务 UPDATE 成功 → 写 history 时因 batch_id 为空被 DB 拒绝。若实现者图省事给个固定值（如 'MANUAL'），则所有人工修改在历史时间轴上无法区分批次，破坏「谁、何时、改了什么」的可追溯承诺。这是会导致功能直接报错的硬伤，不是文档表述问题。</p>
+<p><b>建议：</b>明确定义单条变更的批次生成规则——例如每次 PATCH/状态流转生成 <code>MAN-YYYYMMDDHHMMSS-&lt;operator&gt;</code> 格式的 batch_id，并在端点说明里补一句「单条人工变更亦生成独立批次号，与治理批次共用 batch_id 字段」。同时把该规则写入铁律守卫的留痕函数签名。</p>
+
+<h2>四、P1 重要问题</h2>
+
+<h3><span class="tag t-p1">P1-1</span> 错误码 3009 正文引用但错误码表未定义</h3>
+<p><b>现象：</b>方案第 250 行写「版本不一致返回 3009『数据已被他人修改，请刷新』」，但 §4.4 错误码表只定义了 2001/2002、3001~3008、4001~4003、5000，<b>没有 3009</b>。机器扫描确认正文引用了 3001、3007、3009、4003，其中 3009 是孤儿码。</p>
+<p><b>影响：</b>pydantic/前端按错误码表生成枚举时会漏掉 3009，乐观锁冲突走不到「请刷新」分支，并发编辑场景直接落到通用错误提示。</p>
+<p><b>建议：</b>错误码表补一行 <code>3007 / 3008 / 3009</code> →「状态流转非法 / 分类下有商品不可删 / 数据已被他人修改」，前端处理补「3009 提示刷新并重拉详情」。</p>
+
+<h3><span class="tag t-p1">P1-2</span> 架构要求的「外部码映射」端点漏列</h3>
+<p><b>现象：</b>架构方案 v1.1 §3 明确 <code>r_category</code> 为「5 端点：全量树、节点维护、调整影响分析、<b>外部码映射</b>、模板配置读写」。本方案分类域 5 个端点为 tree / PUT 节点 / impact / template GET / template PUT——<b>模板被拆成两个 HTTP 方法占了两个位置，外部码映射整个丢失</b>。前端 v1.7 分类页还保留着「外部编码对照」按钮（架构端点被 toast 占位）。</p>
+<p><b>证据：</b>实库 <code>mdm_category_map</code> 有 349 条映射、覆盖 2 个来源系统（实测），是现成数据，不需新建表。</p>
+<p><b>影响：</b>外部系统编码（如 03000103 ↔ 啤酒）无法查询维护，与架构 5 端点契约不对等；前端那个按钮永远只能弹 toast。</p>
+<p><b>建议：</b>补 <code>GET /api/v1/categories/{id}/external-map</code>（Viewer，读取该分类的外部编码对照）与 <code>PUT /api/v1/categories/{id}/external-map</code>（Steward，维护映射），落 <code>mdm_category_map</code>。端点总数由 33 调整为 35，并在新增说明里标注「架构原有、本方案补列」而非新增。</p>
+
+<h3><span class="tag t-p1">P1-3</span> 两处端点权限与架构原文冲突且未说明</h3>
+<p><b>现象：</b>架构 v1.1 端点契约表原文规定 <code>/categories/{id}/template</code> 为 <b>GET/PUT 均 Steward</b>、<code>/admin/units</code> 为 <b>GET/POST/PUT 均 Steward</b>。本方案把两者的 GET 放宽为 <b>Viewer</b>。</p>
+<p><b>分析：</b>从业务看放宽有合理性——录入员填商品属性时需要知道模板必填项，只读用户看详情页也要显示单位名称。但架构裁决明确「推翻任一项须走方案评审」，权限口径变更属于契约变更，不能悄悄改。</p>
+<p><b>建议：</b>二选一：① 改回架构口径（GET 也限 Steward），前端把模板/单位信息随商品详情一并返回，避免录入员直接读模板端点；② 保留放宽但在方案里写明「权限放宽理由 + 回写架构 v1.2」，走一次评审确认。推荐 ①，前端本来就不该让录入员感知模板维护端点。</p>
+
+<h2>五、P2 一般问题</h2>
+<table>
+<tr><th style="width:60px">编号</th><th style="width:240px">问题</th><th>说明与建议</th></tr>
+<tr><td>P2-1</td><td>响应示例的分类路径格式与实库不一致</td><td>方案响应示例写 <code>category_path:"酒类 / 啤酒"</code>，实库 <code>mdm_goods.category_path</code> 真实值是 <code>/C02/C0203/</code>（编码路径，实测）。建议明确：接口返回中文展示路径由 <code>mdm_category</code> 联表拼装，原样字段另设 <code>category_code_path</code>，避免开发误以为库里存的是中文。</td></tr>
+<tr><td>P2-2</td><td>近似计数与列表总数语义未区分</td><td>方案用 <code>pg_class.reltuples</code> 近似计数避免全表 COUNT，这对「商品档案总数 4,325,381」概览卡合适，但对带 category_id/q 过滤的列表，<code>total</code> 会是全表估算值而非筛选结果数。建议区分：<code>total_approx</code>（全表，概览卡）与筛选场景的精确 <code>total</code>（可缓存计数，接受秒级延迟），否则前端「共 X 条」会随筛选条件乱跳。</td></tr>
+</table>
+
+<h2>六、通过项（确认无误）</h2>
+<div class="good">
+<b>以下 9 项经机器扫描 / 架构原文 / 实库对账，确认正确：</b>
+<ol>
+<li><b>端点计数准确</b>：总览表实测 GET 12 + POST 15 + PUT/PATCH 6 = <b>33 个</b>，与方案标题一致（初稿写 31 已在评审前修正）</li>
+<li><b>4 个新增端点标注到位</b>：PATCH 字段更新、POST 分类调整、POST 商品批量导入、GET 导入进度，每处在「新增说明表 + 总览表 + 详细定义」三处一致标注，且都给出「不新增的后果」</li>
+<li><b>实库字段全部对账</b>：barcode / goods_name / category_id / inprice / outprice / quality_grade / version / updated_at / alias_barcode / master_barcode 等 20+ 字段均存在于实库，无编造字段</li>
+<li><b>枚举值域真实</b>：source 四值（MAPPING/AI_FILLBACK/SEMANTIC_FIX/UNCLASSIFIED）、grade A-D、category status ACTIVE/DEPRECATED 均取自 DB CHECK 约束实测</li>
+<li><b>分类规模对账</b>：C00 为 L1 ACTIVE 节点；13 L1 + 149 L2 ACTIVE + 9 L2 DEPRECATED = 171，与架构「171 节点全量」及前端「13/149」一致</li>
+<li><b>现状/目标态区分清晰</b>：5 张待建表（change_log / user / attr_template / unit / import_job）与 status 值域扩展均显式列为 m1 前置，未把目标态当现状</li>
+<li><b>隔离区账号正确</b>：<code>/admin/quarantine</code> 强制 goods_ro 只读，且明确不提供写端点，符合方案二 v3.5「数据治理不在本期」边界</li>
+<li><b>前后端权限同口径</b>：Viewer/Operator/Steward 对前端只读/录入员/管理员，后端 Depends 强制、不信任前端角色字段，补上 v1.7 修复的权限穿透</li>
+<li><b>迁移顺序可执行</b>：先 m1 建表授权 → 铁律单测 → 再启端点契约测试，并明确迁移前可上线的 5 类端点，落地路径清晰</li>
+</ol>
+</div>
+
+<h2>七、修订建议</h2>
+<div class="warn">
+<b>建议集中出 v1.1 一次修完，改动量很小：</b>
+<ul>
+<li><b>必做（编码前）</b>：① P0-1 补 batch_id 单条变更生成规则（含铁律函数签名）；② P1-1 错误码表补 3009；③ P1-2 补外部码映射 2 端点，总数 33→35；④ P1-3 两处 GET 权限回退 Steward 或走评审放宽</li>
+<li><b>建议做</b>：⑤ P2-1 区分中文展示路径与编码路径字段；⑥ P2-2 区分全表近似计数与筛选精确计数</li>
+</ul>
+<b>总体判断：</b>这是目前几份文档里质量最高的一份——它主动暴露了「架构说的表实库没有」这种真问题，而不是把不一致掩盖过去。6 项问题全是契约细节，修完即可进入 D2~D3 FastAPI 骨架实现，无需返工。
+</div>
+
+<div class="foot">评审方法：机器静态扫描（端点计数/错误码引用/字段对账）+ 架构方案 v1.1 端点契约表逐条比对 + PostgreSQL 实库约束与枚举实测 + 前端 v1.7 交互回溯</div>
+</div>
+</div>
+</body>
+</html>
