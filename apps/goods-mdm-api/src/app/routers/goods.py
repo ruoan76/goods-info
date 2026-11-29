@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from ..core import auth as A
 from ..core.audit import audit, audit_goods_history, gen_batch_id
 from ..core.db import conn_app
+from ..core.streaming import ClosingStreamingResponse
 from ..core.errors import CODE_ATTR_REQUIRED, CODE_VERSION_CONFLICT, BizError, ok
 from ..daos import catalog as dc
 from ..daos import goods as dg
@@ -54,38 +55,50 @@ def list_goods(params: dict = Depends(_q), _: dict = Depends(A.require_role(*A.A
 def export_goods(params: dict = Depends(_q), user: dict = Depends(A.require_role(*A.ALL_ROLES))):
     where_sql, args = dg.export_where(params)
     where_clause = ("WHERE " + where_sql) if where_sql else ""
+    batch = gen_batch_id(user["account"])
 
     # 审计：真实行数（一次 count）+ 实际筛选条件
     with conn_app() as c, c.cursor() as cur:
         cur.execute(f"SELECT count(*) FROM mdm_goods g {where_clause}", args)
         total = cur.fetchone()[0]
         audit(cur, entity_type="EXPORT", entity_key="goods", action="EXPORT",
-              operator=user["account"], after={"filters": params, "rows": total})
+              operator=user["account"], after={"filters": params, "rows": total},
+              batch_id=batch)
 
     def gen():
-        with conn_app() as c:
-            cur_name = f"goods_export_{uuid4().hex[:12]}"
-            with c.cursor(name=cur_name) as scur:   # 服务端命名游标，逐块取
-                scur.itersize = 2000
-                scur.execute(
-                    dg.EXPORT_SQL + f" {where_clause} ORDER BY g.barcode", args)
-                buf = io.StringIO()
-                w = csv.writer(buf)
-                w.writerow(["条码", "商品名称", "上级分类", "分类"])
-                yield "\ufeff" + buf.getvalue()
-                for r in scur:
-                    buf.seek(0); buf.truncate(0)
-                    w.writerow([r[0], r[1], r[2] or "", r[3] or ""])
-                    yield buf.getvalue()
+        emitted, state = 0, "INTERRUPTED"
+        try:
+            with conn_app() as c:
+                cur_name = f"goods_export_{uuid4().hex[:12]}"
+                with c.cursor(name=cur_name) as scur:   # 服务端命名游标，逐块取
+                    scur.itersize = 2000
+                    scur.execute(
+                        dg.EXPORT_SQL + f" {where_clause} ORDER BY g.barcode", args)
+                    buf = io.StringIO()
+                    w = csv.writer(buf)
+                    w.writerow(["条码", "商品名称", "上级分类", "分类"])
+                    yield "\ufeff" + buf.getvalue()
+                    for r in scur:
+                        buf.seek(0); buf.truncate(0)
+                        w.writerow([r[0], r[1], r[2] or "", r[3] or ""])
+                        emitted += 1
+                        yield buf.getvalue()
+            state = "COMPLETED"
+        finally:
+            # 断连/异常时保留部分导出证据（生产者连接先释放，再开审计事务）
+            with conn_app() as c, c.cursor() as cur:
+                audit(cur, entity_type="EXPORT", entity_key="goods",
+                      action="EXPORT_RESULT", operator=user["account"],
+                      after={"filters": params, "rows": emitted, "state": state},
+                      batch_id=batch)
 
-    return StreamingResponse(
+    return ClosingStreamingResponse(
         gen(), media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": 'attachment; filename="goods_export.csv"',
             "X-Total-Rows": str(total),
             "Access-Control-Expose-Headers": "Content-Disposition, X-Total-Rows",
-        },
-    )
+        })
 
 
 # ---------- 2b. 后台导出任务（可关页面，完成后回来下载） ----------
@@ -237,10 +250,7 @@ def import_goods(
 def _import_goods_row(cur, row, batch: str, operator: str) -> None:
     barcode = (row.get("条码") or row.get("barcode") or "").strip()
     name = (row.get("商品名称") or row.get("goods_name") or "").strip()
-    if not ir.valid_barcode_format(barcode):
-        raise BizError(3004, "条码格式非法")
-    if ir.is_isbn(barcode):
-        raise BizError(3004, "书号非商品条码")
+    ir.assert_barcode_admissible(barcode)
     goods = GoodsCreate(
         barcode=barcode, goods_name=name,
         category_id=row.get("分类ID") or row.get("category_id") or None,
@@ -249,12 +259,7 @@ def _import_goods_row(cur, row, batch: str, operator: str) -> None:
         outprice=row.get("售价") or row.get("outprice") or None,
         quality_grade=(row.get("等级") or row.get("quality_grade") or "C").strip() or "C",
     )
-    ir.assert_barcode_reusable(cur, barcode)
     ir.assert_can_create(cur, barcode, name)
-    if goods.category_id:
-        category = dc.category_node(cur, goods.category_id)
-        if not category or category["status"] != "ACTIVE":
-            raise BizError(3005)
     dg.create_goods(cur, goods.model_dump(exclude={"attrs"}), batch, operator)
     audit_goods_history(cur, barcode=barcode, field_name="CREATE",
                         old_value=None, new_value=name, operator=operator,
@@ -276,10 +281,8 @@ def goods_detail(barcode: str, _: dict = Depends(A.require_role(*A.ALL_ROLES))):
 
 @router.post("", summary="建档（铁律①②生效点）")
 def create(body: GoodsCreate, user: dict = Depends(A.require_role(A.OPERATOR, A.STEWARD))):
-    if not ir.valid_barcode_format(body.barcode):
-        raise BizError(3004, "条码格式非法（需 8/13 位数字）")
+    ir.assert_barcode_admissible(body.barcode)
     with conn_app() as c, c.cursor() as cur:
-        ir.assert_barcode_reusable(cur, body.barcode)
         ir.assert_can_create(cur, body.barcode, body.goods_name)
         batch = gen_batch_id(user["account"])
         data = body.model_dump(exclude={"attrs"})
@@ -318,9 +321,6 @@ def patch(barcode: str, body: PatchBody, user: dict = Depends(A.require_role(A.O
 def change_category(barcode: str, body: CategoryChangeBody,
                     user: dict = Depends(A.require_role(A.OPERATOR, A.STEWARD))):
     with conn_app() as c, c.cursor() as cur:
-        node = dc.category_node(cur, body.category_id)
-        if not node or node["status"] != "ACTIVE":
-            raise BizError(3005)
         cur.execute("SELECT category_id FROM mdm_goods WHERE barcode=%s FOR UPDATE", (barcode,))
         row = cur.fetchone()
         if not row:

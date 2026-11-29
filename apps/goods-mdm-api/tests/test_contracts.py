@@ -28,11 +28,12 @@ def test_openapi_40_endpoints_method_distribution():
         for m in ops:
             if m in ("get", "post", "put", "patch", "delete"):
                 methods[m] = methods.get(m, 0) + 1
-    # 契约 40：GET18/POST15/PUT6/PATCH1（+ /health 不在契约内）
+    # 契约：GET25/POST20/PUT6/PATCH1（+ /health 不在契约内）
+    # 41 旧契约 + DQ 质量检查模块 9 端点 + 后台导出任务 3 端点 = 53
     total = sum(methods.values())
-    assert total == 41, f"端点总数应 41（40 API + health），实际 {total}"
-    assert methods["get"] == 19, methods      # 18 API + health
-    assert methods["post"] == 15, methods
+    assert total == 53, f"端点总数应 53（52 API + health），实际 {total}"
+    assert methods["get"] == 26, methods      # 25 API + health
+    assert methods["post"] == 20, methods
     assert methods["put"] + methods["patch"] == 7, methods
 
 

@@ -277,6 +277,7 @@ const pe = {
           const r = await goodsApi.exportTask(e);
           _.toast("已加入后台导出 · 共 " + Number((r && r.total_rows) || 0).toLocaleString() + " 条 · 完成后右下角「导出任务」下载，可关闭页面", "ok");
           refreshExportTasks();
+
         } catch (e) {
           _.toast(errorMessage(e), "err");
         } finally {
