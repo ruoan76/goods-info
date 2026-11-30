@@ -93,18 +93,29 @@ CHECKS: list[dict[str, Any]] = [
     {
         "id": "name_lowquality",
         "name": "名称质量分低",
-        "desc": "名称质量评分 < 40（六维评分：长度/中文构成/乱码/规格/品类词/噪音，耗时约 30 秒）",
+        "desc": "硬垃圾名称拦截：评分 < 30（v2 六维评分：长度/语言构成/乱码/规格型号/品类词/噪音；乱码、纯符号、长数字串、短外文串；全量抽样确认为真垃圾）",
         "severity": "MID",
         "voidable": True,
         "repairable": False,
         "weight": 1,
-        "where": "name_quality_score(g.goods_name) < 40",
+        "where": "name_quality_score(g.goods_name) < 30",
+        "extra": "'评分 ' || name_quality_score(g.goods_name)",
+    },
+    {
+        "id": "name_suspect",
+        "name": "名称可疑待补全",
+        "desc": "评分 30-39（泛称单字名、短品牌名、无品类词短名：正当但可辨识度不足，建议人工补全，不计入健康分）",
+        "severity": "LOW",
+        "voidable": False,
+        "repairable": False,
+        "weight": 0,
+        "where": "name_quality_score(g.goods_name) >= 30 AND name_quality_score(g.goods_name) < 40",
         "extra": "'评分 ' || name_quality_score(g.goods_name)",
     },
     {
         "id": "barcode_valid_prefix_badname",
         "name": "前缀合规但名称异常（非69码）",
-        "desc": "前缀在 GS1 分配表内但非 69 开头，且名称质量分 < 40（疑似贴牌自编码，R42 口径）",
+        "desc": "前缀在 GS1 分配表内但非 69 开头，且名称质量分 < 30（v2 硬垃圾口径，疑似贴牌自编码；R42 曾按 <40 口径作废一批）",
         "severity": "MID",
         "voidable": True,
         "repairable": False,
@@ -112,7 +123,7 @@ CHECKS: list[dict[str, Any]] = [
         "where": "substring(g.barcode, 1, 2) <> '69' "
                  "AND gs1_prefix_allocated(substring(g.barcode, 1, 3)) "
                  "AND NOT barcode_prefix_restricted(substring(g.barcode, 1, 3)) "
-                 "AND name_quality_score(g.goods_name) < 40",
+                 "AND name_quality_score(g.goods_name) < 30",
         "extra": "'前缀 ' || substring(g.barcode, 1, 3) || ' · 评分 ' || name_quality_score(g.goods_name)",
     },
     {
