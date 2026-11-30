@@ -148,6 +148,7 @@ const pe = {
         W = ref(20),
         A = ref([]),
         V = ref(0),
+        allCount = ref(0),
         R = ref(!1),
         F = ref(!1),
         N = ref(!1),
@@ -201,7 +202,10 @@ const pe = {
         try {
           const o = await categoryApi.tree();
           x.value = o.tree || [];
-          const e = g.value.find((t) => t.category_id === "ALL");
+          // 全部分类行的总数 = 顶级节点计数之和（与列表接口全量 total 同口径），
+          // 先回填避免首屏闪 0；列表请求返回后由 V.value 覆盖为精确筛选总数
+          allCount.value = (o.tree || []).reduce((t, n) => t + (n.count || 0), 0);
+          if (!V.value) V.value = allCount.value;
         } catch (o) {
           _.toast(errorMessage(o), "err");
         }
@@ -369,7 +373,7 @@ const pe = {
                       },
                       [
                         e[9] || (e[9] = createElementVNode("b", null, "全部分类", -1)),
-                        createElementVNode("span", me, toDisplayString(k(V.value)), 1),
+                        createElementVNode("span", me, toDisplayString(k(V.value || allCount.value)), 1),
                       ],
                       2,
                     ),
