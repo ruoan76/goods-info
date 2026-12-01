@@ -27,6 +27,11 @@ case "$1" in
     fi
     release=$(mktemp -d "$releases/$(date -u +%Y%m%dT%H%M%SZ).XXXXXXXX")
     cp -R -- "$input/index.html" "$input/assets" "$release/"
+    # 合并历史带 hash 的静态资源: 浏览器可能缓存旧 index.html 并请求旧 chunk。
+    # 文件名含内容 hash 不会冲突, cp -n 只补缺失文件, 避免旧 chunk 404 被回退成 HTML。
+    if [[ -d "$current/assets" ]]; then
+      find "$current/assets" -maxdepth 1 -type f -exec cp -n -t "$release/assets" {} + 2>/dev/null || true
+    fi
     chmod -R a+rX "$release"
     ;;
   rollback)
@@ -34,6 +39,11 @@ case "$1" in
     release="$releases/$2"
     test -d "$release" && test ! -L "$release"
     test -f "$release/index.html"
+    # 回滚版本同样合并当前已积累的历史 chunk
+    if [[ -d "$current/assets" ]]; then
+      find "$current/assets" -maxdepth 1 -type f -exec cp -n -t "$release/assets" {} + 2>/dev/null || true
+    fi
+    chmod -R a+rX "$release"
     ;;
   *)
     echo "Unknown command: $1" >&2
