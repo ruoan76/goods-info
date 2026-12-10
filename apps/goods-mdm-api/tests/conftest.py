@@ -27,6 +27,8 @@ def pytest_configure():
                 host=socket, hostaddr="", port=port, dbname=database, user=role, connect_timeout=3,
             )
     else:
+        if os.getenv("GOODS_MDM_REQUIRE_DB") == "1":
+            raise pytest.UsageError("数据库回归需要独立 PostgreSQL 测试实例")
         for suffix in ("APP", "RO"):
             os.environ["PG_DSN_" + suffix] = make_dsn(
                 host="/nonexistent/goods-mdm-test", hostaddr="", port=port,

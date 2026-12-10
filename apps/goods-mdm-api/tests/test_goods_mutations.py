@@ -40,6 +40,17 @@ def test_goods_patch_uses_client_version_and_only_editable_fields():
     assert client.get(url, headers=operator).json()["data"]["goods_name"] == "已保存"
 
 
+def test_price_patch_rejects_invalid_values_before_database_write():
+    barcode, = free_barcodes(1)
+    operator = hdr("Operator")
+    assert client.post("/api/v1/goods", headers=operator,
+                       json={"barcode": barcode, "goods_name": "价格校验", "quality_grade": "C"}).json()["code"] == 0
+    for value in ("abc", "-1", "1.234", "NaN"):
+        response = client.patch(f"/api/v1/goods/{barcode}", headers=operator,
+                                json={"field": "outprice", "new_value": value, "version": 1})
+        assert response.status_code == 422, response.text
+
+
 def test_csv_database_rejection_does_not_abort_following_batch(monkeypatch):
     # Production prices are unbounded numeric, so huge positive values do not
     # reliably trigger a DB rejection. Inject a real database DataError instead.
@@ -67,3 +78,38 @@ def test_csv_database_rejection_does_not_abort_following_batch(monkeypatch):
         assert [row[0] for row in cur.fetchall()] == [before, after]
         cur.execute("SELECT status, success_rows, fail_rows FROM sys_import_job WHERE id = %s", (data["job_id"],))
         assert cur.fetchone() == ("PARTIAL", 2, 499)
+
+
+def test_category_and_status_require_current_version():
+    barcode, = free_barcodes(1)
+    operator = hdr("Operator")
+    assert client.post("/api/v1/goods", headers=operator,
+                       json={"barcode": barcode, "goods_name": "版本校验", "quality_grade": "C"}).json()["code"] == 0
+    category = client.post(f"/api/v1/goods/{barcode}/category", headers=operator,
+                           json={"category_id": "C0101", "version": 99})
+    assert category.json()["code"] == 3009
+    category = client.post(f"/api/v1/goods/{barcode}/category", headers=operator,
+                           json={"category_id": "C0101", "version": 1})
+    assert category.json()["data"]["version"] == 2
+    status = client.post(f"/api/v1/goods/{barcode}/status", headers=hdr("Steward"),
+                         json={"to_status": "INACTIVE", "reason": "版本测试", "version": 1})
+    assert status.json()["code"] == 3009
+    status = client.post(f"/api/v1/goods/{barcode}/status", headers=hdr("Steward"),
+                         json={"to_status": "INACTIVE", "reason": "版本测试", "version": 2})
+    assert status.json()["data"]["version"] == 3
+
+
+def test_voided_goods_are_read_only():
+    barcode, = free_barcodes(1)
+    operator = hdr("Operator")
+    steward = hdr("Steward")
+    assert client.post("/api/v1/goods", headers=operator,
+                       json={"barcode": barcode, "goods_name": "作废保护", "quality_grade": "C"}).json()["code"] == 0
+    assert client.post(f"/api/v1/goods/{barcode}/status", headers=steward,
+                       json={"to_status": "VOIDED", "reason": "保护测试", "version": 1}).json()["code"] == 0
+    assert client.patch(f"/api/v1/goods/{barcode}", headers=operator,
+                        json={"field": "goods_name", "new_value": "不应修改", "version": 2}).json()["code"] == 3007
+    assert client.post(f"/api/v1/goods/{barcode}/category", headers=operator,
+                       json={"category_id": "C0101", "version": 2}).json()["code"] == 3007
+    assert client.put(f"/api/v1/goods/{barcode}/attrs", headers=operator,
+                      json={"attrs": {"color": "红"}}).json()["code"] == 3007

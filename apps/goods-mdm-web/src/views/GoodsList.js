@@ -278,8 +278,8 @@ const pe = {
           p.value && (e.q = p.value);
           h.value && (e.status = h.value);
           f.value && (e.price_state = f.value);
-          const r = await goodsApi.exportTask(e);
-          _.toast("已加入后台导出 · 共 " + Number((r && r.total_rows) || 0).toLocaleString() + " 条 · 完成后右下角「导出任务」下载，可关闭页面", "ok");
+          await goodsApi.exportTask(e);
+          _.toast("已加入后台导出，完成后可在右下角「导出任务」下载", "ok");
           refreshExportTasks();
 
         } catch (e) {

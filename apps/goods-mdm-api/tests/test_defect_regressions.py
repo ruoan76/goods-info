@@ -127,7 +127,7 @@ def test_category_create_import_change_paths_and_lineage(tree):
     assert query('SELECT category_path FROM mdm_goods WHERE barcode=%s',(imported,))==[(expected,)]
     other=create()
     query("UPDATE mdm_goods SET category_source='AI_FILLBACK',category_confidence=.8,decision_trace='original lineage',governance_batch='original batch' WHERE barcode=%s",(other,))
-    assert client.post(f'/api/v1/goods/{other}/category',headers=hdr('Operator'),json={'category_id':leaf}).json()['code']==0
+    assert client.post(f'/api/v1/goods/{other}/category',headers=hdr('Operator'),json={'category_id':leaf, 'version': 1}).json()['code']==0
     assert query('SELECT category_path,category_source,category_confidence,decision_trace,governance_batch FROM mdm_goods WHERE barcode=%s',(other,))==[(expected,'MANUAL',None,'original lineage','original batch')]
 
 
@@ -136,7 +136,7 @@ def test_category_rejects_bad_trees_and_read_is_bounded(tree):
     for cid in [tree[0],*tree[3:],'absent']:
         r=client.post('/api/v1/goods',headers=hdr('Operator'),json={'barcode':codes()[0],'goods_name':'拒绝','category_id':cid})
         assert r.json()['code']==3005
-        assert client.post(f'/api/v1/goods/{barcode}/category',headers=hdr('Operator'),json={'category_id':cid}).json()['code']==3005
+        assert client.post(f'/api/v1/goods/{barcode}/category',headers=hdr('Operator'),json={'category_id':cid, 'version': 1}).json()['code']==3005
     for cid in tree[4:]:
         query('UPDATE mdm_goods SET category_id=%s,category_path=%s WHERE barcode=%s',(cid,'/stale/',barcode))
         data=client.get('/api/v1/goods/'+barcode,headers=hdr('Viewer')).json()['data']
@@ -203,8 +203,7 @@ def test_export_real_named_cursor_multiple_batches_and_audit(tree):
     r=client.get('/api/v1/goods/export',params={'q':marker},headers=hdr('Viewer'))
     rows=list(csv.reader(io.StringIO(r.content.decode('utf-8-sig'))))
     assert len(rows) == 4102
-    assert rows[0] == ["条码", "商品名称", "上级分类", "分类", "单位",
-                       "进价", "售价", "等级", "状态", "更新时间"]
+    assert rows[0] == ["条码", "商品名称", "上级分类", "分类"]
     assert all(len(row) == len(rows[0]) for row in rows[1:])
     by_barcode = {row[0]: row for row in rows[1:]}
     assert by_barcode[marker + "00000001"][2:4] == ["中", "叶"]
@@ -255,7 +254,7 @@ def test_export_limit_and_explicit_truncation():
 
 
 def test_export_database_failure_releases_connection(monkeypatch):
-    monkeypatch.setattr(goods_router.dg,'export_query',lambda *a: ('SELECT 1/0', []))
+    monkeypatch.setattr(goods_router.dg, 'EXPORT_SQL', 'SELECT 1/0 FROM mdm_goods g')
     response=goods_router.export_goods({}, {'account':'ct_viewer'})
     with pytest.raises(Exception): next(response.producer)
     assert not db._pool('app')._used

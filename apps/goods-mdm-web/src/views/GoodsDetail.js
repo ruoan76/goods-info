@@ -272,7 +272,7 @@ const it = {
           return;
         }
         try {
-          await goodsApi.changeCategory(barcode, $.value, "详情页调整分类");
+          await goodsApi.changeCategory(barcode, $.value, "详情页调整分类", goods.value.version);
           w.value = !1;
           n.toast("分类已调整 · 改动已记录到历史", "ok");
           loadGoods();
@@ -299,7 +299,7 @@ const it = {
         }
         B(t, r, async () => {
           try {
-            await goodsApi.changeStatus(barcode, l, t);
+            await goodsApi.changeStatus(barcode, l, t, goods.value.version);
             n.toast(`${t}成功`, "ok");
             loadGoods();
           } catch (e) {
@@ -313,7 +313,7 @@ const it = {
           "恢复后商品重新对外使用，历史记录完整保留。",
           async () => {
             try {
-              await goodsApi.changeStatus(barcode, "ACTIVE", "恢复在售");
+              await goodsApi.changeStatus(barcode, "ACTIVE", "恢复在售", goods.value.version);
               n.toast("已恢复在售", "ok");
               loadGoods();
             } catch (l) {

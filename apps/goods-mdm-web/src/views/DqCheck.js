@@ -202,15 +202,15 @@ const DqCheck = {
         (a, c) => a + (c.issue_count || 0), 0);
       return h("div", { class: "card dq-summary" }, [
         h("div", { class: "dq-score" }, [
-          h("div", { class: "dq-score-num" }, String(s.health_score)),
+          h("div", { class: "dq-score-num" }, s.health_score == null ? "—" : String(s.health_score)),
           h("div", { class: "dq-score-cap" }, [
             h("span", { class: scoreCls }, "质量健康分"),
             h("div", { class: "check-desc" },
-              s.penalty != null ? `扣减 ${s.penalty} 分（按各检查项问题占比加权）` : ""),
+              s.health_score == null ? "待完成当前规则版本的检查" : `扣减 ${s.penalty} 分（按各检查项问题占比加权）`),
           ]),
         ]),
         stat("在档商品（ACTIVE）", s.active_total),
-        stat("问题总数", totalIssues),
+        stat("已检查问题数", totalIssues),
         stat("已作废", s.voided_total),
         stat("隔离待裁决", s.quarantine_open),
         h("div", { class: "dq-actions" }, [
@@ -304,9 +304,9 @@ const DqCheck = {
       if (!c) return "";
       const n = fmt(c.last_run?.issue_count || 0);
       if (action === "void")
-        return `将按检查项「${c.name}」的口径，把命中的 ${n} 条商品全部置为「已作废」状态。该操作会留快照与操作历史，可事后追溯。是否继续？`;
+        return `将按检查项「${c.name}」的口径，重新核对命中的商品并置为「已作废」，上次检查发现 ${n} 条。该操作会留快照与操作历史，可事后追溯。是否继续？`;
       if (action === "repair")
-        return `将按修复规则对「${c.name}」命中的 ${n} 条商品做格式规范化修复（只改格式不改业务内容），全程留快照与历史。是否继续？`;
+        return `将按修复规则处理「${c.name}」命中的商品，上次检查发现 ${n} 条，全程留快照与历史。是否继续？`;
       if (action === "close")
         return `将把隔离区 ${n} 条「一码多品」记录批量结案（状态置为 CLOSED，记录保留可追溯）。是否继续？`;
       return "";

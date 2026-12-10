@@ -4,7 +4,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 from ..services.ironrules import PATCHABLE_FIELDS
@@ -53,15 +53,30 @@ class PatchBody(BaseModel):
             raise ValueError(f"字段不可通过此端点更新: {v}")
         return v
 
+    @model_validator(mode="after")
+    def validate_value(self):
+        if self.field in ("inprice", "outprice"):
+            try:
+                value = Decimal(self.new_value)
+            except Exception as exc:
+                raise ValueError("价格必须是有效数字") from exc
+            if not value.is_finite() or value < 0:
+                raise ValueError("价格必须为非负有限数字")
+            if value.as_tuple().exponent < -2:
+                raise ValueError("价格最多保留两位小数")
+        return self
+
 
 class CategoryChangeBody(BaseModel):
     category_id: str
+    version: int = Field(ge=1)
     reason: str | None = None
 
 
 class StatusChangeBody(BaseModel):
     to_status: str
     reason: str
+    version: int = Field(ge=1)
 
     @field_validator("to_status")
     @classmethod

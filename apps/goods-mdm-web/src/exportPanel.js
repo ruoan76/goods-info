@@ -1,5 +1,6 @@
 // 导出任务面板（R-EXPORT-04）：原生 DOM + pinia toast，无 Vue 组件依赖。
 // 页面关闭不影响后端任务；重新进入商品列表页自动恢复任务列表并轮询（8s）。
+import DOMPurify from "dompurify";
 import { useAppStore } from "./store.js";
 
 const API_ROOT = "/api/v1";
@@ -35,7 +36,9 @@ function rowHtml(t) {
       ? '<span style="color:#16a34a">已完成</span>'
       : t.status === "FAILED"
         ? '<span style="color:#dc2626">失败</span>'
-        : '<span style="color:#2563eb">导出中…</span>';
+        : t.status === "QUEUED"
+          ? '<span style="color:#2563eb">排队中</span>'
+          : '<span style="color:#2563eb">导出中…</span>';
   const meta =
     (t.total_rows ? Number(t.total_rows).toLocaleString() + " 条 · " : "") +
     (t.status === "DONE" && t.file_size ? fmtSize(Number(t.file_size)) + " · " : "") +
@@ -65,7 +68,7 @@ async function fetchTasks() {
 function notify(tasks) {
   const store = useAppStore();
   for (const t of tasks) {
-    if (seenSet().has(t.task_id)) continue;
+    if (!["DONE", "FAILED"].includes(t.status) || seenSet().has(t.task_id)) continue;
     markSeen(t.task_id);
     if (t.status === "DONE")
       store.toast(
@@ -85,15 +88,19 @@ export async function refreshExportTasks() {
   try {
     tasks = await fetchTasks();
   } catch {
+    btn.style.display = "none";
+    list.replaceChildren();
+    const panel = document.getElementById("md-export-panel");
+    if (panel) panel.style.display = "none";
     return;
   }
-  const running = tasks.filter((t) => t.status === "RUNNING").length;
+  const running = tasks.filter((t) => ["RUNNING", "QUEUED"].includes(t.status)).length;
   const hasNew = tasks.some((t) => t.status === "DONE" && !seenSet().has(t.task_id));
   btn.style.display = tasks.length ? "block" : "none";
   btn.textContent =
     "导出任务" + (running ? "（" + running + " 进行中）" : "") + (hasNew ? " ·有新文件" : "");
   list.innerHTML = tasks.length
-    ? tasks.map(rowHtml).join("")
+    ? DOMPurify.sanitize(tasks.map(rowHtml).join(""))
     : '<div style="padding:16px;color:#9ca3af;text-align:center">暂无导出任务</div>';
   list.querySelectorAll("[data-dl]").forEach((el) => {
     el.onclick = () => download(el.dataset.dl);
@@ -104,20 +111,17 @@ export async function refreshExportTasks() {
 async function download(taskId) {
   const store = useAppStore();
   try {
-    const resp = await fetch(
-      API_ROOT + "/goods/export/task/" + encodeURIComponent(taskId) + "/download",
-      { headers: hdr() },
-    );
+    const url = API_ROOT + "/goods/export/task/" + encodeURIComponent(taskId) + "/download";
+    const resp = await fetch(url + "?prepare=true", { headers: hdr() });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
-    const blob = await resp.blob();
-    const cd = resp.headers.get("content-disposition") || "";
-    const name = (cd.match(/filename="?([^";]+)"?/i) || [])[1] || "goods_export.csv";
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    store.toast("已开始下载 " + name, "ok");
+    const { data } = await resp.json();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = data.file_name || "goods_export.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    store.toast("已开始下载 " + link.download, "ok");
   } catch (e) {
     store.toast("下载失败：" + (e.message || e), "err");
   }

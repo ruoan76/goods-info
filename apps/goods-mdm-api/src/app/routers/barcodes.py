@@ -1,6 +1,8 @@
 """条码域 3 端点。"""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -9,6 +11,7 @@ from ..core.audit import audit, audit_goods_history, gen_batch_id
 from ..core.db import conn_app
 from ..core.errors import BizError, CODE_DUP_BARCODE, CODE_STATUS_ILLEGAL, ok
 from ..services import ironrules as ir
+from ..services.aliases import register_public_alias
 
 router = APIRouter(prefix="/barcodes", tags=["条码"])
 
@@ -20,7 +23,7 @@ class ValidateBody(BaseModel):
 class AliasBody(BaseModel):
     alias_barcode: str
     master_barcode: str
-    alias_type: str = Field(description="BIG_PACK/OLD_CODE/DIFF_PACK")
+    alias_type: Literal["BIG_PACK", "OLD_CODE", "DIFF_PACK"]
 
 
 class ReassignBody(BaseModel):
@@ -54,21 +57,13 @@ def validate(body: ValidateBody, _: dict = Depends(A.require_role(A.OPERATOR, A.
 def alias(body: AliasBody, user: dict = Depends(A.require_role(A.STEWARD))):
     batch = gen_batch_id(user["account"])
     with conn_app() as c, c.cursor() as cur:
-        cur.execute("LOCK TABLE mdm_goods, mdm_barcode_alias IN ROW EXCLUSIVE MODE")
-        cur.execute("SELECT 1 FROM mdm_goods WHERE barcode=%s FOR KEY SHARE", (body.master_barcode,))
-        if not cur.fetchone():
-            raise BizError(CODE_DUP_BARCODE, "主条码不存在或已换码")
-
-        cur.execute(
-            """INSERT INTO mdm_barcode_alias (alias_barcode, master_barcode, alias_type, created_at)
-               VALUES (%s,%s,%s,now()::text)
-               ON CONFLICT (alias_barcode, alias_type) DO UPDATE SET master_barcode=EXCLUDED.master_barcode""",
-            (body.alias_barcode, body.master_barcode, body.alias_type),
-        )
-        audit(cur, entity_type="BARCODE_ALIAS", entity_key=body.alias_barcode,
-              action="ALIAS_CREATE", operator=user["account"], after=body.model_dump(),
-              batch_id=batch)
-    return ok({"alias_barcode": body.alias_barcode, "master_barcode": body.master_barcode})
+        decision = register_public_alias(cur, body.alias_barcode, body.master_barcode, body.alias_type)
+        if decision == "create":
+            audit(cur, entity_type="BARCODE_ALIAS", entity_key=body.alias_barcode,
+                  action="ALIAS_CREATE", operator=user["account"],
+                  after=body.model_dump(), batch_id=batch)
+    return ok({"alias_barcode": body.alias_barcode, "master_barcode": body.master_barcode,
+               "idempotent": decision == "idempotent"})
 
 
 @router.post("/reassign", summary="换码登记（旧码 90 天禁复用）")

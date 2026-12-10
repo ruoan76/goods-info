@@ -4,8 +4,10 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from ..core.errors import CODE_DEEP_PAGE, BizError
+from ..core.errors import CODE_DEEP_PAGE, CODE_STATUS_ILLEGAL, BizError
 from ..services.categories import category_paths, goods_category_path
+
+PRICE_PENDING_SQL = "(g.inprice IS NULL OR g.inprice=0 OR g.outprice IS NULL OR g.outprice=0)"
 
 SORT_WHITELIST = {"updated_at", "goods_name", "outprice"}
 
@@ -28,18 +30,20 @@ def _build_filter(params: dict) -> tuple[str, list]:
     if params.get("status"):
         where.append("g.status = %s")
         args.append(params["status"])
-    if params.get("price_state") in ("priced", "unpriced"):
-        if params["price_state"] == "unpriced":
-            where.append("(g.inprice IS NULL OR g.inprice=0 OR g.outprice IS NULL OR g.outprice=0)")
-        else:
-            where.append("(g.inprice>0 AND g.outprice>0)")
+    price_state = params.get("price_state")
+    if price_state in ("PENDING", "unpriced"):
+        where.append(PRICE_PENDING_SQL)
+    elif price_state == "priced":
+        where.append("(g.inprice>0 AND g.outprice>0)")
+    elif price_state == "sale_unpriced":
+        where.append("(g.outprice IS NULL OR g.outprice=0)")
     return (" AND ".join(where) if where else ""), args
 
 
 def list_goods(cur, params: dict) -> dict:
     page = params.get("page", 1)
     page_size = params.get("page_size", 20)
-    if page * page_size > 100000:
+    if page < 1 or not 1 <= page_size <= 200 or page * page_size > 100000:
         raise BizError(CODE_DEEP_PAGE)
     sort_by = params.get("sort_by", "updated_at")
     if sort_by not in SORT_WHITELIST:
@@ -53,20 +57,18 @@ def list_goods(cur, params: dict) -> dict:
     cur.execute(f"SELECT count(*) FROM mdm_goods g {where_clause}", args)
     total = cur.fetchone()[0]
     # total_approx：全表近似（pg_class.reltuples）
-    cur.execute("SELECT reltuples::bigint FROM pg_class WHERE relname='mdm_goods'")
+    cur.execute("SELECT reltuples::bigint FROM pg_class WHERE oid='mdm_goods'::regclass")
     approx = cur.fetchone()[0]
 
     offset = (page - 1) * page_size
     cur.execute(
         f"""SELECT g.barcode, g.goods_name, g.category_id, g.category_path,
                    g.unit_id, u.name, g.inprice, g.outprice, g.quality_grade,
-                   g.status, g.version, g.updated_at,
-                   c.category_name
+                   g.status, g.version, g.updated_at
             FROM mdm_goods g
             LEFT JOIN sys_unit u ON u.code = g.unit_id
-            LEFT JOIN mdm_category c ON c.category_id = g.category_id
             {where_clause}
-            ORDER BY g.{sort_by} {order}
+            ORDER BY g.{sort_by} {order}, g.barcode {order}
             LIMIT %s OFFSET %s""",
         args + [page_size, offset],
     )
@@ -169,12 +171,14 @@ def patch_field(cur, barcode: str, field: str, new_value: Any, expected_version:
     # 金额字段转 Decimal；白名单外的字段已被 schema 拦截
     val = Decimal(new_value) if field in ("inprice", "outprice") else new_value
     cur.execute(
-        f"SELECT {field}, version FROM mdm_goods WHERE barcode=%s FOR UPDATE", (barcode,)
+        f"SELECT {field}, version, status FROM mdm_goods WHERE barcode=%s FOR UPDATE", (barcode,)
     )
     row = cur.fetchone()
     if not row:
         return {}
-    old, ver = row
+    old, ver, status = row
+    if status == "VOIDED":
+        raise BizError(CODE_STATUS_ILLEGAL, "作废商品不可修改")
     cur.execute(
         f"""UPDATE mdm_goods SET {field}=%s, version=version+1, updated_at=now()::text
             WHERE barcode=%s AND version=%s""",
@@ -186,14 +190,15 @@ def patch_field(cur, barcode: str, field: str, new_value: Any, expected_version:
             "new_value": str(val), "version": ver + 1}
 
 
-def set_status(cur, barcode: str, to_status: str) -> None:
+def set_status(cur, barcode: str, to_status: str) -> int:
     cur.execute(
-        "UPDATE mdm_goods SET status=%s, version=version+1, updated_at=now()::text WHERE barcode=%s",
+        "UPDATE mdm_goods SET status=%s, version=version+1, updated_at=now()::text WHERE barcode=%s RETURNING version",
         (to_status, barcode),
     )
+    return cur.fetchone()[0]
 
 
-def set_category(cur, barcode: str, category_id: str) -> None:
+def set_category(cur, barcode: str, category_id: str) -> int:
     category_path = goods_category_path(cur, category_id)
     cur.execute(
         "UPDATE mdm_goods SET category_id=%s, category_path=%s, "
@@ -201,6 +206,8 @@ def set_category(cur, barcode: str, category_id: str) -> None:
         "version=version+1, updated_at=now()::text WHERE barcode=%s",
         (category_id, category_path, "UNCLASSIFIED" if category_id == "C00" else "MANUAL", barcode),
     )
+    cur.execute("SELECT version FROM mdm_goods WHERE barcode=%s", (barcode,))
+    return cur.fetchone()[0]
 
 
 EXPORT_SQL = """SELECT g.barcode, g.goods_name, p.category_name, c.category_name

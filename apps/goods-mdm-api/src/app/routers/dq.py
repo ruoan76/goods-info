@@ -12,7 +12,9 @@ import time
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from psycopg2 import Error as DatabaseError
+
+from ..core.streaming import ClosingStreamingResponse
 
 from ..core import auth as A
 from ..core.audit import audit
@@ -46,10 +48,16 @@ def list_checks(_: dict = Depends(A.require_role(*A.ALL_ROLES))):
 @router.post("/checks/{check_id}/run", summary="执行一项检查")
 def run_check(check_id: str, user: dict = Depends(A.require_role(*A.ALL_ROLES))):
     _check_or_404(check_id)
-    with conn_app() as c, c.cursor() as cur:
-        result = dd.run_check(cur, check_id, user["account"])
-        audit(cur, entity_type="DQ_CHECK", entity_key=check_id, action="RUN",
-              operator=user["account"], after=result)
+    try:
+        with conn_app() as c, c.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            result = dd.run_check(cur, check_id, user["account"])
+            audit(cur, entity_type="DQ_CHECK", entity_key=check_id, action="RUN",
+                  operator=user["account"], after=result)
+    except DatabaseError:
+        with conn_app() as c, c.cursor() as cur:
+            dd.record_failed_check(cur, check_id, user["account"])
+        raise
     return ok(result)
 
 
@@ -91,7 +99,7 @@ def export_items(check_id: str, user: dict = Depends(A.require_role(*A.ALL_ROLES
     with conn_app() as c, c.cursor() as cur:
         audit(cur, entity_type="DQ_CHECK", entity_key=check_id, action="EXPORT",
               operator=user["account"], after={"check_id": check_id, "exported": "stream"})
-    return StreamingResponse(
+    return ClosingStreamingResponse(
         gen(), media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',

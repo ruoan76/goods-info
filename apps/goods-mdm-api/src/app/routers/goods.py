@@ -2,22 +2,24 @@
 from __future__ import annotations
 
 import csv
+from datetime import datetime, timedelta, timezone
 import io
 import logging
 from uuid import uuid4
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+import jwt
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from psycopg2.extras import Json
 from psycopg2 import DataError, IntegrityError
 from pydantic import ValidationError
 
-from ..core import auth as A
+from ..core import auth as A, config
 from ..core.audit import audit, audit_goods_history, gen_batch_id
 from ..core.db import conn_app
 from ..core.streaming import ClosingStreamingResponse
-from ..core.errors import CODE_ATTR_REQUIRED, CODE_VERSION_CONFLICT, BizError, ok
+from ..core.errors import CODE_STATUS_ILLEGAL, CODE_VERSION_CONFLICT, BizError, ok
 from ..daos import catalog as dc
 from ..daos import goods as dg
 from ..daos import admin as da
@@ -26,7 +28,9 @@ from ..schemas.goods import (
     PatchBody, StatusChangeBody,
 )
 from ..services import ironrules as ir
-from ..services.export_worker import start_export_task, cleanup_expired
+from ..services.attrs import write_goods_attrs
+from ..services.export_worker import export_path
+
 
 router = APIRouter(prefix="/goods", tags=["商品"])
 _log = logging.getLogger(__name__)
@@ -55,6 +59,7 @@ def list_goods(params: dict = Depends(_q), _: dict = Depends(A.require_role(*A.A
 def export_goods(params: dict = Depends(_q), user: dict = Depends(A.require_role(*A.ALL_ROLES))):
     where_sql, args = dg.export_where(params)
     where_clause = ("WHERE " + where_sql) if where_sql else ""
+    limit = 200000
     batch = gen_batch_id(user["account"])
 
     # 审计：真实行数（一次 count）+ 实际筛选条件
@@ -66,20 +71,26 @@ def export_goods(params: dict = Depends(_q), user: dict = Depends(A.require_role
               batch_id=batch)
 
     def gen():
-        emitted, state = 0, "INTERRUPTED"
+        emitted, state, truncated = 0, "INTERRUPTED", False
         try:
             with conn_app() as c:
                 cur_name = f"goods_export_{uuid4().hex[:12]}"
                 with c.cursor(name=cur_name) as scur:   # 服务端命名游标，逐块取
                     scur.itersize = 2000
                     scur.execute(
-                        dg.EXPORT_SQL + f" {where_clause} ORDER BY g.barcode", args)
+                        dg.EXPORT_SQL + f" {where_clause} ORDER BY g.barcode LIMIT %s",
+                        [*args, limit + 1])
                     buf = io.StringIO()
                     w = csv.writer(buf)
                     w.writerow(["条码", "商品名称", "上级分类", "分类"])
                     yield "\ufeff" + buf.getvalue()
                     for r in scur:
                         buf.seek(0); buf.truncate(0)
+                        if emitted == limit:
+                            truncated = True
+                            w.writerow(["#", "已达到导出上限 200000 行，结果已截断，请缩小筛选范围", "", ""])
+                            yield buf.getvalue()
+                            break
                         w.writerow([r[0], r[1], r[2] or "", r[3] or ""])
                         emitted += 1
                         yield buf.getvalue()
@@ -89,7 +100,8 @@ def export_goods(params: dict = Depends(_q), user: dict = Depends(A.require_role
             with conn_app() as c, c.cursor() as cur:
                 audit(cur, entity_type="EXPORT", entity_key="goods",
                       action="EXPORT_RESULT", operator=user["account"],
-                      after={"filters": params, "rows": emitted, "state": state},
+                      after={"filters": params, "rows": emitted, "state": state,
+                             "truncated": truncated},
                       batch_id=batch)
 
     return ClosingStreamingResponse(
@@ -97,7 +109,8 @@ def export_goods(params: dict = Depends(_q), user: dict = Depends(A.require_role
         headers={
             "Content-Disposition": 'attachment; filename="goods_export.csv"',
             "X-Total-Rows": str(total),
-            "Access-Control-Expose-Headers": "Content-Disposition, X-Total-Rows",
+            "X-Export-Limit": str(limit),
+            "Access-Control-Expose-Headers": "Content-Disposition, X-Total-Rows, X-Export-Limit",
         })
 
 
@@ -108,53 +121,93 @@ _EXPORT_FILTER_KEYS = ("category_id", "q", "source", "grade", "status", "price_s
 @router.post("/export/task", summary="创建后台导出任务")
 def create_export_task(body: dict = None, user: dict = Depends(A.require_role(*A.ALL_ROLES))):
     body = body or {}
-    filters = {k: body[k] for k in _EXPORT_FILTER_KEYS if body.get(k)}
-    where_sql, args = dg.export_where(filters)
-    where_clause = ("WHERE " + where_sql) if where_sql else ""
+    filters = {key: body[key] for key in _EXPORT_FILTER_KEYS
+               if key in body and body[key] is not None and body[key] != ""}
+    if any(not isinstance(value, str) or len(value) > 500 or "\0" in value for value in filters.values()):
+        raise HTTPException(status_code=422, detail="导出筛选参数无效")
+    task_id = f"EXP-{uuid4().hex[:16]}"
     with conn_app() as c, c.cursor() as cur:
-        cur.execute(f"SELECT count(*) FROM mdm_goods g {where_clause}", args)
-        total = cur.fetchone()[0]
-        task_id = f"EXP-{uuid4().hex[:16]}"
         cur.execute(
-            "INSERT INTO sys_export_task (task_id, account, filters, total_rows, status) "
-            "VALUES (%s, %s, %s, %s, 'RUNNING')",
-            (task_id, user["account"], Json(filters), total),
+            "INSERT INTO sys_export_task (task_id, account, filters, status) VALUES (%s, %s, %s, 'QUEUED')",
+            (task_id, user["account"], Json(filters)),
         )
         audit(cur, entity_type="EXPORT_TASK", entity_key=task_id, action="EXPORT_TASK_CREATE",
-              operator=user["account"], after={"filters": filters, "rows": total})
-    start_export_task(task_id, filters, user["account"])
-    cleanup_expired()
-    return ok({"task_id": task_id, "total_rows": total})
+              operator=user["account"], after={"filters": filters})
+    return ok({"task_id": task_id, "status": "QUEUED", "total_rows": None})
 
 
 @router.get("/export/tasks", summary="导出任务列表")
-def list_export_tasks(limit: int = 20, _: dict = Depends(A.require_role(*A.ALL_ROLES))):
+def list_export_tasks(limit: int = 20, user: dict = Depends(A.require_role(*A.ALL_ROLES))):
     limit = max(1, min(limit, 100))
     with conn_app() as c, c.cursor() as cur:
         cur.execute(
             "SELECT task_id, account, status, total_rows, file_name, file_size, error, "
-            "created_at, finished_at FROM sys_export_task ORDER BY created_at DESC LIMIT %s",
-            (limit,),
+            "created_at, finished_at FROM sys_export_task WHERE account=%s ORDER BY created_at DESC, task_id DESC LIMIT %s",
+            (user["account"], limit),
         )
         cols = [d[0] for d in cur.description]
         rows = [dict(zip(cols, r)) for r in cur.fetchall()]
     return ok(rows)
 
 
+_DOWNLOAD_COOKIE = "goods_export_download"
+_DOWNLOAD_AUDIENCE = "goods-mdm-export"
+_DOWNLOAD_TTL_SECONDS = 300
+
+
 @router.get("/export/task/{task_id}/download", summary="下载导出任务文件")
-def download_export_task(task_id: str, _: dict = Depends(A.require_role(*A.ALL_ROLES))):
+def download_export_task(
+    task_id: str, request: Request, prepare: bool = False,
+    authorization: str | None = Header(default=None),
+):
+    if authorization or prepare:
+        user = A.current_user(authorization)
+    else:
+        try:
+            claims = jwt.decode(
+                request.cookies.get(_DOWNLOAD_COOKIE, ""), config.JWT_SECRET,
+                algorithms=[config.JWT_ALGORITHM], audience=_DOWNLOAD_AUDIENCE,
+                options={"require": ["exp", "sub", "ver", "task"]},
+            )
+            if claims["task"] != task_id:
+                raise jwt.InvalidTokenError("wrong export task")
+        except jwt.InvalidTokenError as exc:
+            raise HTTPException(status_code=401, detail="下载授权无效或已过期") from exc
+        user = A.validate_session(claims)
+    if user["role"] not in A.ALL_ROLES:
+        raise HTTPException(status_code=403, detail="forbidden")
+
     with conn_app() as c, c.cursor() as cur:
         cur.execute(
-            "SELECT status, file_path, file_name FROM sys_export_task WHERE task_id=%s",
-            (task_id,),
+            "SELECT status, file_path, file_name FROM sys_export_task WHERE task_id=%s AND account=%s",
+            (task_id, user["account"]),
         )
-        r = cur.fetchone()
-    if not r:
+        record = cur.fetchone()
+    if not record:
         raise HTTPException(status_code=404, detail="导出任务不存在")
-    status, path, name = r
+    status, path, name = record
     if status != "DONE" or not path:
         raise HTTPException(status_code=409, detail="任务尚未完成或已失败")
-    return FileResponse(path, filename=name, media_type="text/csv; charset=utf-8")
+    try:
+        file = export_path(path)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="导出文件不存在") from exc
+    if not file.is_file():
+        raise HTTPException(status_code=404, detail="导出文件不存在")
+    if prepare:
+        token = jwt.encode(
+            {"sub": user["account"], "ver": user["ver"], "aud": _DOWNLOAD_AUDIENCE,
+             "task": task_id, "exp": datetime.now(timezone.utc) + timedelta(seconds=_DOWNLOAD_TTL_SECONDS)},
+            config.JWT_SECRET, algorithm=config.JWT_ALGORITHM,
+        )
+        response = JSONResponse(ok({"file_name": name}), headers={"Cache-Control": "no-store"})
+        response.set_cookie(
+            _DOWNLOAD_COOKIE, token, path=request.url.path, httponly=True,
+            secure=request.url.scheme == "https", samesite="strict", max_age=_DOWNLOAD_TTL_SECONDS,
+        )
+        return response
+    return FileResponse(file, filename=name, media_type="text/csv; charset=utf-8",
+                        headers={"Cache-Control": "private, no-store"})
 
 
 # ---------- 3. 查重（必须在 /{barcode} 之前） ----------
@@ -288,7 +341,7 @@ def create(body: GoodsCreate, user: dict = Depends(A.require_role(A.OPERATOR, A.
         data = body.model_dump(exclude={"attrs"})
         dg.create_goods(cur, data, batch, user["account"])
         if body.attrs:
-            dc.put_goods_attrs(cur, body.barcode, body.attrs)
+            write_goods_attrs(cur, body.barcode, body.attrs)
         audit_goods_history(cur, barcode=body.barcode, field_name="CREATE",
                             old_value=None, new_value=body.goods_name,
                             operator=user["account"], rule_code="CREATE", batch_id=batch)
@@ -321,12 +374,19 @@ def patch(barcode: str, body: PatchBody, user: dict = Depends(A.require_role(A.O
 def change_category(barcode: str, body: CategoryChangeBody,
                     user: dict = Depends(A.require_role(A.OPERATOR, A.STEWARD))):
     with conn_app() as c, c.cursor() as cur:
-        cur.execute("SELECT category_id FROM mdm_goods WHERE barcode=%s FOR UPDATE", (barcode,))
+        cur.execute(
+            "SELECT category_id, status, version FROM mdm_goods WHERE barcode=%s FOR UPDATE",
+            (barcode,),
+        )
         row = cur.fetchone()
         if not row:
             return ok(None)
-        old = row[0]
-        dg.set_category(cur, barcode, body.category_id)
+        old, status, version = row
+        if version != body.version:
+            raise BizError(CODE_VERSION_CONFLICT)
+        if status == "VOIDED":
+            raise BizError(CODE_STATUS_ILLEGAL, "作废商品不可修改")
+        new_version = dg.set_category(cur, barcode, body.category_id)
         batch = gen_batch_id(user["account"])
         audit_goods_history(cur, barcode=barcode, field_name="category_id",
                             old_value=old, new_value=body.category_id,
@@ -334,15 +394,17 @@ def change_category(barcode: str, body: CategoryChangeBody,
         audit(cur, entity_type="GOODS", entity_key=barcode, action="CATEGORY_CHANGE",
               operator=user["account"], before={"category_id": old},
               after={"category_id": body.category_id}, batch_id=batch)
-    return ok({"barcode": barcode, "category_id": body.category_id})
+    return ok({"barcode": barcode, "category_id": body.category_id, "version": new_version})
 
 
 @router.post("/{barcode}/status", summary="状态流转")
 def change_status(barcode: str, body: StatusChangeBody,
                   user: dict = Depends(A.require_role(A.STEWARD))):
     with conn_app() as c, c.cursor() as cur:
-        old = ir.assert_status_transition(cur, barcode, body.to_status)
-        dg.set_status(cur, barcode, body.to_status)
+        old, _ = ir.assert_status_transition_versioned(
+            cur, barcode, body.to_status, body.version
+        )
+        new_version = dg.set_status(cur, barcode, body.to_status)
         batch = gen_batch_id(user["account"])
         if body.to_status == "VOIDED":
             ir.register_voided_ban(cur, barcode, user["account"], batch)
@@ -352,7 +414,8 @@ def change_status(barcode: str, body: StatusChangeBody,
         audit(cur, entity_type="GOODS", entity_key=barcode, action="STATUS_CHANGE",
               operator=user["account"], before={"status": old},
               after={"status": body.to_status, "reason": body.reason}, batch_id=batch)
-    return ok({"barcode": barcode, "from": old, "to": body.to_status})
+    return ok({"barcode": barcode, "from": old, "to": body.to_status,
+               "version": new_version})
 
 
 @router.get("/{barcode}/attrs", summary="属性读取")
@@ -365,18 +428,10 @@ def get_attrs(barcode: str, _: dict = Depends(A.require_role(A.OPERATOR, A.STEWA
 def put_attrs(barcode: str, body: AttrsWriteBody,
               user: dict = Depends(A.require_role(A.OPERATOR, A.STEWARD))):
     with conn_app() as c, c.cursor() as cur:
-        cur.execute("SELECT category_id FROM mdm_goods WHERE barcode=%s", (barcode,))
-        r = cur.fetchone()
-        if not r:
+        written = write_goods_attrs(cur, barcode, body.attrs)
+        if written is None:
             return ok(None)
-        tpl = dc.get_template(cur, r[0] or "")
-        required = (tpl or {}).get("template", {}).get("required", [])
-        missing = [k for k in required if k not in body.attrs]
-        if missing:
-            raise BizError(CODE_ATTR_REQUIRED, f"缺少必填属性: {missing}")
-        old = dc.get_goods_attrs(cur, barcode)
-        dc.put_goods_attrs(cur, barcode, body.attrs)
         batch = gen_batch_id(user["account"])
         audit(cur, entity_type="GOODS_ATTRS", entity_key=barcode, action="ATTRS_WRITE",
-              operator=user["account"], before=old, after=body.attrs, batch_id=batch)
-    return ok({"barcode": barcode, "attrs": body.attrs})
+              operator=user["account"], before=written["old"], after=written["new"], batch_id=batch)
+    return ok({"barcode": barcode, "attrs": written["new"]})

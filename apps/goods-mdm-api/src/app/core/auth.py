@@ -150,6 +150,10 @@ def current_user(authorization: str | None = Header(default=None)) -> dict:
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="invalid token")
 
+    return validate_session(claims)
+
+
+def validate_session(claims: dict) -> dict:
     account = claims.get("sub")
     ver = claims.get("ver")
     with conn_app() as c:

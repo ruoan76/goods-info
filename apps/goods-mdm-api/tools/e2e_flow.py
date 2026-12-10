@@ -68,15 +68,15 @@ show("9-详情历史", s, r)
 assert len(r["data"]["history"]) >= 2  # CREATE + FIELD_EDIT
 
 # 10. 状态流转 ACTIVE→INACTIVE
-s, r = call("POST", f"/goods/{BC}/status", {"to_status": "INACTIVE", "reason": "测试停用"})
+s, r = call("POST", f"/goods/{BC}/status", {"to_status": "INACTIVE", "reason": "测试停用", "version": 1})
 show("10-停用", s, r); assert r["data"]["to"] == "INACTIVE"
 
 # 11. INACTIVE→VOIDED（触发 90 天禁复用）
-s, r = call("POST", f"/goods/{BC}/status", {"to_status": "VOIDED", "reason": "测试作废"})
+s, r = call("POST", f"/goods/{BC}/status", {"to_status": "VOIDED", "reason": "测试作废", "version": 2})
 show("11-作废", s, r); assert r["data"]["to"] == "VOIDED"
 
 # 12. VOIDED→ACTIVE（应 3007）
-s, r = call("POST", f"/goods/{BC}/status", {"to_status": "ACTIVE", "reason": "恢复"})
+s, r = call("POST", f"/goods/{BC}/status", {"to_status": "ACTIVE", "reason": "恢复", "version": 3})
 show("12-作废后恢复拒", s, r); assert r["code"] == 3007
 
 # 13. 禁复用校验（应 in_ban_period=true, allowed=false）

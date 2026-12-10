@@ -15,6 +15,12 @@ import time
 import uuid
 from typing import Any
 
+from ..services.categories import goods_category_path
+from ..services.ironrules import register_voided_bans
+from .goods import PRICE_PENDING_SQL
+
+RULE_VERSION = "r47-price-v1"
+
 QUARANTINE_CHECK_ID = "quarantine_conflict"
 DUPLICATE_CHECK_ID = "name_duplicate"
 
@@ -109,7 +115,7 @@ CHECKS: list[dict[str, Any]] = [
         "voidable": False,
         "repairable": False,
         "weight": 0,
-        "where": "name_quality_score(g.goods_name) >= 30 AND name_quality_score(g.goods_name) < 40",
+        "where": "int4range(30, 40) @> name_quality_score(g.goods_name)",
         "extra": "'评分 ' || name_quality_score(g.goods_name)",
     },
     {
@@ -152,14 +158,14 @@ CHECKS: list[dict[str, Any]] = [
     {
         "id": "price_missing",
         "name": "价格待补",
-        "desc": "进价或售价缺失（治理动作走「价格待补清单」，不提供作废）",
+        "desc": "进价或售价缺失或为零（治理动作走「价格待补清单」，不提供作废）",
         "severity": "MID",
         "voidable": False,
         "repairable": False,
         "weight": 0.5,
-        "where": "g.inprice IS NULL OR g.outprice IS NULL",
-        "extra": "CASE WHEN g.inprice IS NULL AND g.outprice IS NULL THEN '进价+售价缺失' "
-                 "WHEN g.inprice IS NULL THEN '进价缺失' ELSE '售价缺失' END",
+        "where": PRICE_PENDING_SQL,
+        "extra": "CASE WHEN coalesce(g.inprice, 0)=0 AND coalesce(g.outprice, 0)=0 THEN '进价+售价缺失' "
+                 "WHEN coalesce(g.inprice, 0)=0 THEN '进价待补' ELSE '售价待补' END",
     },
     {
         "id": "unit_missing",
@@ -236,9 +242,8 @@ def get_check(check_id: str) -> dict[str, Any] | None:
 
 
 def scanned_rows(cur) -> int:
-    """扫描基数：主表近似行数（pg_class.reltuples），避免 count(*) 全表。"""
-    cur.execute("SELECT reltuples::bigint FROM pg_class WHERE relname='mdm_goods'")
-    return max(int(cur.fetchone()[0] or 0), 0)
+    cur.execute("SELECT count(*) FROM mdm_goods WHERE status='ACTIVE'")
+    return cur.fetchone()[0]
 
 
 def _count_issue(cur, check: dict) -> int:
@@ -268,11 +273,15 @@ def _record_run(cur, check_id: str, operator: str, issue: int, scanned: int,
     run_id = f"DQR-{uuid.uuid4().hex[:12]}"
     cur.execute(
         "INSERT INTO dq_check_run (run_id, check_id, issue_count, scanned_rows,"
-        " operator, status, error, duration_ms, started_at)"
-        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s, now()::text)",
-        (run_id, check_id, issue, scanned, operator, status, error, duration_ms),
+        " operator, status, error, duration_ms, started_at, rule_version)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s, statement_timestamp()::text, %s)",
+        (run_id, check_id, issue, scanned, operator, status, error, duration_ms, RULE_VERSION),
     )
     return run_id
+
+
+def record_failed_check(cur, check_id: str, operator: str) -> None:
+    _record_run(cur, check_id, operator, 0, 0, 0, status="FAILED", error="检查执行失败")
 
 
 def run_check(cur, check_id: str, operator: str) -> dict:
@@ -280,25 +289,52 @@ def run_check(cur, check_id: str, operator: str) -> dict:
     check = CHECK_BY_ID[check_id]
     t0 = time.monotonic()
     scanned = scanned_rows(cur)
-    try:
-        issue = _count_issue(cur, check)
-        duration_ms = int((time.monotonic() - t0) * 1000)
-        run_id = _record_run(cur, check_id, operator, issue, scanned, duration_ms)
-    except Exception as exc:  # 检查失败也落台账，问题可观测
-        duration_ms = int((time.monotonic() - t0) * 1000)
-        run_id = _record_run(cur, check_id, operator, 0, scanned, duration_ms,
-                             status="FAILED", error=str(exc)[:300])
-        raise
+    issue = _count_issue(cur, check)
+    duration_ms = int((time.monotonic() - t0) * 1000)
+    run_id = _record_run(cur, check_id, operator, issue, scanned, duration_ms)
     return {"run_id": run_id, "check_id": check_id, "issue_count": issue,
-            "scanned_rows": scanned, "duration_ms": duration_ms}
+            "scanned_rows": scanned, "duration_ms": duration_ms, "rule_version": RULE_VERSION}
+
+
+def refresh_checks(cur, operator: str) -> dict[str, int]:
+    """重算同一事务快照的检查结果，名称评分只计算一次。"""
+    scanned = scanned_rows(cur)
+    score_expr = "name_quality_score(g.goods_name)"
+    score_checks = [check for check in CHECKS if score_expr in check["where"]]
+    aggregates = ", ".join(
+        f"count(*) FILTER (WHERE ({check['where'].replace(score_expr, 'g.name_score')}))"
+        for check in score_checks
+    )
+    started = time.monotonic()
+    cur.execute(
+        f"""WITH scored AS MATERIALIZED (
+                SELECT g.barcode, {score_expr} AS name_score
+                FROM mdm_goods g WHERE g.status='ACTIVE'
+            )
+            SELECT {aggregates} FROM scored g"""
+    )
+    counts = dict(zip((check["id"] for check in score_checks), cur.fetchone()))
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    for check_id, issue_count in counts.items():
+        _record_run(cur, check_id, operator, issue_count, scanned, elapsed_ms)
+    for check in CHECKS:
+        check_id = check["id"]
+        if check_id in counts:
+            continue
+        started = time.monotonic()
+        counts[check_id] = _count_issue(cur, check)
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        _record_run(cur, check_id, operator, counts[check_id], scanned, elapsed_ms)
+    return counts
 
 
 def list_checks(cur) -> list[dict]:
     """检查项定义 + 每项最近一次执行结果。"""
     cur.execute(
         """SELECT DISTINCT ON (check_id)
-                  check_id, issue_count, operator, started_at, duration_ms, status
-           FROM dq_check_run ORDER BY check_id, started_at DESC"""
+                  check_id, issue_count, operator, started_at, duration_ms, status, rule_version
+           FROM dq_check_run WHERE rule_version=%s
+           ORDER BY check_id, started_at DESC, run_id DESC""", (RULE_VERSION,)
     )
     last = {r[0]: r for r in cur.fetchall()}
     out = []
@@ -310,7 +346,7 @@ def list_checks(cur) -> list[dict]:
             "repairable": c["repairable"],
             "last_run": {
                 "issue_count": lr[1], "operator": lr[2],
-                "started_at": lr[3], "duration_ms": lr[4], "status": lr[5],
+                "started_at": lr[3], "duration_ms": lr[4], "status": lr[5], "rule_version": lr[6],
             } if lr else None,
         })
     return out
@@ -319,7 +355,7 @@ def list_checks(cur) -> list[dict]:
 def list_runs(cur, limit: int = 30) -> list[dict]:
     cur.execute(
         "SELECT run_id, check_id, issue_count, scanned_rows, operator, status,"
-        " duration_ms, started_at"
+        " duration_ms, started_at, rule_version"
         " FROM dq_check_run ORDER BY started_at DESC, run_id DESC LIMIT %s",
         (limit,),
     )
@@ -421,8 +457,8 @@ def export_sql(check_id: str) -> tuple[list[str], str, list]:
 def summary(cur) -> dict:
     """质量总览：健康分 + 关键指标 + 各检查最近问题数。
 
-    健康分 = 100 - Σ(检查权重 × 最近问题数) / ACTIVE总数 × 100，下限 0。
-    未执行过的检查不计入惩罚（避免误导），在 unknown_checks 中提示。
+    健康分按当前规则版本的各次实测基数加权。
+    尚缺检查结果时，unknown_checks 列出待测项，健康分待定。
     """
     cur.execute("SELECT count(*) FROM mdm_goods WHERE status='ACTIVE'")
     active = cur.fetchone()[0]
@@ -436,11 +472,11 @@ def summary(cur) -> dict:
 
     cur.execute(
         """SELECT DISTINCT ON (check_id)
-                  check_id, issue_count, started_at
-           FROM dq_check_run WHERE status='SUCCESS'
-           ORDER BY check_id, started_at DESC"""
+                  check_id, issue_count, started_at, scanned_rows
+           FROM dq_check_run WHERE status='SUCCESS' AND rule_version=%s
+           ORDER BY check_id, started_at DESC, run_id DESC""", (RULE_VERSION,)
     )
-    latest = {r[0]: (r[1], r[2]) for r in cur.fetchall()}
+    latest = {r[0]: r[1:] for r in cur.fetchall()}
 
     penalty = 0.0
     per_check = []
@@ -452,15 +488,16 @@ def summary(cur) -> dict:
             issue = None
         else:
             issue = lr[0]
-            if active > 0:
-                penalty += c["weight"] * issue / active * 100
+            if lr[2] > 0:
+                penalty += c["weight"] * issue / lr[2] * 100
         per_check.append({"id": c["id"], "name": c["name"],
                           "severity": c["severity"],
                           "issue_count": issue,
                           "measured_at": lr[1] if lr else None})
-    score = max(0.0, round(100 - penalty, 1))
+    score = max(0.0, round(100 - penalty, 1)) if active and not unknown else None
     return {
         "health_score": score,
+        "rule_version": RULE_VERSION,
         "active_total": active,
         "voided_total": voided,
         "quarantine_open": quarantine_open,
@@ -482,15 +519,15 @@ def void_by_check(cur, check_id: str, operator: str) -> dict:
     # 事务级咨询锁：同一检查项的治理动作串行化，防双击/并发重复提交
     cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                 (f"dq-void-{check_id}",))
-    ts = time.strftime("%Y%m%d%H%M%S")
-    batch_id = f"DQ-{check_id[:24]}-{ts}"
+    batch_id = f"DQ-{uuid.uuid4().hex[:24]}"
 
     # 目标集（事务内临时表，随事务提交/回滚）
     cur.execute(
         f"""CREATE TEMP TABLE dq_void_targets ON COMMIT DROP AS
             SELECT g.barcode, g.goods_name, g.category_id, g.status, g.version
             {_ITEM_FROM}
-            WHERE g.status='ACTIVE' AND ({check['where']})"""
+            WHERE g.status='ACTIVE' AND ({check['where']})
+            ORDER BY g.barcode FOR UPDATE OF g"""
     )
     cur.execute("SELECT count(*) FROM dq_void_targets")
     n = cur.fetchone()[0]
@@ -512,9 +549,13 @@ def void_by_check(cur, check_id: str, operator: str) -> dict:
         (check_id, batch_id),
     )
     cur.execute(
-        """UPDATE mdm_goods SET status='VOIDED', version=version+1, updated_at=now()::text
-           WHERE barcode IN (SELECT barcode FROM dq_void_targets)"""
+        """UPDATE mdm_goods g SET status='VOIDED', version=g.version+1, updated_at=now()::text
+           FROM dq_void_targets t
+           WHERE g.barcode=t.barcode AND g.version=t.version AND g.status=t.status"""
     )
+    if cur.rowcount != n:
+        raise RuntimeError("批量作废的写入数量与锁定目标不一致")
+    register_voided_bans(cur, "SELECT barcode FROM dq_void_targets")
     cur.execute(
         """INSERT INTO mdm_goods_history (barcode, field_name, old_value, new_value,
                                           rule_code, batch_id)
@@ -554,16 +595,16 @@ def repair_by_check(cur, check_id: str, operator: str) -> dict:
     cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                 (f"dq-repair-{check_id}",))
     rep = REPAIRS[check_id]
-    ts = time.strftime("%Y%m%d%H%M%S")
-    batch_id = f"DQR-{check_id[:22]}-{ts}"
+    batch_id = f"DQR-{uuid.uuid4().hex[:24]}"
 
     cur.execute(
         f"""CREATE TEMP TABLE dq_repair_targets ON COMMIT DROP AS
-            SELECT g.barcode,
+            SELECT g.barcode, g.version,
                    {'g.goods_name' if rep['field'] == 'goods_name' else 'g.category_id'} AS old_val,
                    {rep['new_expr']} AS new_val
             {_ITEM_FROM}
-            WHERE g.status='ACTIVE' AND ({check['where']})"""
+            WHERE g.status='ACTIVE' AND ({check['where']})
+            ORDER BY g.barcode FOR UPDATE OF g"""
     )
     cur.execute("SELECT count(*) FROM dq_repair_targets")
     n = cur.fetchone()[0]
@@ -583,11 +624,19 @@ def repair_by_check(cur, check_id: str, operator: str) -> dict:
            FROM dq_repair_targets""",
         (rep["field"], check_id, batch_id),
     )
+    assignment = f"{rep['field']} = t.new_val"
+    params = ()
+    if rep["field"] == "category_id":
+        assignment += ", category_path = %s, category_source = 'UNCLASSIFIED', category_confidence = NULL"
+        params = (goods_category_path(cur, "C00"),)
     cur.execute(
-        f"""UPDATE mdm_goods g SET {rep['field']} = t.new_val,
-               version = version + 1, updated_at = now()::text
-           FROM dq_repair_targets t WHERE g.barcode = t.barcode"""
+        f"""UPDATE mdm_goods g SET {assignment},
+               version = g.version + 1, updated_at = now()::text
+           FROM dq_repair_targets t WHERE g.barcode = t.barcode AND g.version = t.version""",
+        params,
     )
+    if cur.rowcount != n:
+        raise RuntimeError("批量修复的写入数量与锁定目标不一致")
     cur.execute(
         """INSERT INTO mdm_goods_history (barcode, field_name, old_value, new_value,
                                           rule_code, batch_id)

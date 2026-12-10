@@ -98,10 +98,10 @@ export const goodsApi = {
       body: { field, new_value, reason, version },
     });
   },
-  changeCategory: (barcode, category_id, reason) =>
-    post(goodsPath(barcode) + "/category", { category_id, reason }),
-  changeStatus: (barcode, to_status, reason) =>
-    post(goodsPath(barcode) + "/status", { to_status, reason }),
+  changeCategory: (barcode, category_id, reason, version) =>
+    post(goodsPath(barcode) + "/category", { category_id, reason, version }),
+  changeStatus: (barcode, to_status, reason, version) =>
+    post(goodsPath(barcode) + "/status", { to_status, reason, version }),
   getAttrs: (barcode) => get(goodsPath(barcode) + "/attrs"),
   putAttrs: (barcode, attrs) => put(goodsPath(barcode) + "/attrs", { attrs }),
   importCsv(file) {

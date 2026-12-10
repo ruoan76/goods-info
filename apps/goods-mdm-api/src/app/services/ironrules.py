@@ -138,19 +138,45 @@ def assert_status_transition(cur, barcode: str, new_status: str) -> str:
     return old
 
 
+def assert_status_transition_versioned(
+    cur, barcode: str, new_status: str, expected_version: int
+) -> tuple[str, int]:
+    """校验状态流转及商品版本，返回旧状态和当前版本。"""
+    cur.execute(
+        "SELECT status, version FROM mdm_goods WHERE barcode=%s FOR UPDATE",
+        (barcode,),
+    )
+    row = cur.fetchone()
+    if row is None:
+        raise BizError(CODE_STATUS_ILLEGAL, "商品不存在")
+    old, version = row
+    if version != expected_version:
+        raise BizError(CODE_VERSION_CONFLICT)
+    if old == "VOIDED" or not can_transition(old, new_status):
+        raise BizError(CODE_STATUS_ILLEGAL)
+    return old, version
+
+
 def register_voided_ban(cur, barcode: str, operator: str, batch_id: str) -> date:
     """转 VOIDED 时写别名表登记 90 天禁复用；返回禁用到期日。
 
     使用 mdm_barcode_alias(alias_barcode, master_barcode, alias_type, banned_until)。
     master_barcode 记自身，alias_type='VOIDED_BAN'。
     """
+    return register_voided_bans(cur, "SELECT %s AS barcode", (barcode,))
+
+
+def register_voided_bans(cur, barcode_query: str, params: tuple = ()) -> date:
+    """登记调用方在当前事务中已锁定并作废的条码。查询文本由应用定义。"""
     banned_until = date.today() + timedelta(days=BAN_DAYS)
     cur.execute(
         "INSERT INTO mdm_barcode_alias "
         "(alias_barcode, master_barcode, alias_type, banned_until) "
-        "VALUES (%s,%s,'VOIDED_BAN',%s) "
-        "ON CONFLICT (alias_barcode, alias_type) DO UPDATE SET banned_until=EXCLUDED.banned_until",
-        (barcode, barcode, banned_until),
+        f"SELECT barcode, barcode, 'VOIDED_BAN', %s FROM ({barcode_query}) AS voided "
+        "ORDER BY barcode "
+        "ON CONFLICT (alias_barcode, alias_type) DO UPDATE "
+        "SET banned_until=GREATEST(mdm_barcode_alias.banned_until, EXCLUDED.banned_until)",
+        (banned_until, *params),
     )
     return banned_until
 

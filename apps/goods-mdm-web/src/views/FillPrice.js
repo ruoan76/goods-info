@@ -15,7 +15,7 @@ import {
   unref,
   ref,
 } from "vue";
-import { goodsApi, errorMessage, adminApi } from "../api.js";
+import { goodsApi, errorMessage } from "../api.js";
 
 const C = {
     class: "page-desc",
@@ -50,16 +50,14 @@ const C = {
         savedBarcodes = ref(new Set());
       async function loadPendingPrices() {
         try {
-          const [s, t] = await Promise.all([
-            adminApi.dashboard(),
-            goodsApi.list({
-              price_state: "PENDING",
-              page: 1,
-              page_size: 100,
-            }),
-          ]);
-          pendingCount.value = s.price_pending;
-          goods.value = t.items || [];
+          const result = await goodsApi.list({
+            price_state: "sale_unpriced",
+            status: "ACTIVE",
+            page: 1,
+            page_size: 100,
+          });
+          pendingCount.value = result.total;
+          goods.value = result.items || [];
         } catch (s) {
           n.toast(errorMessage(s), "err");
         }
@@ -98,7 +96,7 @@ const C = {
               )),
             createElementVNode("div", C, [
               t[0] ||
-                (t[0] = createTextVNode("这些商品的价格为 0 或未填，填一个少一个 · 剩余 ", -1)),
+                (t[0] = createTextVNode("在档商品的售价为 0 或未填 · 剩余 ", -1)),
               createElementVNode(
                 "b",
                 null,

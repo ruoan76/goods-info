@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from .goods import PRICE_PENDING_SQL
+
 
 def dashboard(cur) -> dict:
     # 精确总数（索引扫描 ~1s；reltuples 估算在批量治理期漂移达数百条，不可用）
     cur.execute("SELECT count(*) FROM mdm_goods")
     total = cur.fetchone()[0]
     # 精确待办（走索引/条件计数）
-    cur.execute("SELECT count(*) FROM mdm_goods WHERE inprice IS NULL OR inprice=0 OR outprice IS NULL OR outprice=0")
+    cur.execute(f"SELECT count(*) FROM mdm_goods g WHERE {PRICE_PENDING_SQL}")
     price_pending = cur.fetchone()[0]
     cur.execute("SELECT count(*) FROM mdm_goods WHERE category_id='C00'")
     unclassified = cur.fetchone()[0]

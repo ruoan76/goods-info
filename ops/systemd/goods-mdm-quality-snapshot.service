@@ -8,5 +8,7 @@ Type=oneshot
 User=ubuntu
 Group=ubuntu
 WorkingDirectory=/data/projects/goods-info
+Environment=PYTHONPATH=/data/projects/goods-info/apps/goods-mdm-api/src
 EnvironmentFile=/etc/goods-mdm/service.env
 ExecStart=/data/projects/goods-info/data/working/runtime/goods-mdm-api-venv/bin/python /data/projects/goods-info/governance/templates/legacy/refresh_quality_snapshot.py
+ExecStart=/data/projects/goods-info/data/working/runtime/goods-mdm-api-venv/bin/python -m app.services.refresh_dq_checks
